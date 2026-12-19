@@ -175,15 +175,13 @@ assert phases.state(oxygen) == phases.gas
 The checker refuses a law outside its stated range when the range can be computed.
 The [map of the world](https://github.com/tinyhumansai/totum/blob/main/docs/specs/world.md) lists each program's range, deeper theory, and open gaps.
 
-The library checks Maxwell's equations and computes spacetime curvature. For example,
-`Curvature(kerr(M, 0), (t, r, u, angle))` with unknown coordinates gives zero Ricci curvature
-for every Schwarzschild event with `M > 0`, `r > 2 * M`, and `-1 < u < 1`.
+The library checks Maxwell's equations and computes spacetime curvature. With unknown coordinates,
+`Curvature(kerr(M, 0), (t, r, u, angle))` gives zero Ricci curvature for every Schwarzschild event with `M > 0`, `r > 2 * M`, and `-1 < u < 1`.
 
 ### Formulas, compared with the real thing
 
-A formula can replace a simulation. The library checks its shortcuts against simulations of light
-bouncing between mirrors, molecules colliding in a box, and stars orbiting each other. Once checked,
-the formulas answer on their own, often thousands of times faster.
+The library checks formulas against simulations of light bouncing between mirrors, molecules colliding in a box, and stars orbiting each other.
+Once checked, the formulas answer on their own, often thousands of times faster.
 
 ```python totum
 orbits = use("orbits")

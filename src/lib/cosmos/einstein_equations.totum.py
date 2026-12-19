@@ -230,11 +230,11 @@ def _slopes(table_of, event, twice):
 
 
 class Curvature:
-    """Everything about the curvature of a metric at one event, or at every event.
+    """Everything about the curvature of a metric at one event, or throughout a given domain.
 
-    The event is four numbers, and then each entry is a number. Or it is four unknowns, and then
-    each is a formula in them. Use a distinct unknown for every direction, including directions
-    the metric does not depend on, such as time for a metric that stays the same.
+    With four exact numbers each entry is a number. With four unknowns the metric entries are
+    rational functions, with denominators and block determinants proved nonzero on the domain.
+    Use a distinct unknown for every direction, including time for a metric that stays the same.
     """
 
     def __init__(self, metric, event):
@@ -347,9 +347,9 @@ def dark_energy_curves_space(curvature, stretch):
 def field_obeys_maxwell(curvature, field):
     """Maxwell's equations on the curved background: dF = 0 and the divergence of F is zero.
 
-    `field` takes the event as a metric does, and gives the table F_ab of the field with both
-    indices down. The first holds if the three slopes F_bc, F_ca, F_ab, turned round, cancel. For
-    the second, the slopes are corrected for the turning of the paths, which is `paths`.
+    `field` takes the event as a metric does and gives the antisymmetric tensor F_ab with both
+    indices down. The first equation sums the partial derivatives of F_bc, F_ca, and F_ab along
+    e, b, and c. The second corrects the partial derivatives by the connection in `paths`.
     """
     at, slope, _ = _slopes(field, curvature.event, False)
     closed = all(
@@ -378,6 +378,7 @@ def field_obeys_maxwell(curvature, field):
 def field_curves_space(curvature, field):
     """An electromagnetic field curves space: G_ab = 8 pi T_ab, with T_ab the stress of the field.
 
+    `field` gives the antisymmetric field tensor F_ab at the event.
     The stress is (F_ac F_b^c - g_ab F_cd F^cd / 4) / 4 pi, in units with G = c = 1 and the charge
     in Gaussian ones. To stay with fractions, the 8 pi goes to the other side: this compares G_ab
     with 2 (F_ac F_b^c - g_ab F_cd F^cd / 4). A field with no energy curves nothing, and then this
@@ -420,8 +421,8 @@ _event = (0, 7, exact("3/5"), 1)
 def _everywhere():
     """The four coordinates of an event that nobody has chosen: time, distance, cosine u, and angle.
 
-    The distance is above zero. Time and the angle are unknowns too, though no metric here depends
-    on them, so that a slope along each is taken and found to be zero.
+    The distance is above zero. Time and the angle are unknowns so derivatives in those directions
+    can be taken even for metrics that do not depend on them.
     """
     return unknown("t"), unknown("r", above=0), unknown("u"), unknown("angle")
 
@@ -448,9 +449,7 @@ def round_coordinates_alone_do_not_curve_space_anywhere():
 def schwarzschild_is_empty_at_every_event():
     """Outside the horizon of any mass: R_ab = 0 at every distance and every cosine u.
 
-    Not at one chosen event, as `schwarzschild_solved_the_equation` is. The proof is of the
-    formulas, for every mass above zero, every r above 2 M, and every u between -1 and 1, and
-    `certificates` checks it again.
+    For M > 0, r > 2 M, and -1 < u < 1, the proof checks each Ricci entry as a formula.
     """
     mass = unknown("M", above=0)
     t, r, u, angle = _everywhere()
