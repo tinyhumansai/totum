@@ -6,7 +6,7 @@ Gravity and the universe: curved spacetime around a mass, Einstein's equations, 
 | --- | --- |
 | [`black_hole_paths`](black_hole_paths.totum.py) | Light and bodies close to a black hole, followed step by step: its shadow, the last orbit, and falling in. |
 | [`curved_spacetime`](curved_spacetime.totum.py) | Space and time around one round, still mass (Schwarzschild): gravity slows time, light bends, and orbits turn. |
-| [`einstein_equations`](einstein_equations.totum.py) | Gravity as curvature, checked by computing the curvature itself: empty space, and matter tells space how to curve. |
+| [`einstein_equations`](einstein_equations.totum.py) | Computes curvature at one event or as formulas in unknown coordinates, and checks vacuum and charged solutions of Einstein’s equation. |
 | [`expansion`](expansion.totum.py) | The universe as a whole: the Friedmann equation and Hubble's law, with Planck's measured matter and baryon shares. |
 | [`first_atoms`](first_atoms.totum.py) | Atoms form slower than the universe cools, because the light of one tears the next apart. So the oldest light got out at redshift 1089, as Planck says. |
 | [`first_minutes`](first_minutes.totum.py) | Weak reactions sort neutrons and protons until the expansion outruns them, neutrons decay until photons are too few to split deuterium, and one simple rule for when helium starts gives 6% too much of it. |

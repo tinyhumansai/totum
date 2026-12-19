@@ -183,8 +183,8 @@ lists every program, where its laws stop holding, which theory takes over there,
 missing.
 
 Some programs go down to the equations. One checks a field against Maxwell's equations. Another
-works out the curvature of spacetime around a black hole, and finds that Einstein's equation holds
-exactly.
+uses `Curvature(kerr(M, 0), (t, r, u, angle))` with unknown coordinates to prove that the Ricci
+tensor vanishes at every Schwarzschild event with `r > 2 * M` and `-1 < u < 1`.
 
 ### Formulas, compared with the real thing
 

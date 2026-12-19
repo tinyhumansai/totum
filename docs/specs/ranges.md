@@ -10,10 +10,8 @@ The [map of the world](world.md) says what each program of the library claims. T
 
 ## Shortcuts that were compared
 
-A formula spares us a simulation. Each was compared with the raw physics it replaces, where things interact one by
-one, and differed by at most the share under "Within". The comparison runs again whenever the library is checked,
-and a test keeps each line the same as the code. While a reduction is checked, its raw physics may not call the
-formula it checks, even through another function.
+Each shortcut was compared with a simulation of the interactions it replaces, and differed by at most the share under "Within". The comparison runs whenever the library is checked, and a test keeps each line the same as the code.
+A reduction's raw physics cannot call the shortcut it checks, even through another function.
 
 | Reduction | Program | Raw physics it replaces | Within | Holds when |
 | --- | --- | --- | --- | --- |
@@ -167,11 +165,8 @@ formula it checks, even through another function.
 | `exitance_over_straight_on` | `rough_surfaces` | Add up what leaves a hole in a box, over rings of equal solid angle. | 0.01 | There are at least 4 rings, a whole number of them. |
 | `polarized_share` | `rough_surfaces` | The share of the light that comes out polarized, found by throwing photons at grains. | 0.05 | The chances are above 0 and below 1; at least 1/30 bounce off the top; each bounce inside ends the walk with a chance of at least 1/4; and the first touch polarizes by a share up to 1. |
 
-The raw physics is a model too, and starts from the laws of a deeper program. Hard balls obey Newton, and the wave
-in a well obeys Schrodinger. Most laws on the [map](world.md) have no raw physics behind them yet, and are taken as
-given or checked against another formula. Nothing is simulated for particles, nuclei, or the universe as a whole.
-Molecules with one atom in the middle find their lengths, angles, and swings, but larger ones do not yet. The next
-ones to add are those whose raw physics is already in the library.
+The raw physics is also a model, such as Newton's laws for hard balls or Schrodinger's equation for a well. Most laws on the [map](world.md) are taken as given or checked against another formula.
+Nothing is simulated for particles, nuclei, or the universe as a whole. Simulations find lengths, angles, and swings for molecules with one central atom. The next molecules to add are those whose raw physics is already in the library.
 
 ## Ranges that are checked
 
@@ -498,3 +493,7 @@ These laws declare why their claim holds throughout the model they describe. The
 - `atoms_are_conserved` (`conservation`): Chemical reactions rearrange existing atoms and keep each element's identity.
 - `charge_is_conserved` (`conservation`): Every chemical reaction preserves net electric charge.
 - `mass_is_conserved` (`conservation`): In this chemistry model, atom counts are conserved and masses sum fixed atomic masses; the mass defect from chemical binding energy is omitted.
+
+## Einstein equations in unknown coordinates
+
+`Curvature` needs rational entries and a metric determinant that is nonzero throughout the given domain. In round coordinates all four theorems use `-1 < u < 1` and `r > 0`. Flat space needs no further bound. Schwarzschild uses `M > 0` and `r > 2 M`. Kottler uses `M > 0` and `r - 2 M - L r^3 / 3 > 0`. Reissner–Nordström uses `M > 0`, `r > M` and `r^2 - 2 M r + Q^2 > 0` for any real charge.
