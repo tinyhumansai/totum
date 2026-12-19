@@ -589,6 +589,21 @@ def test_checker_refuses_a_witness_below_the_unknowns_bound() -> None:
     assert "below the declared bound" in why(data)
 
 
+@pytest.mark.parametrize(
+    ("bound", "message"),
+    [
+        ({"below": "1"}, "at or above the declared bound"),
+        ({"between": ["2", "3"]}, "outside the declared range"),
+    ],
+)
+def test_checker_refuses_a_witness_outside_a_declared_upper_bound_or_range(
+    bound: dict[str, Any], message: str
+) -> None:
+    data = one("show(x > 0)", "x > 0, example=[x == 1]")
+    data["statements"][0]["atoms"][0].update(bound)
+    assert message in why(data)
+
+
 def test_finds_a_witness_between_a_rational_bound_and_pi() -> None:
     data = one('show(x > exact("13/10"))', 'x > exact("13/10"), 2 * x <= pi_angle')
     assert not certificates.check(data).problems

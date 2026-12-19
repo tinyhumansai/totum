@@ -3529,10 +3529,19 @@ def _check_witness(
     )
     for atom, value in witness.items():
         name = atoms[atom]
-        _ask(
-            atom in moving or name.above is None or value > name.above,
-            "the witness is at or below the declared bound",
-        )
+        if atom not in moving:
+            _ask(
+                name.above is None or value > name.above,
+                "the witness is at or below the declared bound",
+            )
+            _ask(
+                name.below is None or value < name.below,
+                "the witness is at or above the declared bound",
+            )
+            _ask(
+                name.range is None or name.range[0] <= value <= name.range[1],
+                "the witness is outside the declared range",
+            )
         _ask(name.kind != "whole" or value.denominator == 1, "the witness must give a whole number")
     values = {atom: (value, value) for atom, value in witness.items()}
     for kind, formula in claims:
@@ -3597,12 +3606,32 @@ def _witness_function(atoms: Sequence[Atom], atom: int, argument: Interval) -> I
         _ask(low > 0, "a logarithm needs a positive argument in a witness")
         # Apply log(x) <= x - 1 to x and to 1/x, using monotonicity at the endpoints.
         return 1 - 1 / low, high - 1
-    exact = _exact_wave(atoms, atom) if kind in ("sin", "cos") else None
-    if exact is not None:
-        return exact, exact
+    if kind in ("sin", "cos"):
+        exact = _exact_wave(atoms, atom)
+        return (exact, exact) if exact is not None else _witness_wave(kind, argument)
     _ask(low == high == 0, "the witness gives an inexact function value")
-    value = Fraction(kind in ("exp", "cos"))
-    return value, value
+    return Fraction(1), Fraction(1)
+
+
+def _witness_wave(kind: str, argument: Interval) -> Interval:
+    """Reduce by whole turns and bound a sine or cosine by Taylor's theorem."""
+    low, high = argument
+    turns = round((low + high) / (2 * sum(_WITNESS_PI)))
+    shift_low, shift_high = _scaled(_WITNESS_PI, Fraction(-2 * turns))
+    low, high = low + shift_low, high + shift_high
+    middle = (low + high) / 2
+    first = int(kind == "sin")
+    value = sum(
+        (
+            (-1) ** ((power - first) // 2) * middle**power / factorial(power)
+            for power in range(first, 21, 2)
+        ),
+        Fraction(0),
+    )
+    # Every derivative of a wave has magnitude at most one. That bounds both
+    # the Taylor remainder at the midpoint and the change over the input interval.
+    error = abs(middle) ** 21 / factorial(21) + (high - low) / 2
+    return max(Fraction(-1), value - error), min(Fraction(1), value + error)
 
 
 def _check_witness_integral_domain(

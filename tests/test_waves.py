@@ -193,8 +193,11 @@ def a_positive_sine_is_not_zero():
     assert not certificates.check(data).problems
     [statement] = data["statements"]
     assert statement["atoms"][1]["sin"] == [["1", [[0, 1]]]]
+    statement["witness"] = [[0, "-1"]]
+    assert "the witness does not meet every given" in certificates.check(data).problems[0]
     # Take away what makes the sine positive, and the same proof no longer says it is not zero.
     statement["given"] = []
+    statement["witness"] = []
     problems = certificates.check(data).problems
     assert problems
     assert "a proof assumes what it may not" in problems[0]
@@ -1004,7 +1007,7 @@ def test_an_angle_made_of_an_integral_holds_the_names_at_its_ends() -> None:
     assert 1 in certificates._wave_angle_atoms(atoms)
 
 
-_WITHOUT_ATOMS = frozenset({"kind", "name", "above", "wave", "opaque", "between"})
+_WITHOUT_ATOMS = frozenset({"kind", "name", "above", "below", "range", "wave", "opaque", "between"})
 """The fields of an atom that hold no other atom."""
 
 _X: certificates.Polynomial = {((0, 1),): Fraction(1)}
@@ -1379,7 +1382,8 @@ def a_double_angle_that_rises():
     # A sine that is not above zero no longer makes the turned one fall below it.
     turned = data["statements"][1]
     turned["given"] = []
-    assert certificates.check(data).problems
+    turned["witness"] = []
+    assert "a proof assumes what it may not" in certificates.check(data).problems[0]
 
 
 def _as_a_float(top: Mapping[Any, Fraction], at: Mapping[int, float]) -> float:
