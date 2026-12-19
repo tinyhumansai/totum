@@ -175,6 +175,35 @@ def continuous_markov_chain(
     return ContinuousMarkovChain(generator if isinstance(generator, Matrix) else matrix(*generator))
 
 
+def two_state_relaxation(forward: Any, reverse: Any) -> tuple[Any, Any]:
+    """Return the equilibrium population of state 1 and the exponential decay rate.
+
+    Forward goes from state 0 to state 1. Both rates must be nonnegative and
+    their sum must be positive. Use exact numbers in common time units or
+    quantities or formulas with the same rate unit.
+    """
+    from totum.prover import Unknown, show
+    from totum.units import Quantity, quantity
+
+    accepted = (Fraction, Quantity, Unknown)
+    if any(type(rate) is not int and not isinstance(rate, accepted) for rate in (forward, reverse)):
+        raise ChemError("transition rates are exact numbers or quantities or formulas")
+    for rate in (forward, reverse):
+        if isinstance(rate, (Quantity, Unknown)) and rate.dimension not in (
+            quantity("1").dimension,
+            quantity("1 s^-1").dimension,
+        ):
+            raise ChemError("transition rates are unitless or in inverse time")
+    if not show(forward >= 0 * forward) or not show(reverse >= 0 * reverse):
+        raise ChemError("transition rates are nonnegative")
+    rate = forward + reverse
+    if not show(rate > 0 * rate):
+        raise ChemError("two-state relaxation needs a positive total transition rate")
+    if isinstance(rate, (int, Fraction)):
+        return Fraction(forward) / rate, rate
+    return forward / rate, rate
+
+
 def expectation(probabilities: Sequence[Any], values: Sequence[Any]) -> Any:
     """The exact expectation of finitely many values with matching probabilities.
 

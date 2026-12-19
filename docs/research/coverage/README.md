@@ -16,8 +16,8 @@
    built since. Antiferromagnets in mean field and the magnetism of free electrons are there.
    Magnets that remember are covered for one grain and one wall, but not for real coercive fields.
    See [Magnetism](#magnetism).
-3. **Of 101 named laws of physics and chemistry on an outside list, 89 are covered, 4 in part, and
-   8 not at all.** See [Named laws](named-laws.md) and the [Sérsic profile holdout](sersic.md).
+3. **Of 101 named laws of physics and chemistry on an outside list, 96 are covered, 4 in part, and
+   1 not at all.** See [Named laws](named-laws.md) and the [Sérsic profile holdout](sersic.md).
 4. **"Every row is defined" must not be read as "everything is covered".** The map says so, but its
    list of what is missing left out most of the gaps found here. They are now on it.
 5. **Almost every gap is ordinary work.** The gaps in [the list below](#what-to-build-in-order)
@@ -111,19 +111,19 @@ The detailed gaps and likely core laws are in the [world map backlog](../../spec
 
 | Subject | Now | What is there | What is missing |
 | --- | --- | --- | --- |
-| Motion and gravity | Part | `mechanics`, `turning_bodies`, `orbits`, `oscillations`, `chaos`, `least_action`, `hamiltonian_motion`, `moving_bodies`, `tides`, `tidal_friction`, `rubbing`, `guided_motion` | wet or rolling friction; drag by the square of the speed |
+| Motion and gravity | Part | `mechanics`, `turning_bodies`, `orbits`, `oscillations`, `chaos`, `least_action`, `fixed_energy_paths`, `hamiltonian_motion`, `moving_bodies`, `tides`, `tidal_friction`, `rubbing`, `guided_motion` | wet or rolling friction; drag by the square of the speed |
 | Waves and sound | Part | `waves`: linear dispersion, phase and group velocity, string and pipe modes, acoustic intensity and level, and interface scattering. `shoaling_waves`: gravity waves over changing depth. `nonlinear_waves`: KdV, Burgers, Kelvin–Helmholtz and Rayleigh–Taylor. `elasticity`: P and S speeds and the Rayleigh cubic. `leaning_shocks` covers planar oblique shocks and steady wall reflection | Love waves, waves that spread in two or three dimensions, shock waves in front of a body, and generalized boundary-value certificates |
 | Electricity | Part | `electrostatics`, `maxwell`, `circuits`, `coils`, `guided_waves`, `radiating_charges` | optical fibres, insulators in a field, what an antenna does to the circuit that feeds it |
 | Magnetism | Strong | `magnetism`, `currents`, `charges_in_fields`, `coils`, `magnetic_materials`, `lined_up_spins`, `opposite_spins`, `remembering_magnets`, `magnetic_moments`, `superconductivity`, `magnetic_circuits` | see [below](#magnetism) |
-| Light | Strong | `light`, `optics`, `polarization`, `lasers`, `photon_scattering`, `least_time`, `photocurrents`, `rough_surfaces` | how a prism spreads color, fibers, light that changes its own color in a crystal |
+| Light | Strong | `light`, `optics`, `near_diffraction`, `polarization`, `lasers`, `photon_scattering`, `least_time`, `photocurrents`, `rough_surfaces` | how a prism spreads color, fibers, light that changes its own color in a crystal |
 | Relativity and gravity | Strong | `spacetime`, `relativity`, `curved_spacetime`, `einstein_equations`, `rotating_black_holes`, `gravitational_waves` | mergers, which need a supercomputer |
-| Quantum mechanics | Strong | `schrodinger`, `dirac`, `perturbation`, `scattering`, `spin`, `angular_momentum`, `time_evolution`, `geometric_phase`, `path_integrals`, `many_particles`, `energy_slopes` | resonances of long life |
+| Quantum mechanics | Strong | `schrodinger`, `dirac`, `perturbation`, `scattering`, `spin`, `angular_momentum`, `time_evolution`, `geometric_phase`, `path_integrals`, `many_particles`, `energy_slopes`, `self_polarizing_beams` | resonances of long life |
 | Quantum information | Strong | `qubits`, `physical_qubits`, `entanglement`, `nonlocality`, `mixed_states`, `measurement`, `open_systems`, `quantum_information`, `quantum_algorithms`, `stabilizers`, `error_correction`, `faulty_mending`, `limits` | universal certificates for the entropy and locality bounds, the surface code under faults, thresholds, programs for real hardware |
-| Cold atoms and quantum light | Part | `cold_atoms`, `identical_particles`, `quantum_light`, `driven_atoms` | condensates whose atoms push each other |
+| Cold atoms and quantum light | Part | `cold_atoms`, `identical_particles`, `quantum_light`, `driven_atoms`, `paired_excitations` | strongly interacting condensates and finite-temperature sound |
 | Particles | Strong | `particles`, `hadrons`, `strong_force`, `weak_force`, `electroweak`, `neutrino_oscillation`, `massless_limits` | decays of the Higgs boson, quarks seen inside the proton, quantum fields in general |
 | Nuclei | Strong | `nuclides`, `binding`, `shell_model`, `nuclear_force`, `decay`, `fission`, `nuclear_reactions` | the force between nucleons beyond a fitted well (tensor force, short-range repulsion, three-body forces), nuclei that turn and ring as a whole, how radiation slows in matter, and dose |
 | Heat | Part | `thermodynamics`, `statistical_mechanics`, `gases`, `phases`, `heat_flow`, `heat_and_pressure`, `convection`, `hovering_drops` | heat carried through pipes, bubbling boiling, a Nusselt number that is worked out and compared with measurements, the third law checked against measured heat capacities at low temperature (it is only stated for a Debye solid), entropy as information |
-| Heat out of balance | Part | `diffusion`, `settling` (sedimentation and diffusion in a closed sector), `colliding_molecules`, `crowd_correlations` | mean free path, the Boltzmann equation, friction and heat flow of a gas, noise, flicker noise |
+| Heat out of balance | Part | `diffusion`, `settling` (sedimentation and diffusion in a closed sector), `colliding_molecules`, `crowd_correlations`, `transport`: relaxation-time Boltzmann transport, mean free path, finite entropy decay, and leading dilute hard-sphere viscosity and conductivity | continuum binary collision derivations, noise, flicker noise |
 | Phase transitions | Part | `phases`, `lined_up_spins`, `spin_chains`, `landau_order`, `order_in_three_dimensions`, `superconductivity` | a three-dimensional renormalization flow, critical amplitudes, an independent estimate of the Ising heat capacity, a Ginzburg–Landau wall-minimization certificate, and other universality classes |
 | Fluids | Part | `fluids`, `viscous_flow`, `flowing_fluid`, `surfaces`, `blast_waves`, `moving_gas`, `uneven_flow`, `ideal_flow`, `seeping_flow` | liquids that do not wet, the flow of rising warm fluid past its onset, lift of real wings, turbulence |
 | Solids | Part | `solids`, `bands`, `semiconductors`, `waves_of_atoms`, `crystal_bands`, `electron_gas`, `conduction`, `superconductivity`, `elasticity`, `bent_metals` | bands from a calculated potential, other crystals, tight binding, the fractional Hall effect, weak inversion and bipolar transistors, and elastic boundary-value proofs |
@@ -140,7 +140,7 @@ leaves out on purpose, and physics education, which is not about nature.
 
 | Subject | Now | What is there | What is missing |
 | --- | --- | --- | --- |
-| Atoms and the periodic table | Strong | `shells`, `periodic_trends`, `many_electrons`, `two_electrons` | most atoms heavier than calcium, where electrons are fast |
+| Atoms and the periodic table | Strong | `shells`, `periodic_trends`, `many_electrons`, `two_electrons`, `stripped_atoms` | most atoms heavier than calcium, where electrons are fast |
 | Bonds and shapes | Strong | `molecules`, `covalent_bonds`, `molecular_orbitals`, `density_functionals`, `conjugation` | atoms beyond oxygen in computed molecules, metals; computed molecules past anthracene (66 outer electrons) |
 | Weak attractions | Strong | `weak_attractions`, `far_atoms`, `cloud_attraction`, `swaying_together`, `ion_pairs` | the strength of a hydrogen bond worked out (two dipoles reach the water dimer to a fifth under; repulsion, induction, and dispersion are missing), many atoms that sway together in molecules and crystals (done for model atoms) |
 | Amounts and balance | Strong | `matter` (including multiple proportions), `conservation`, the solver | - |
@@ -151,7 +151,7 @@ leaves out on purpose, and physics education, which is not about nature.
 | Electrochemistry | Part | `electrochemistry`, `oxidation` | currents and what they cost, voltages in bases, corrosion |
 | Surfaces | Part | `surfaces` for liquids, soaps in `ion_pairs` (sodium alkyl sulfates), and gas that sticks to a solid in `catalysts` | the shape of micelles, soaps with salt added or other heads, reactions on metals |
 | Light and molecules | Part | `molecular_spectra`, fluorescence and triplet yields in `glowing_molecules`, swings of two-atom molecules in `moving_nuclei`, of those around one atom in `molecule_vibrations`, and of any shape in `normal_modes` (acetylene, ethylene, formaldehyde, HCN, with few orbitals) | swings of larger molecules with more orbitals, color of dissolved dyes, measured orbital-specific crossing pairs, light that starts reactions |
-| Ionic and metal solids | Part | `ionic_crystals`, density from the unit cell in `solids`, and alloys in `alloys` | salts that are not built like rock salt, phase diagrams with compounds or three metals, the heat of mixing worked out from atoms |
+| Ionic and metal solids | Part | `crystal_shapes` for lattice planes and salt forms, `ionic_crystals`, density from the unit cell in `solids`, and alloys in `alloys` | salts that are not built like rock salt, phase diagrams with compounds or three metals, the heat of mixing worked out from atoms |
 | Metal complexes | Part | `metal_complexes` | the size of the splitting from the electrons, flat and stretched shapes |
 | Organic chemistry | Part | `reaction_kinds`, `carbon_acids`, `carbon_cations`, `competing_products`, `radical_chains`, `closing_rings` | which side a group adds from, sulfur and nitrogen compounds in general, metals that join carbon atoms, planning a synthesis |
 | Polymers | Part | `polymers` | branched, ring, and copolymer chains, tangled melts, crystallising chains, viscoelasticity, measured spreads of chain length |

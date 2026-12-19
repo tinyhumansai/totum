@@ -5,7 +5,7 @@ from typing import cast
 
 import pytest
 
-from totum import ChemError, Quantity, Source, source, use
+from totum import ChemError, Quantity, Source, exact, source, use
 from totum.tables import Table, read_csv_table
 
 
@@ -91,3 +91,27 @@ def test_nuclides_from_the_data_file_match_the_old_table() -> None:
         }
     )
     assert nuclides.nuclide(6, 12).daltons == 12
+
+
+def test_nist_levels_keep_reported_uncertainty_separate_from_rounding(tmp_path: Path) -> None:
+    from totum import read_nist_levels
+
+    citation = source("asd-test", "ASD test", edition="5.12")
+    path = tmp_path / "levels.csv"
+    path.write_text(
+        "Configuration,Term,J,Prefix,Level (cm-1),Suffix,Uncertainty (cm-1)\n"
+        "2p6.3s,2S,1/2,,0.00,,0\n"
+        "2p6.3p,2P*,1/2,,10.120,,0.02\n"
+        "2p6.3p,2P*,3/2,,10.20,,\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(ChemError, match="no reported uncertainty"):
+        read_nist_levels(path, citation)
+    table = read_nist_levels(path, citation, allow_rounding=True)
+    ground, reported, rounded = (cast(Quantity, v) for v in table["Level"].cells)
+    assert ground.measured and ground.error == 0
+    assert 6 <= reported.error < exact("6.000001")  # 3 times 0.02 cm^-1, expressed in m^-1
+    assert exact("1/2") <= rounded.error < exact("0.500001")  # half of 0.01 cm^-1
+    assert reported.value == 1012
+    assert rounded.sources == frozenset({citation})
+    assert table["Uncertainty"].cells[-1] is None

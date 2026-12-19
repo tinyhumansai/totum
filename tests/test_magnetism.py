@@ -4,7 +4,7 @@ from typing import Any
 
 import pytest
 
-from totum import ChemError, agrees, exact, exp, quantity, use
+from totum import ChemError, agrees, exact, exp, measured, quantity, source, use
 
 HALF = exact("1/2")
 AMPERE = quantity("1 A")
@@ -307,6 +307,18 @@ def test_the_wiedemann_franz_law_is_claimed_only_at_the_table_temperature() -> N
     assert solid.wiedemann_franz.applies(lorenz, quantity("273 K"), fermi)
     for temperature in ("20 K", "300 K", "5000 K", "-273 K", "0 K"):
         assert not solid.wiedemann_franz.applies(lorenz, quantity(temperature), fermi)
+
+
+def test_drude_checks_the_uncertainty_of_the_conductivity_after_division() -> None:
+    solid = use("conduction")
+    density, time = quantity("1e28 m^-3"), quantity("25 fs")
+    nominal_mass = quantity("1000 kg")
+    sigma = solid.conductivity(density, time, nominal_mass)
+    mass_source = source("drude-mass-fixture", "Inexact mass for the Drude comparison test")
+    mass_ = measured("1000(32) kg", mass_source)
+    assert solid.drude_conductivity(sigma, density, time, mass_)
+    with pytest.raises(ChemError, match="over a tenth"):
+        solid.drude(sigma, density, time, mass_, quantity("0 Hz"))
 
 
 def test_drudes_own_lorenz_number_was_twice_the_classical_one() -> None:

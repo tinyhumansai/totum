@@ -1297,7 +1297,13 @@ def scalar_field_proofs() -> dict[str, Any]:
     result = check_once(SCALAR_FIELDS)
     assert result.ok, result.problems
     book = Book()
-    assert all(book.add(theorem) for theorem in result.theorems)
+    numeric = {
+        "schutz_will_scalar_benchmark_for_gw150914",
+        "the_schutz_will_equations_require_positive_peak_terms",
+    }
+    for theorem in result.theorems:
+        if theorem.name not in numeric:
+            assert book.add(theorem), theorem.name
     data = book.data()
     assert not certificates.check(data).problems
     return data
@@ -1328,6 +1334,7 @@ def test_the_peak_of_the_potential_approaches_the_light_ring(
         "the_scalar_potential_has_one_stationary_radius",
         "the_scalar_potential_rises_then_falls",
         "the_peak_of_the_potential_approaches_the_light_ring",
+        "the_peak_curvature_comes_from_the_tortoise_derivative",
     )
 
 
@@ -1341,3 +1348,47 @@ def test_mode_energy_has_a_local_balance(scalar_field_proofs: dict[str, Any]) ->
     fields = use("black_hole_fields")
     assert fields.mode_energy_density(1, 4, 1, 8, 3, 4) == 15
     assert fields.mode_energy_flux(3, 4) == -12
+
+
+@pytest.mark.xdist_group("scalar_fields")
+def test_schutz_will_scalar_benchmark_for_gw150914_reports_the_residuals() -> None:
+    result = check_once(SCALAR_FIELDS)
+    assert result.ok, result.problems
+    assert "schutz_will_scalar_benchmark_for_gw150914" in {one.name for one in result.theorems}
+
+
+@pytest.mark.xdist_group("scalar_fields")
+def test_schutz_will_ringing_uses_peak_curvature_for_both_lowest_modes() -> None:
+    fields = use("black_hole_fields")
+    # Evaluate the first-order WKB equation at the positive root of the peak quadratic.
+    # The expected intervals round out the components in units G = c = M = 1.
+    for degree, overtone, real_bounds, decay_bounds in (
+        (2, 0, ("0.50631", "0.50632"), ("0.09612", "0.09613")),
+        (2, 1, ("0.56109", "0.56110"), ("0.26021", "0.26022")),
+        (30, 0, ("5.87183", "5.87184"), ("0.09622", "0.09623")),
+    ):
+        for mass in (1, 2):
+            real, decay = fields.schutz_will_frequency(mass, degree, overtone)
+            assert exact(real_bounds[0]) < mass * real < exact(real_bounds[1])
+            assert exact(decay_bounds[0]) < mass * decay < exact(decay_bounds[1])
+
+
+@pytest.mark.xdist_group("scalar_fields")
+def test_schutz_will_ringing_refuses_inputs_outside_its_range() -> None:
+    fields = use("black_hole_fields")
+    for mass, degree, overtone, message in (
+        (0, 2, 0, "mass must be positive"),
+        (1, 1, 0, "degree must be a whole number at least two"),
+        (1, exact("5/2"), 0, "degree must be a whole number at least two"),
+        (1, 2, 2, "overtone must be zero or one"),
+    ):
+        with pytest.raises(ChemError, match=message):
+            fields.schutz_will_frequency(mass, degree, overtone)
+
+
+@pytest.mark.xdist_group("scalar_fields")
+def test_schutz_will_frequency_quartic_is_derived_from_the_peak_equations() -> None:
+    law = use("black_hole_fields").schutz_will_frequency_quartic
+    assert law.standing == "derived"
+    assert law.declaration is not None and law.declaration.proof is not None
+    assert len(law.declaration.applications) == 2

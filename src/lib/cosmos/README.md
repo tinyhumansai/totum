@@ -4,7 +4,7 @@ Gravity and the universe: curved spacetime around a mass, Einstein's equations, 
 
 | Program | What it claims |
 | --- | --- |
-| [`black_hole_fields`](black_hole_fields.totum.py) | A massless scalar wave in the Schwarzschild exterior separates into one spherical harmonic and a radial equation. Its potential is positive and peaks inside the photon sphere. The mode obeys a local energy balance. |
+| [`black_hole_fields`](black_hole_fields.totum.py) | A massless scalar wave in the Schwarzschild exterior separates into one spherical harmonic and a radial equation. Its potential is positive and peaks inside the photon sphere. The mode obeys a local energy balance. The first-order Schutz–Will frequency gives a scalar benchmark for the GW150914 ringdown. |
 | [`black_hole_paths`](black_hole_paths.totum.py) | Light and bodies close to a black hole, followed step by step: its shadow, the last orbit, and falling in. |
 | [`cmb_perturbations`](cmb_perturbations.totum.py) | Disjoint pasts at recombination, the ordinary Sachs-Wolfe temperature shift, Silk diffusion and the DESI baryon acoustic ruler. |
 | [`curved_spacetime`](curved_spacetime.totum.py) | Space and time around one round, still mass (Schwarzschild): the exterior metric is core, and gives still-clock rates, the radial potential, the photon sphere, and the last stable circular orbit. Weak-field light bending and precession have separate formulas. |
@@ -56,6 +56,21 @@ body with momentum per unit mass. Coordinate time `t` moves at its own rate. Pas
 rates to `kept`, `rising`, or `lasts`, or use `show(change(value, motion) == 0)` to
 prove conservation. If the claim mentions the affine parameter, append a pair
 `(parameter, 1)` for that independent clock. Conservation holds while the path stays in the chart.
+
+## Scalar ringing
+
+Use the Schwarzschild potential peak to estimate the real angular frequency and
+damping rate. At mass one and harmonic degree 30, the example chooses the
+least-damped mode, indexed by zero, in units with G = c = 1.
+
+```python totum
+curved = use("curved_spacetime")
+assert curved.photon_sphere_radius(2) == 6
+assert curved.last_stable_orbit_radius(2) == 12
+fields = use("black_hole_fields")
+assert fields.regge_wheeler_potential(1, 4, 1) == exact("5/64")
+frequency, damping = fields.schutz_will_frequency(1, 30, 0)  # fundamental, G = c = 1
+```
 
 ## How to check
 

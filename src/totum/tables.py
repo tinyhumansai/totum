@@ -1,4 +1,4 @@
-"""Read tables whose numeric columns name their units in a CSV header."""
+"""Read unit-labeled CSV tables and NIST energy-level exports."""
 
 import csv
 import hashlib
@@ -6,6 +6,7 @@ import io
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass
+from fractions import Fraction
 from pathlib import Path
 
 from totum.errors import ChemError
@@ -96,16 +97,10 @@ def read_csv_table(
     `source` is a registered source or key, or a mapping from column names to those citations.
     """
     file = beside_caller(path, 1)
-    lines = read_lines(file)
-    try:
-        records = list(csv.reader(io.StringIO("\n".join(lines), newline=""), strict=True))
-    except csv.Error as error:
-        raise ChemError(f"{file.name}: cannot read CSV: {error}") from None
+    records, digest, dataset = _csv_records(file)
     if not records or not records[0] or not any(records[0]):
         raise ChemError(f"{file.name}: the first row must name its columns")
     headings = [_header(text, file, 1) for text in records[0]]
-    digest = hashlib.sha256("\n".join(lines).encode("utf-8")).hexdigest()
-    dataset = str(file.resolve())
     names = [name for name, _ in headings]
     if len(names) != len(set(names)):
         raise ChemError(f"{file.name}: column names must be unique")
@@ -141,4 +136,119 @@ def read_csv_table(
             for (name, unit), cells in zip(headings, columns, strict=True)
         ),
         frozenset(used_sources),
+    )
+
+
+_NIST_HEADER = (
+    "Configuration",
+    "Term",
+    "J",
+    "Prefix",
+    "Level (cm-1)",
+    "Suffix",
+    "Uncertainty (cm-1)",
+)
+_NIST_UNIT = "cm^-1"
+_DECIMAL = re.compile(r"[0-9]+(?:\.([0-9]+))?")
+
+
+def _csv_records(file: Path) -> tuple[list[list[str]], str, str]:
+    """Read CSV records and the provenance shared by their cells."""
+    contents = "\n".join(read_lines(file))
+    try:
+        records = list(csv.reader(io.StringIO(contents, newline=""), strict=True))
+    except csv.Error as error:
+        raise ChemError(f"{file.name}: cannot read CSV: {error}") from None
+    return records, hashlib.sha256(contents.encode("utf-8")).hexdigest(), str(file.resolve())
+
+
+def _nist_text(field: str) -> str:
+    """Unwrap the spreadsheet text used by the ASD CSV export."""
+    field = field.strip()
+    return field[2:-1] if field.startswith('="') and field.endswith('"') else field
+
+
+def _nist_value(
+    level: str, uncertainty: str, source: Source | str, allow_rounding: bool
+) -> Quantity:
+    """Keep reported standard uncertainty distinct from an assumed rounding bound."""
+    match = _DECIMAL.fullmatch(level)
+    if not match:
+        raise ChemError("give the level as a nonnegative decimal")
+    places = len(match[1] or "")
+    if uncertainty:
+        match = _DECIMAL.fullmatch(uncertainty)
+        if not match:
+            raise ChemError("give the uncertainty as a nonnegative decimal")
+        places = max(places, len(match[1] or ""))
+        digits = int(Fraction(uncertainty) * 10**places)
+        whole, _, decimals = level.partition(".")
+        padded = f"{whole}.{decimals.ljust(places, '0')}" if places else whole
+        return measured(f"{padded}({digits}) {_NIST_UNIT}", source)
+    if not allow_rounding:
+        raise ChemError(
+            "no reported uncertainty; use allow_rounding=True for a rounding-only bound"
+        )
+    unit = parse_unit(_NIST_UNIT)
+    rounding = Quantity.bounded(Fraction(0), unit.dimension, unit.value / (2 * 10**places))
+    return measured(f"{level}(0) {_NIST_UNIT}", source) + rounding
+
+
+def read_nist_levels(
+    path: str | Path, source: Source | str, *, allow_rounding: bool = False
+) -> Table:
+    """Read local ASD level CSV with configuration, term, J, level and uncertainty in cm^-1.
+
+    Only unqualified decimal levels are supported. The level cells carry the registered source
+    and row identity. With explicit opt-in, a blank uncertainty gives a half-last-digit rounding
+    bound only. The uncertainty column retains the reported value or None.
+    """
+    file = beside_caller(path, 1)
+    records, digest, dataset = _csv_records(file)
+    if not records or tuple(records[0]) != _NIST_HEADER:
+        raise ChemError(f"{file.name}: export ASD levels as CSV in cm^-1 with uncertainty enabled")
+    columns: list[list[Cell]] = [[], [], [], [], []]
+    sources: set[Source] = set()
+    for number, record in enumerate(records[1:], 2):
+        if not any(record):
+            continue
+        fields = [_nist_text(field) for field in record]
+        # The ASD export can append an empty CSV field.
+        if len(fields) == len(_NIST_HEADER) + 1 and not fields[-1]:
+            fields.pop()
+        if len(fields) != len(_NIST_HEADER):
+            raise ChemError(f"{file.name}:{number}: expected seven ASD level fields")
+        config, term, j, prefix, level, suffix, uncertainty = fields
+        try:
+            if prefix or suffix:
+                raise ChemError("qualified ASD levels need a separate interpretation")
+            value = _nist_value(level, uncertainty, source, allow_rounding)
+        except ChemError as error:
+            raise ChemError(f"{file.name}:{number}: {error}") from None
+        sources.update(value.sources)
+        cells = (
+            config or None,
+            term or None,
+            j or None,
+            _with_data(value, (dataset, digest, number, "Level")),
+            quantity(f"{uncertainty} {_NIST_UNIT}") if uncertainty else None,
+        )
+        for column, cell in zip(columns, cells, strict=True):
+            column.append(cell)
+    return Table(
+        tuple(
+            Column(name, unit, tuple(cells))
+            for (name, unit), cells in zip(
+                (
+                    ("Configuration", "text"),
+                    ("Term", "text"),
+                    ("J", "text"),
+                    ("Level", _NIST_UNIT),
+                    ("Uncertainty", _NIST_UNIT),
+                ),
+                columns,
+                strict=True,
+            )
+        ),
+        frozenset(sources),
     )

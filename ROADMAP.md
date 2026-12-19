@@ -16,6 +16,8 @@ See the [gap audit](docs/research/gaps/README.md) for the dated capability audit
 - classified laws with named premises and [checked derivations](docs/specs/language/laws.md#core-derived-and-empirical-laws)
 - finite canonical and grand-canonical ensembles, ideal-gas entropy, the Sommerfeld heat-capacity term,
   and a bounded Lennard-Jones second virial coefficient
+- Boltzmann transport in relaxation time, dilute hard-sphere gas transport compared with argon,
+  and certified steady Drude and Wiedemann–Franz model relations
 - torque-free rigid-body rotation, the intermediate-axis instability, oblique collisions, the ideal
   rocket equation, the power-law virial theorem, and analytic closure in the two Bertrand potentials
 - geometry laws for lattice rotations, genus-zero membrane bending, and uniform face counts in equal-pressure lattice foams
@@ -61,6 +63,7 @@ See the [gap audit](docs/research/gaps/README.md) for the dated capability audit
   a ball thrown up from a planet, and for two bodies that pull on each other
 - `src/lib/`: the physical world from particles to the cosmos, as laid out in the
   [map of the world](docs/specs/world.md)
+- [Sokolov–Ternov spin polarization](src/lib/quantum/self_polarizing_beams.totum.py) from certified two-state relaxation, with measured build-up times and their gaps
 - [conserved pools in a glycolysis network](src/lib/cells/cells_metabolism.totum.py),
   proved for every reaction flux with explicit accounting for exchanges, plus certified steady-state ATP yield and blocked export
 - [chemostat growth](src/lib/cells/README.md#growth-in-a-chemostat), with a certified dilution equality and uptake ceiling, a measured yield comparison, and marked Monod and Pirt fits
@@ -74,8 +77,11 @@ See the [gap audit](docs/research/gaps/README.md) for the dated capability audit
   derivation, and exact circular-orbit proofs for every positive mass
 - Thomas–Wigner rotation certified for perpendicular Lorentz boosts, and the static Birkhoff converse checked on supplied rational profiles
 - scalar waves in the Schwarzschild exterior, with exact separation, a single potential peak
-  approaching the photon sphere, and a local mode energy balance
+  approaching the photon sphere, a local mode energy balance, and first-order Schutz–Will
+  ringing compared with the GW150914 damped-sinusoid fit
 - Kerr vacuum and Kerr–Newman Einstein–Maxwell proofs at every event in the subextremal exterior chart
+- Maupertuis’s fixed-energy paths and Jacobi length for smooth conservative systems, with bounded
+  searches against Newton’s harmonic and Kepler paths
 - WKB transmission from a barrier action, Bohr–Sommerfeld levels, and the quantum virial theorem
 - atoms up to calcium and molecules up to benzene solved from their electrons, which may dodge
   each other, and a proof that H2 is bound
@@ -94,6 +100,8 @@ See the [gap audit](docs/research/gaps/README.md) for the dated capability audit
   swings of bonds, to a few percent when electrons dodge each other, the angles between them, and
   how molecules such as water swing as a whole, and molecules of any shape, with the symmetry of each swing
 - exact quantum amplitudes, so that facts such as "never found here" are equalities
+- exact bosonic Bogoliubov commutators, the spectrum of a dilute condensate, and its sound speed
+  compared with corrected sodium pulse measurements
 - the free Klein–Gordon equation and certified free Schrödinger limits for it and Dirac; Klein step
   transmission, a certified isolated elastic resonance line shape, and the square-well Levinson relation
 - liquid-drop quadrupole stiffness and the inverse-speed limit of a single absorption resonance,
@@ -107,6 +115,10 @@ See the [gap audit](docs/research/gaps/README.md) for the dated capability audit
   and the spread of observables along an open spin chain. Universal entropy and locality certificates
   still need matrix entropy and operator norm rules.
 - quantum states that change in time, with a proven error: leaks, lost phases, phases from loops, and ordered drive pulses
+- sodium and its isoelectronic ions through Si IV, with NIST checks of term patterns and Coulomb
+  binding-energy scaling
+- near-field scalar diffraction from aperture grids, with bounded Fresnel integrals and laws for a
+  straight edge, a circular opening and the Arago spot
 - two-level driven atoms: scattering, power broadening, light shifts, and clock fringes
 - many particles of one kind, rings of spins, light counted photon by photon, sums over every path,
   and the real things that can be qubits, from the spin, charge, mass, and g of a particle to the
@@ -157,6 +169,7 @@ See the [gap audit](docs/research/gaps/README.md) for the dated capability audit
 - Hawking and Unruh temperatures from bosonic horizon mode mixing, and the quarter in the
   black-hole entropy from the Kerr first law
 - the crystallographic restriction for periodic lattices in two and three dimensions, with exact certificates
+- rational crystal faces, interfacial angles checked against independent calcite goniometry, and measured salt forms and mixed cells
 - bands and junctions, semiconductors and the square-law transistor, waves of atoms, plasma, cold atoms, light from charges that speed up, and waves
   that scatter
 - certified vacuum magnetic-dipole spin-down and braking index, checked against Crab pulse timing

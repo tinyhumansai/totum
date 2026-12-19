@@ -17,6 +17,7 @@ Chemistry: matter and conservation, bonds and molecules (from simple rules down 
 | [`conservation`](conservation.totum.py) | What a reaction cannot change: atoms, charge, and mass. |
 | [`coupled_clusters`](coupled_clusters.totum.py) | Electrons that dodge each other in larger molecules, such as benzene, and where that method fails. |
 | [`covalent_bonds`](covalent_bonds.totum.py) | Why two hydrogen atoms bond, proved from the Schroedinger equation: bond length, vibration, and bond energy. |
+| [`crystal_shapes`](crystal_shapes.totum.py) | Rational intercepts and angles of lattice planes in every crystal system, with X-ray cells checked against face angles. Of 13 like-salt pairs, 12 share a form. Vegard’s cubic interpolation is compared with measured solid solutions. |
 | [`d3_dispersion`](d3_dispersion.totum.py) | D3(BJ) dispersion for finite H, C, N, and O geometries, with PBE and PBE0 parameters. |
 | [`density_functionals`](density_functionals.totum.py) | Molecules from the density of their electrons (Hohenberg, Kohn, and Sham), with three rules for how electrons dodge each other, and where these fail. |
 | [`dodging_pairs`](dodging_pairs.totum.py) | What electrons gain by dodging each other, one pair at a time: rough but quick, so that they can have many more orbitals. |

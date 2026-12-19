@@ -296,6 +296,82 @@ def atan(x: object) -> Quantity | Unknown:
     return _result(value, error, bits, angle)
 
 
+def _fresnel_series(
+    x: Fraction, target: Fraction, kept: int
+) -> tuple[Quantity, Quantity, Fraction]:
+    """Integrate the Taylor polynomial of exp(i*pi*t²/2) over [0, x]."""
+    square = x * x
+    # The absolute sum grows at most like exp(pi*x²/2) < 2**(3*x²).
+    with balls.Keeping(kept + 32 + 3 * (-(-square.numerator // square.denominator))):
+        bits = precision()
+        angle = _result(_pi(bits), 2, bits, Quantity(square / 2)) * (square / 2)
+        cosine, sine = Quantity(x), Quantity(Fraction(0))
+        real, imag = cosine, sine
+        n = 0
+        while True:
+            ratio = angle * Fraction(2 * n + 1, (n + 1) * (2 * n + 3))
+            real, imag = -imag * ratio, real * ratio
+            # Taylor's integral remainder on the imaginary axis is bounded by the
+            # first omitted absolute term, since every derivative of exp(i*u) has norm 1.
+            remainder = max(abs(real).most, abs(imag).most)
+            if remainder <= target:
+                return cosine, sine, remainder
+            cosine, sine = cosine + real, sine + imag
+            n += 1
+
+
+def _fresnel_tail(x: Fraction, target: Fraction) -> tuple[Quantity, Quantity, Fraction]:
+    """Subtract the asymptotic tail integral from (1+i)/2."""
+    bits = precision() + _GUARD
+    circle = _result(_pi(bits), 2, bits, Quantity(Fraction(1)))
+    square = x * x
+    angle = circle * (square % 4 / 2)  # Reduce the rational turn before rounding pi.
+    c, s = cos(angle), sin(angle)
+    real, imag = -s / (circle * x), c / (circle * x)
+    cosine = sine = Quantity(Fraction(1, 2))
+    scale = circle * square
+    bound = 1 / (circle * x)
+    n = 0
+    while True:
+        cosine, sine = cosine - real, sine - imag
+        # After n+1 integrations by parts the residual is a multiple of
+        # integral_x^infinity exp(i*pi*t²/2) t^(-2n-2) dt. Integrating the
+        # absolute weight gives exactly the magnitude of the last included term.
+        if bound.most <= target or 2 * n + 1 >= scale.least:
+            return cosine, sine, bound.most
+        ratio = (2 * n + 1) / scale
+        real, imag = imag * ratio, -real * ratio
+        bound *= ratio
+        n += 1
+
+
+def fresnel(x: object) -> tuple[Quantity, Quantity]:
+    """Enclose the integrals of cos(pi*t²/2) and sin(pi*t²/2) from 0 to dimensionless x.
+
+    Use an integrated Taylor series or integration by parts at infinity, with a remainder
+    bound in either case. The input's error is added to each radius since both integrands
+    have magnitude at most one. Negative inputs use odd symmetry.
+    """
+    value = _plain(x, "Fresnel integrals")
+    centre, kept = abs(value.value), precision()
+    # Scale the absolute target near zero so the cubic sine integral retains its digits.
+    target = min(Fraction(1), centre) ** 3 / (1 << kept)
+    if not centre:
+        cosine = sine = Quantity(Fraction(0))
+        remainder = Fraction(0)
+    elif centre * centre < kept:
+        cosine, sine, remainder = _fresnel_series(centre, target, kept)
+    else:
+        cosine, sine, remainder = _fresnel_tail(centre, target)
+    sign = -1 if value.value < 0 else 1
+    return (
+        _provenance(
+            Quantity(sign * cosine.value, error=cosine.error + remainder + value.error), value
+        ),
+        _provenance(Quantity(sign * sine.value, error=sine.error + remainder + value.error), value),
+    )
+
+
 @overload
 def erf(x: Unknown) -> Unknown: ...
 @overload

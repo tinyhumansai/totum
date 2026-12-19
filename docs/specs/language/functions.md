@@ -24,6 +24,7 @@ when the argument is itself a formula.
 | --- | --- | --- |
 | `atan(x)` | The integral of `1 / (1 + t**2)` from 0 to `x`. Reciprocal and angle identities reduce numerical work to an alternating series on `[-1/2, 1/2]`. The first omitted term bounds the tail. | `1 / (1 + x**2)`. Strictly increasing on the real line. |
 | `erf(x)` | The integral of `exp(-t**2)` from 0 to `x`, times `2 / sqrt(pi)`. On the numerical domain `[-1, 1]`, the first omitted term bounds the alternating tail. | `2 * exp(-x**2) / sqrt(pi)`. Strictly increasing on the real line. |
+| `fresnel(x)` | The pair of integrals of cos(πt²/2) and sin(πt²/2) from 0 to x. An integrated Taylor series or integration by parts encloses the pair, including the input error. | Numeric only. |
 | `gamma(x)` | The integral of `t**(x - 1) * exp(-t)` for positive `t`. Integers and half-integers use exact factorials and a bounded square root of pi. Other rational inputs use the positive integral series and a bounded tail. | The same integral with an extra factor `log(t)`. Strictly decreasing for `0 < x <= 1` and strictly increasing for `x >= 2`. |
 | `tan(x)` | `sin(x) / cos(x)`, using the bounded wave series. The cosine must exclude zero throughout the numerical enclosure or the symbolic interval under proof. | `1 / cos(x)**2`. Strictly increasing on every interval that avoids a pole. |
 | `sinh(x)` | `(exp(x) - exp(-x)) / 2`, with bounds propagated from the exponential series. | `cosh(x)`. Strictly increasing on the real line. |
@@ -57,6 +58,9 @@ that are hidden inside a function argument.
 Definitions follow the NIST Digital Library of Mathematical Functions.
 [Arctangent](https://dlmf.nist.gov/4.23.E3), [error function](https://dlmf.nist.gov/7.2.E1),
 [Gamma](https://dlmf.nist.gov/5.2.E1).
+
+The Fresnel integrals use the real-axis normalization in [DLMF §7.2(iii)](https://dlmf.nist.gov/7.2.iii).
+For large arguments the calculation subtracts a bounded tail from the limiting pair (1/2, 1/2).
 
 ## Incomplete Gamma
 

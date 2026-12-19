@@ -5,7 +5,7 @@
 
 Wikipedia lists scientific laws
 [named after people](https://en.wikipedia.org/wiki/List_of_scientific_laws_named_after_people). Of
-these, 101 entries are about physics or chemistry: **89 are covered, 4 in part, and 8 not at all**.
+these, 101 entries are about physics or chemistry: **96 are covered, 4 in part, and 1 not at all**.
 
 The list is a yardstick that nobody here chose, and not a fair one. It leaves out laws without a
 name on them, and counts Bernoulli and Umov alike. Left out of the count are mathematics, computing,
@@ -27,6 +27,7 @@ The program named holds the law or a theorem that shows it.
 | Bell's theorem | `spin` |
 | Bernoulli's principle | `fluids` and `compressible_flow`, from the steady Euler energy balance |
 | Biot-Savart law | `currents` |
+| Bogoliubov transformation | `paired_excitations` |
 | Born's law | `superposition` |
 | Boyle's law | `gases` |
 | Bragg's law | `solids` |
@@ -55,6 +56,7 @@ The program named holds the law or a theorem that shows it.
 | Gibbs-Helmholtz equation | `heat_and_pressure` |
 | Graham's law | `effusion` |
 | Green's law | `shoaling_waves` |
+| Haüy's law | `crystal_shapes`, with a universal rational-intercept certificate and a separate optical calcite check |
 | Heisenberg's uncertainty principle | `matter_waves` |
 | Hellmann-Feynman theorem | `energy_slopes` |
 | Helmholtz's theorems | `ideal_flow` |
@@ -65,6 +67,7 @@ The program named holds the law or a theorem that shows it.
 | Hopkinson's law | `magnetic_circuits` |
 | Hubble's law | `expansion` |
 | Hund's rules | `atomic_terms` |
+| Huygens-Fresnel principle | `near_diffraction` |
 | Joule's laws | `circuits`, `heat_and_pressure` |
 | Jurin's law | `surfaces` |
 | Kasha's rule | `glowing_molecules` |
@@ -79,7 +82,9 @@ The program named holds the law or a theorem that shows it.
 | Leidenfrost effect | `hovering_drops` |
 | Lenz's law | `electromagnetism` |
 | Mach reflection | `leaning_shocks` |
+| Maupertuis's principle | `fixed_energy_paths` |
 | Maxwell's equations and relations | `electromagnetism`, `maxwell` (including monochromatic fields in matter), `fundamental_thermodynamics` |
+| Mitscherlich's law | `crystal_shapes`, 12 of 13 same-anion pairs within 15% of the smaller cation radius share a form. RbCl/CsCl is the exception. The program also compares Vegard interpolation for cubic cells below 10% edge mismatch, within 0.5% of the mean. |
 | MSW effect | `neutrino_oscillation` |
 | Nernst equation | `electrochemistry` (thermodynamic voltage and kinetic proof), `electrode_kinetics` (zero-current balance) |
 | Newton's laws | `mechanics`, `heat_flow` |
@@ -95,7 +100,9 @@ The program named holds the law or a theorem that shows it.
 | Saha equation | `statistical_mechanics`, `starlight`, `plasma`, `oldest_light` |
 | Schrödinger equation | `schrodinger` |
 | Sérsic's law | `galaxy_shapes` |
+| Sommerfeld-Kossel law | `stripped_atoms` |
 | Snell's law | `optics` |
+| Sokolov-Ternov effect | `self_polarizing_beams` |
 | Stefan-Boltzmann law | `statistical_mechanics` |
 | Stokes' law | `viscous_flow` |
 | Stoletov's law | `photocurrents` |
@@ -112,21 +119,14 @@ The program named holds the law or a theorem that shows it.
 
 | Law | What is there |
 | --- | --- |
+| Boltzmann equation | relaxation-time approximation in `transport` |
 | Hohenberg-Kohn theorem | shown for one electron and used for molecules, not proved |
-| Huygens-Fresnel principle | flat openings far away only |
 | Markovnikov's rule | propene and isobutene only, by the energies of cations and not by measured products |
-| Maupertuis's principle | in the form of Euler and Lagrange |
+| Seebeck effect | linear response in `transport` with supplied transport coefficients |
 
 ## Missing
 
-- Bogoliubov transformation
-- Boltzmann equation
-- Haüy's law
 - Kopp's law
-- Mitscherlich's law
-- Seebeck effect
-- Sokolov-Ternov effect
-- Sommerfeld-Kossel law
 
 ## Matter in fields
 

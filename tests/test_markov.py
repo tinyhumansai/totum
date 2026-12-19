@@ -16,6 +16,8 @@ from totum import (
     given,
     markov_chain,
     matrix,
+    quantity,
+    two_state_relaxation,
     unknown,
 )
 from totum.evidence import gather
@@ -140,3 +142,26 @@ def test_rejects_nonstochastic_rows_and_unreachable_targets() -> None:
     assert chain.absorption([0]).entries == (Fraction(1), Fraction(0))
     with pytest.raises(ChemError, match="path"):
         chain.hitting_time([0])
+
+
+def test_two_state_relaxation_recovers_stationary_population_and_decay_rate() -> None:
+    chain = continuous_markov_chain([[-2, 2], [3, -3]])
+    limit, rate = two_state_relaxation(2, 3)
+    assert limit == chain.stationary_distribution()[1] == Fraction(2, 5)
+    assert rate == 5
+    assert two_state_relaxation(0, 3) == (0, 3)
+    assert two_state_relaxation(3, 0) == (1, 3)
+    with pytest.raises(ChemError, match="positive total"):
+        two_state_relaxation(0, 0)
+    with pytest.raises(ChemError, match="nonnegative"):
+        two_state_relaxation(-1, 3)
+
+
+def test_two_state_relaxation_preserves_rate_units() -> None:
+    limit, rate = two_state_relaxation(quantity("2 s^-1"), quantity("3 s^-1"))
+    assert limit == Fraction(2, 5)
+    assert rate == quantity("5 s^-1")
+    with pytest.raises(ChemError, match="inverse time"):
+        two_state_relaxation(quantity("2 m"), quantity("3 m"))
+    with pytest.raises(ChemError, match="exact numbers"):
+        two_state_relaxation(True, 3)

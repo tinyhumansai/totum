@@ -110,7 +110,7 @@ These names are available to every program:
 
 `check_instability_certificate`, `check_partial_derivative_certificate`, `check_rank_certificate`, `check_routh_hurwitz_certificate`, `check_stability_certificate`,
 `check_state_certificate`.
-`celsius`, `decibels`, `exchange`, `fit`, `medium`, `network`, `ph`, `read_csv_table`, `source`.
+`celsius`, `decibels`, `exchange`, `fit`, `medium`, `network`, `ph`, `read_csv_table`, `read_nist_levels`, `source`.
 `check_balance`, `consistent`, and `no_atp_cycle` check reaction networks.
 `cannot_make` and `weakly_producible` give checked production claims for
 [reaction networks](networks.md#production-at-steady-state). `at_most`, `blocked`, and

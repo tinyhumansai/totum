@@ -127,7 +127,7 @@ organism model with feasibility and yield bounds is tracked in
   temperature and polarization power spectra, and planet formation remain open.
   [Issue 90](https://github.com/tinyhumansai/totum/issues/90)
 - **Named laws.** Beer–Lambert, Gay-Lussac, Gibbs–Helmholtz, Joule, Le Chatelier, Maxwell relations,
-  and Pascal are covered. The named-law audit lists four partial laws and the missing measurements.
+  and Pascal are covered. The named-law audit lists three partial laws and the missing measurements.
   [Named laws audit](../../research/coverage/named-laws.md) and
   [issue 91](https://github.com/tinyhumansai/totum/issues/91)
 - **Reaction heats and mixtures.** Methane's formation heat now uses ATcT, and the mixtures example
@@ -137,6 +137,7 @@ organism model with feasibility and yield bounds is tracked in
   [Issue 92](https://github.com/tinyhumansai/totum/issues/92)
 - **Quantum laws.** Finite wells, delta wells, Schmidt form, and Mott scattering are in the library.
   The isolated elastic scattering line shape is covered. Predicting long-lived resonance poles
-  from potentials, interacting condensates, and OpenQASM export remain open. The faulty-measurement
-  and gate model covers repetition codes against bit flips.
+  from potentials and OpenQASM export remain open. Weakly repulsive condensates have a quadratic
+  spectrum and sound speed. The faulty-measurement and gate model covers repetition codes against
+  bit flips.
   [Issue 93](https://github.com/tinyhumansai/totum/issues/93)

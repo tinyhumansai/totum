@@ -36,7 +36,7 @@ src/totum/
 ├── exactness.py    # keeps whole-number division exact, and floats out of comparisons
 ├── units.py        # quantities with units, and bounds on their error
 ├── fitting.py      # records the data an already fitted formula used
-├── tables.py       # reads tabular measurements, their units, and their sources
+├── tables.py       # reads tabular measurements and NIST ASD levels with units and sources
 ├── prelude.pyi     # editor types for the names supplied to every program
 ├── evidence.py     # what each claim rests on: measurements, agreement, steps in time, ...
 ├── balls.py        # whole-number arithmetic on those bounds

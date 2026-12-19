@@ -24,6 +24,8 @@ _electron = use("particles").electron.mass
 # magnetic field on a charge.
 _identical = use("identical_particles")
 _magnetism = use("magnetism")
+_transport = use("transport")
+_electron_gas = use("electron_gas")
 
 # C. Kittel, Introduction to Solid State Physics, 5th ed. (1976), p. 178, via
 # https://hyperphysics.gsu.edu/hbase/thermo/thercond.html
@@ -98,7 +100,7 @@ def landau_gap(field, mass_):
 
 
 def _slow(conductivity_, density, time, mass_, frequency):
-    """The field changes less than once in a tenth of a turn per collision: 2 pi f time < 1/10."""
+    """The field turns by less than a tenth of a radian per collision: 2 pi f time < 1/10."""
     return (
         density > 0 * density
         and mass_ > 0 * mass_
@@ -106,16 +108,6 @@ def _slow(conductivity_, density, time, mass_, frequency):
         and 0 * frequency <= frequency
         and 2 * pi * frequency * time < exact("1/10")
     )
-
-
-@law(when=_slow)
-def drude(conductivity_, density, time, mass_, frequency):
-    """The conductivity is n e^2 time / mass, for a field that hardly changes between collisions.
-
-    It does not say what `time` is, only that every metal has one. At the frequency of light
-    the electrons feel the field turn between collisions, and the conductivity falls.
-    """
-    return agrees(conductivity_, conductivity(density, time, mass_))
 
 
 _carrier_mass = unknown("mass", "kg")
@@ -134,7 +126,7 @@ _carriers = (
     _drift,
     _current,
 )
-_drude_source = "C. Kittel, Introduction to Solid State Physics, 5th ed., free electron gas"
+_momentum_unit = quantity("1 kg m/s")
 _drude_case = [
     _carrier_mass == quantity("1 kg"),
     _carrier_density == quantity("1 m^-3"),
@@ -151,9 +143,31 @@ def _relaxation_range(mass_, density, time, charge_, field, drift, current):
     return mass_ > 0, density > 0, time > 0
 
 
-@law(when=_relaxation_range, over=_carriers, source=_drude_source)
+@law(
+    when=_relaxation_range,
+    over=_carriers,
+    from_=[
+        (
+            _transport.boltzmann_relaxation,
+            (
+                -_carrier_charge * _electric_field / _momentum_unit,
+                _carrier_mass * _drift / _momentum_unit,
+                0,
+                _collision_time,
+            ),
+        ),
+    ],
+    example=_drude_case,
+)
 def relaxation_momentum(mass_, density, time, charge_, field, drift, current):
-    """At steady drift the electric force balances the mean momentum lost per relaxation time."""
+    """At steady drift the electric force balances the mean momentum lost per relaxation time.
+
+    In a uniform gas the steady streaming term's first momentum moment is minus the electric
+    force per carrier, by integration by parts in momentum with a vanishing boundary term.
+    The equilibrium drift is zero. Applying a constant relaxation time gives the moment law.
+    The certificate starts at that projected equation. A checked continuum moment projection
+    needs formula-valued law parameters and integration over momentum, tracked in #321.
+    """
     return mass_ * drift == charge_ * field * time
 
 
@@ -178,6 +192,67 @@ def steady_drude_response(mass_, density, time, charge_, field, drift, current):
     return mass_ * current == density * charge_**2 * time * field
 
 
+_sigma = unknown("sigma", "S/m")
+_unit_field = quantity("1 V/m")
+_unit_mass, _unit_density, _unit_time = quantity("1 kg"), quantity("1 m^-3"), quantity("1 s")
+_example_sigma = conductivity(_unit_density, _unit_time, _unit_mass)
+_positive_carrier_case = [
+    _carrier_mass == _unit_mass,
+    _carrier_density == _unit_density,
+    _collision_time == _unit_time,
+]
+
+
+def _ohmic_range(conductivity_, density, time, mass_):
+    """Carrier mass, number density, and relaxation time are positive."""
+    return mass_ > 0, density > 0, time > 0
+
+
+@law(
+    when=_ohmic_range,
+    over=(_sigma, _carrier_density, _collision_time, _carrier_mass),
+    context=(_drift,),
+    example=[
+        *_positive_carrier_case,
+        _sigma == _example_sigma,
+        _drift == drift_speed(_unit_field, _unit_time, _unit_mass, -_e),
+    ],
+    from_=[
+        (
+            steady_drude_response,
+            (
+                _carrier_mass,
+                _carrier_density,
+                _collision_time,
+                -_e,
+                _unit_field,
+                _drift,
+                _sigma * _unit_field,
+            ),
+        ),
+    ],
+    agreement=True,
+)
+def drude_conductivity(conductivity_, density, time, mass_):
+    """The steady conductivity of electrons is n e^2 time / mass.
+
+    The current is linear in the field, so a unit field identifies its coefficient.
+    """
+    return mass_ * conductivity_, density * _e**2 * time
+
+
+@law(when=_slow)
+def drude(conductivity_, density, time, mass_, frequency):
+    """Use the derived steady conductivity for a field that hardly changes between collisions.
+
+    The comparison uses the conductivity given by the derived `drude_conductivity` equation,
+    dividing by the mass before comparing the error bounds. The slow-field range permits a
+    steady approximation. A certificate of its error for a driven field would need to express
+    and bound the time-dependent response (see #321).
+    """
+    return agrees(conductivity_, conductivity(density, time, mass_))
+
+
 @theorem
 def steady_drift_and_conductivity_agree_with_the_certified_response():
     """An exact case has negative drift and positive current for negative carriers."""
@@ -188,7 +263,12 @@ def steady_drift_and_conductivity_agree_with_the_certified_response():
     laws = [relaxation_momentum, carrier_current, steady_drude_response]
     case = (mass_, density, time, charge_, field, drift, current)
     invalid = (quantity("0 kg"), *case[1:])
-    return all(item(*case) and not item.applies(*invalid) for item in laws)
+    sigma = conductivity(density, time, mass_)
+    return (
+        all(item(*case) and not item.applies(*invalid) for item in laws)
+        and drude_conductivity(sigma, density, time, mass_)
+        and not drude_conductivity.applies(sigma, density, time, quantity("0 kg"))
+    )
 
 
 def _weak(coefficient, density, charge_, field, time, mass_):
@@ -213,6 +293,102 @@ def hall(coefficient, density, charge_, field, time, mass_):
     return agrees(coefficient, hall_coefficient(density, charge_))
 
 
+_thermal = unknown("kappa", "W m^-1 K^-1")
+_temperature = unknown("temperature", "K")
+_fermi = unknown("fermi_energy", "J")
+_pi_squared = unknown("pi_squared")
+_heat_unit = quantity("1 kg W m^-1 K^-1")
+
+
+def _fermi_transport_range(thermal, density, time, mass_, temperature, fermi, pi_squared):
+    """Mass, density, time, temperature, and pi squared are positive, and k T < E_Fermi / 10."""
+    return (
+        mass_ > 0,
+        density > 0,
+        time > 0,
+        temperature > 0,
+        pi_squared > 0,
+        10 * _k * temperature < fermi,
+    )
+
+
+_fermi_transport = (
+    _thermal,
+    _carrier_density,
+    _collision_time,
+    _carrier_mass,
+    _temperature,
+    _fermi,
+    _pi_squared,
+)
+_heat_drive = _carrier_density * _k**2 * _temperature * _pi_squared / (3 * _heat_unit)
+
+
+_example_temperature = quantity("273 K")
+_fermi_transport_case = [
+    *_positive_carrier_case,
+    _temperature == _example_temperature,
+    _fermi == quantity("7 eV"),
+    # The proof is quantified over the coefficient, so an exact 9 witnesses a nonempty range.
+    _pi_squared == 9,
+    _thermal == 3 * _unit_density * _k**2 * _example_temperature * _unit_time / _unit_mass,
+]
+
+
+@law(
+    when=_fermi_transport_range,
+    over=_fermi_transport,
+    example=_fermi_transport_case,
+    from_=[
+        (
+            _transport.boltzmann_relaxation,
+            (-_heat_drive, _carrier_mass * _thermal / _heat_unit, 0, _collision_time),
+        ),
+    ],
+    agreement=True,
+)
+def sommerfeld_heat_transport(thermal, density, time, mass_, temperature, fermi, pi_squared):
+    """Electronic heat conductivity in the leading isotropic Sommerfeld model.
+
+    The heat-current moment of streaming is driven by the temperature gradient. Per unit
+    negative gradient its magnitude is C_V v_F^2 / 3, where the angular average gives 1/3.
+    The leading heat capacity per volume is pi^2 n k^2 T / (2 E_F), as in electron_gas, and
+    v_F^2 = 2 E_F / m. The equilibrium heat current is zero. The certificate uses the resulting
+    moment equation. Checking the continuum projection and Fermi integral needs formula-valued
+    laws and integrals over the momentum distribution (see #321).
+    """
+    return 3 * mass_ * thermal, pi_squared * density * _k**2 * temperature * time
+
+
+def _wiedemann_franz_model_range(
+    thermal, density, time, mass_, temperature, fermi, pi_squared, conductivity_
+):
+    """Mass, density, time, temperature, and pi squared are positive, and k T < E_Fermi / 10."""
+    return _fermi_transport_range(thermal, density, time, mass_, temperature, fermi, pi_squared)
+
+
+@law(
+    when=_wiedemann_franz_model_range,
+    over=(*_fermi_transport, _sigma),
+    example=[*_fermi_transport_case, _sigma == _example_sigma],
+    from_=[
+        (sommerfeld_heat_transport, _fermi_transport),
+        (drude_conductivity, (_sigma, _carrier_density, _collision_time, _carrier_mass, 0)),
+    ],
+    agreement=True,
+)
+def wiedemann_franz_model(
+    thermal, density, time, mass_, temperature, fermi, pi_squared, conductivity_
+):
+    """With the same relaxation time for heat and charge, kappa = (pi^2/3)(k/e)^2 sigma T.
+
+    This is an identity of the leading degenerate free-electron model. Supply the square of pi
+    as a bounded quantity. The certificate works for every value of that coefficient so it can
+    keep its bound in the comparison.
+    """
+    return 3 * _e**2 * thermal, pi_squared * _k**2 * conductivity_ * temperature
+
+
 def _degenerate(lorenz, temperature, fermi):
     """The temperature is within 1 K of 273 K, and k T < E_Fermi / 10. The 30% is the spread of
     the table that it is tested on, and predicts nothing for metals outside that table."""
@@ -223,15 +399,16 @@ def _degenerate(lorenz, temperature, fermi):
     )
 
 
-@law(when=_degenerate)
+@law(when=_degenerate, fitted_on="Kittel (1976), p. 178, 273 K column (30% comparison band only)")
 def wiedemann_franz(lorenz, temperature, fermi):
-    """Heat conduction over (electric conduction times temperature) is pi^2/3 (k/e)^2.
+    """Compare observed heat conduction over (electric conduction times temperature) with
+    the derived `wiedemann_franz_model` value pi^2/3 (k/e)^2.
 
     Approximate: to 30% for the metals of Kittel's table at 273 K, where the measured numbers
     run from 9% under (copper) to 24% over (tungsten). It rests on collisions that change an
-    electron's energy little. The 30% is the spread of that table, not a derived limit. The table
-    has no other temperature, so the range is that one, and the law is not claimed at 20 K or
-    5000 K, where the collisions that matter are different.
+    electron's energy little. The 30% comparison band comes from the observed spread. This
+    check uses the 273 K column, with no claim about 20 K or 5000 K, where the collisions that
+    matter are different.
     """
     return abs(lorenz / lorenz_sommerfeld - 1) < exact("3/10")
 
@@ -639,12 +816,21 @@ def fermi_electrons_carry_less_heat_but_move_faster_and_their_number_stays_the_s
 
     # The heat capacity per volume of a Fermi crowd, and of a classical gas,
     # each used in k = (1/3) C v^2 time with its own squared speed.
-    heat = pi**2 / 2 * _copper * _k * (_k * _hot / fermi)
+    volume = quantity("1 m^3")
+    amount = _copper * volume / _constants.avogadro
+    heat = _electron_gas.sommerfeld_heat(amount, fermi, _hot) / volume
     thermal = heat * (2 * fermi / _electron) * time / 3
     classical = exact("3/2") * _copper * _k * (3 * _k * _hot / _electron) * time / 3
     sigma = conductivity(_copper, time, _electron)
-    return agrees(thermal / (sigma * _hot), lorenz_sommerfeld) and agrees(
-        classical / (sigma * _hot), lorenz_classical
+    case = (thermal, _copper, time, _electron, _hot, fermi, pi**2)
+    return (
+        sommerfeld_heat_transport(*case)
+        and not sommerfeld_heat_transport.applies(*case[:4], quantity("0 K"), *case[5:])
+        and wiedemann_franz_model(*case, sigma)
+        and agrees(thermal / (sigma * _hot), lorenz_sommerfeld)
+        and not wiedemann_franz_model(2 * thermal, *case[1:], sigma)
+        and not wiedemann_franz_model.applies(*case[:4], quantity("0 K"), *case[5:], sigma)
+        and agrees(classical / (sigma * _hot), lorenz_classical)
     )
 
 

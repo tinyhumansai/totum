@@ -5,11 +5,16 @@ colatitude, -1 < u < 1. The mass M is positive and r > 2M. An angular harmonic o
 degree l has spherical Laplacian eigenvalue -l(l+1). Removing a factor of 1/r
 leaves a wave in time and tortoise radius with the spin-zero Regge-Wheeler potential.
 See Khavkine, https://users.math.cas.cz/~khavkine/talk-ium-schw.pdf, slides 6 to 9.
+Schutz-Will ringing uses the height and tortoise curvature at the peak. Kerr's
+own gravitational modes require the Teukolsky equation, which this program does
+not implement.
 """
 
+_constants = use("constants")
 _counting = use("counting")
 _curved = use("curved_spacetime")
 _einstein = use("einstein_equations")
+_orbits = use("orbits")
 
 
 def _wave_coefficients(metric, event):
@@ -225,6 +230,174 @@ def the_peak_of_the_potential_approaches_the_light_ring():
             and show(gap > 0, using=[gap_identity])
             and show((9 + 8 * angular) * gap <= 3, using=[gap_identity])
         )
+
+
+def _negative_unit_peak_curvature(angular, peak):
+    """Minus the tortoise curvature at a stationary radius for M = 1."""
+    ring = _curved.photon_sphere_radius(1)
+    return 2 * _lapse(1, peak) ** 2 * (angular * (2 * peak - ring) + 3) / peak**5
+
+
+@theorem
+def the_peak_curvature_comes_from_the_tortoise_derivative():
+    """At the stationary radius, V'' in tortoise radius is f² times the radial curvature.
+
+    At unit mass the radial slope is -2 Q(r)/r⁵. At Q(r) = 0 only the
+    derivative of Q contributes. With M restored, V'' scales as M⁻⁴.
+    """
+    radius, degree = unknown("r", above=0), unknown("l")
+    angular = degree * (degree + 1)
+    with given(
+        radius >= 8 / 3,
+        degree >= 0,
+        _peak_polynomial(angular, radius) == 0,
+        example=[radius == 8 / 3, degree == 0],
+    ):
+        potential = regge_wheeler_potential(1, radius, degree)
+        slope = tortoise_derivative(1, radius, potential)
+        curvature = tortoise_derivative(1, radius, slope)
+        return show(curvature == -_negative_unit_peak_curvature(angular, radius))
+
+
+_SCHUTZ_WILL = "Schutz and Will, ApJL 291, L33 (1985), doi:10.1086/184453"
+_frequency, _damping, _height, _barrier = [
+    unknown(name) for name in ("angular frequency", "damping rate", "peak height", "barrier term")
+]
+_peak_example = [_frequency == 2, _damping == 1, _height == 3, _barrier == 4]
+
+
+def _positive_peak_terms(frequency, damping, height, barrier):
+    """The frequency, damping rate, peak height and barrier term are positive."""
+    return frequency > 0, damping > 0, height > 0, barrier > 0
+
+
+@law(
+    when=_positive_peak_terms,
+    over=(_frequency, _damping, _height, _barrier),
+    source=_SCHUTZ_WILL,
+    example=_peak_example,
+)
+def schutz_will_peak_height(frequency, damping, height, barrier):
+    """The real part of the first-order WKB squared frequency is the peak height V₀.
+
+    Write the mode as exp(-i ω t) with ω = frequency - i damping.
+    Use a smooth single barrier and large harmonic degree at fixed low overtone.
+    The computed range checks positivity of the four input terms.
+    """
+    return frequency**2 - damping**2 == height
+
+
+@law(
+    when=_positive_peak_terms,
+    over=(_frequency, _damping, _height, _barrier),
+    source=_SCHUTZ_WILL,
+    example=_peak_example,
+)
+def schutz_will_damping_product(frequency, damping, height, barrier):
+    """Minus the imaginary part of ω² is (n + 1/2) sqrt(-2 V₀''), the barrier term.
+
+    V₀'' uses tortoise radius. Use a smooth single barrier and large harmonic degree
+    at fixed low overtone. The computed range checks positivity of the four input terms.
+    """
+    return 2 * frequency * damping == barrier
+
+
+@law(
+    when=_positive_peak_terms,
+    over=(_frequency, _damping, _height, _barrier),
+    from_=[schutz_will_peak_height, schutz_will_damping_product],
+    example=_peak_example,
+)
+def schutz_will_frequency_quartic(frequency, damping, height, barrier):
+    """Eliminating the damping rate leaves a quadratic in the squared real frequency.
+
+    Use the positive root of that quadratic, then divide the barrier term by twice
+    the real frequency to recover the damping rate. The derivation is exact within
+    the first-order WKB approximation.
+    """
+    return 4 * frequency**4 - 4 * height * frequency**2 == barrier**2
+
+
+def schutz_will_frequency(mass_, degree, overtone):
+    """Return (real angular frequency, positive damping rate), in units G = c = 1.
+
+    Use a positive mass, whole harmonic degree l ≥ 2 and n = 0 or 1.
+    The approximation is for large l at fixed n. There is no finite-degree error
+    bound here. Index n = 0 is the fundamental, the least-damped mode. Index n = 1
+    is the first overtone. The l = 2 evaluation serves as a low-degree benchmark.
+    Kerr's own gravitational modes require the Teukolsky equation.
+    """
+    _counting.no_truth_values(mass=mass_, degree=degree, overtone=overtone)
+    if not mass_ > 0:
+        raise ChemError("the mass must be positive")
+    if not isinstance(degree, int) or degree < 2:
+        raise ChemError("the degree must be a whole number at least two")
+    if not isinstance(overtone, int) or overtone not in (0, 1):
+        raise ChemError("the overtone must be zero or one")
+
+    angular = degree * (degree + 1)
+    # Solve Q(p) = 0 at unit mass, taking the positive root.
+    linear = 3 - angular * _curved.photon_sphere_radius(1)
+    peak = (sqrt(linear**2 + 32 * angular) - linear) / (2 * angular)
+    height = regge_wheeler_potential(1, peak, degree)
+    barrier = (overtone + 1 / 2) * sqrt(2 * _negative_unit_peak_curvature(angular, peak))
+    frequency = sqrt((sqrt(height**2 + barrier**2) + height) / 2)
+    damping = barrier / (2 * frequency)
+    return frequency / mass_, damping / mass_
+
+
+@theorem
+def schutz_will_scalar_benchmark_for_gw150914():
+    """The scalar benchmark lies inside the plotted 90% ringdown contour at t₀ = tM + 3 ms.
+
+    Fig. 5 of Abbott et al., PRL 116, 221101 (2016, abbott-2016-ringdown), shows the joint posterior
+    from fitting a damped sinusoid to the data. The start is 3 ms after the
+    waveform-inferred merger time. The purple contour contains
+    the rectangle 238 to 243 Hz by 3.3 to 3.7 ms, read from the axes. The midpoints
+    of the contour's projections onto the axes are about 245 Hz and 6.1 ms.
+    Relative to those midpoints the residuals are -4.4 Hz and -2.6 ms.
+    See https://eprints.whiterose.ac.uk/id/eprint/116805/1/PhysRevLett.116.221101.pdf#page=7.
+
+    At the paper's central detector-frame mass of 68 solar masses (inferred
+    using a GR waveform and numerical-relativity fits), the l = 2, n = 0
+    Schwarzschild scalar benchmark gives 240.6 Hz and 3.48 ms. The calculation
+    is conditional on that mass. The comparison concerns the observed
+    quadrupolar ringdown. Kerr's modes require the Teukolsky equation.
+    """
+    mass_time = 68 * _orbits.sun.pull / _constants.speed_of_light**3
+    angular, damping = schutz_will_frequency(1, 2, 0)
+    frequency = angular / (2 * pi * mass_time)
+    decay = mass_time / damping
+    frequency_residual = frequency - quantity("245 Hz")
+    decay_residual = decay - quantity("0.0061 s")
+    return (
+        quantity("238 Hz") < frequency < quantity("243 Hz")
+        and quantity("0.0033 s") < decay < quantity("0.0037 s")
+        and quantity("-4.5 Hz") < frequency_residual < quantity("-4.3 Hz")
+        and quantity("-0.0027 s") < decay_residual < quantity("-0.0025 s")
+    )
+
+
+def _rejects_flat_peak(law_):
+    """Try the peak equation with no curvature term."""
+    try:
+        law_(2, 1, 3, 0)
+    except ChemError:
+        return True
+    return False
+
+
+@theorem
+def the_schutz_will_equations_require_positive_peak_terms():
+    """For a positive peak example the three equations hold, and a flat peak is refused."""
+    return all(
+        equation(2, 1, 3, 4) and _rejects_flat_peak(equation)
+        for equation in (
+            schutz_will_peak_height,
+            schutz_will_damping_product,
+            schutz_will_frequency_quartic,
+        )
+    )
 
 
 def _mode_density(potential, mode, time_rate, outward_rate):

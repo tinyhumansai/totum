@@ -50,6 +50,20 @@ In three fresh Python 3.14 processes, checking `src/lib/nuclei/nuclides.totum.py
 took about 0.19 seconds with the inline data and 0.75 seconds with typed CSV cells on the development
 machine. Both checks ran the same seven theorems.
 
+## NIST energy levels
+
+Download CSV from the [NIST ASD Levels form](https://physics.nist.gov/cgi-bin/ASD/levels_form.html)
+with configuration, term, J, level in cm⁻¹, and uncertainty enabled. Register the database release
+as a source and pass its key to `read_nist_levels(path, source)`. The table keeps the original
+configuration, term and J labels as text and separates the level from its reported standard
+uncertainty. Every level has its source and row identity. A reported zero uncertainty, such as
+the ground-state zero, gives a sourced exact value.
+
+With `allow_rounding=True`, a blank uncertainty leaves the uncertainty cell empty and bounds
+only the rounding of the displayed level by half its last digit. The experimental uncertainty
+in such a row is unknown. The reader accepts unqualified fixed-point decimals and reports the
+row of a qualified or unreadable level.
+
 ## Fitting a formula
 
 `@fit(using=...)` records the exact table cells that selected an already fitted formula. The fitting

@@ -46,3 +46,6 @@ These laws compute their own ranges. See the [other checked library ranges](../r
 | `gapped_ring_floor` | `magnetic_circuits` | The gap is at most one sixteenth of the root of the area, and the iron is above one. |
 | `gapped_ring` | `magnetic_circuits` | The gap is between one seventieth and one sixteenth of the square root of the area, the window is at least four gaps high, and the iron is above one. |
 | `electromagnet_pull` | `magnetic_circuits` | The gap is at most one fiftieth of the square root of the area, so the field is even. |
+| `straight_edge` | `near_diffraction` | The screen is over 100 wavelengths away, absolute offset ≤ distance/10, and offset⁴ ≤ wavelength times distance³/100. |
+| `circular_opening` | `near_diffraction` | The diameter and screen distance exceed 100 wavelengths, radius ≤ distance/10, and radius⁴ ≤ wavelength times distance³/100. |
+| `arago_spot` | `near_diffraction` | The diameter and screen distance exceed 100 wavelengths, radius ≤ distance/10, and radius⁴ ≤ wavelength times distance³/100. |

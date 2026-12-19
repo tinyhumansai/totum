@@ -64,6 +64,8 @@ A law in the library is a statement of what people have found. Totum checks what
   may cut time or space into steps. A proved reduction bounds the error against a positive
   exact reference at a stated time. The motion must exist up to that time. The proof covers
   neither the discretization error of a trial nor departures from the model in nature.
+- `read_nist_levels` reads local ASD CSV in cm⁻¹ with the uncertainty column enabled. It refuses
+  qualified levels and missing uncertainties unless the caller explicitly allows rounding bounds.
 - `@fit` marks an already fitted formula and the table cells used to choose it. Totum does not find the
   coefficients; it refuses to compare predictions with those same cells, including arithmetic copies.
   See [fitting a formula](../tables.md#fitting-a-formula).
@@ -119,6 +121,9 @@ proof.
   irrational value, such as `given(t == exact_log(2))`, has no such witness. See
   [the log of a number](../exp-log/exact-log.md).
 
+- [Fresnel integrals](functions.md) take numeric dimensionless arguments. Each output radius
+  includes the input radius, since neither integrand exceeds one in magnitude.
+
 ## Proofs for every case
 
 The [rank and kernels of a formula matrix](../vectors.md#rank-and-kernels-of-formula-matrices) need
@@ -127,6 +132,9 @@ enough pivots that are provably nonzero and a kernel basis valid throughout the 
 [Symbolic matrix exponentials](../linear-motions.md#use-a-state-in-a-theorem) use a dimensionless
 time formula and require the full rational spectrum of a rational matrix of size one to six.
 A nilpotent matrix uses rate zero by default.
+
+[`two_state_relaxation`](../markov.md#two-state-relaxation) needs nonnegative rates whose sum is
+provably positive. Rates share a unit and are unitless or in inverse time.
 
 These limits are about what the prover can show for numbers that nobody has chosen. The prover also refuses a
 claim that it cannot show, with a case if it finds one.

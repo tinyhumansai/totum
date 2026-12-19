@@ -34,7 +34,7 @@ so does a test such as `isinstance(x, Quantity)`.
 | `Genotypes`, `Genotype` | `read_genotypes` | a person's genotypes from a raw file, and one row of them |
 | `Source` | `source` | the named edition of a publication cited for measured values |
 | `MeasurementContext` | `measured` | exact temperature and pH readings, with optional sample and organism labels |
-| `Table`, `Column` | `read_csv_table` | columns with their units, cells as quantities or text, and source citations for measurements |
+| `Table`, `Column` | `read_csv_table`, `read_nist_levels` | columns with their units, cells as quantities or text, and source citations for measurements |
 | `Theorem`, `Law`, `Reduction`, `Main` | `@theorem`, `@law`, `@reduction`, `@main` | what a marked function becomes |
 | `Thing`, `World`, `Rule` | `thing`, `world`, `@rule` | what exists, when, and how it changes |
 | `FiniteStates` | `finite_states` | explicit Boolean states and permitted transitions |

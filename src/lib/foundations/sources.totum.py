@@ -71,6 +71,12 @@ source(
 )
 
 source("abbott-2016", "Abbott et al., PRL 116, 241102", year=2016)
+source(
+    "abbott-2016-ringdown",
+    "Abbott et al., PRL 116, 221101",
+    year=2016,
+    doi="10.1103/PhysRevLett.116.221101",
+)
 
 source("adelberger-2011", "Adelberger et al., Rev. Mod. Phys. 83, 195", year=2011)
 
@@ -757,6 +763,12 @@ source(
 )
 
 source(
+    "nasa-mercury-fact-sheet",
+    "NASA Mercury Fact Sheet, Orbital Parameters",
+    url="https://nssdc.gsfc.nasa.gov/planetary/factsheet/mercuryfact.html?level=1",
+)
+
+source(
     "nasa-moon-fact-sheet",
     "NASA Moon Fact Sheet (nssdc.gsfc.nasa.gov/planetary/factsheet/moonfact.html)",
 )
@@ -1403,6 +1415,12 @@ source(
     url="https://doi.org/10.1088/0031-9155/56/8/003",
 )
 
+source(
+    "fresnel-crew-1900",
+    "Fresnel, Memoir on the Diffraction of Light, in Crew, The Wave Theory of Light",
+    year=1900,
+    url="https://archive.org/details/wavetheoryofligh00crewrich",
+)
 
 source(
     "bernardin-mudawar-1999",
@@ -1430,4 +1448,70 @@ source(
     "Pacheco-Vázquez et al., The triple Leidenfrost effect",
     year=2021,
     url="https://arxiv.org/abs/2107.00438",
+)
+
+source(
+    "handbook-of-mineralogy",
+    "Handbook of Mineralogy, Mineral Data Publishing",
+    url="https://www.handbookofmineralogy.org/",
+)
+source(
+    "wright-goniometer-1913",
+    "F. E. Wright, An electrical goniometer furnace, J. Wash. Acad. Sci. 3, 396-401",
+    year=1913,
+    url="https://archive.org/details/yearbookcarnegie121913carn",
+)
+source(
+    "britannica-quartz-1911",
+    "Encyclopædia Britannica, Quartz",
+    year=1911,
+    url="https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Quartz",
+)
+source(
+    "ahtee-1969",
+    "M. Ahtee, Lattice constants of some binary alkali halide solid solutions, "
+    "Ann. Acad. Sci. Fennicae A VI 313, 1-11, via the Crystallography Open Database",
+    year=1969,
+    url="https://www.crystallography.net/cod/9009742.html",
+)
+source(
+    "barrett-wallace-1954",
+    "W. T. Barrett and W. E. Wallace, Studies of NaCl-KCl Solid Solutions. I, JACS 76, 366-369",
+    year=1954,
+    doi="10.1021/ja01631a014",
+)
+
+source(
+    "barrett-meyer-1964",
+    "Barrett and Meyer, X-Ray Diffraction Study of Solid Argon",
+    year=1964,
+    url="https://pubs.aip.org/aip/jcp/article-abstract/41/4/1078/208500",
+)
+
+source(
+    "may-berg-moldover-2007",
+    "May, Berg and Moldover, viscosity ratios for argon, krypton, xenon and helium",
+    year=2007,
+    url="https://tsapps.nist.gov/publication/get_pdf.cfm?pub_id=830996",
+)
+
+source(
+    "nieto-de-castro-roder-1981",
+    "Nieto de Castro and Roder, Absolute Determination of the Thermal Conductivity of Argon",
+    year=1981,
+    url="https://nvlpubs.nist.gov/nistpubs/jres/086/jresv86n3p293_A1b.pdf",
+)
+
+source(
+    "nist-argon-atomic-weight",
+    "NIST Atomic Weights and Isotopic Compositions for Argon",
+    url="https://physics.nist.gov/cgi-bin/Compositions/stand_alone.pl?ele=Ar",
+)
+
+source(
+    "nist-asd-5.12",
+    "Kramida, Ralchenko, Reader, and NIST ASD Team, NIST Atomic Spectra Database",
+    edition="5.12",
+    year=2024,
+    url="https://physics.nist.gov/cgi-bin/ASD/levels_form.html",
 )

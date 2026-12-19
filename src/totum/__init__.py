@@ -31,6 +31,7 @@ from totum.functions import (
     cosh,
     erf,
     exp,
+    fresnel,
     gamma,
     gamma_median,
     log,
@@ -114,6 +115,7 @@ from totum.markov import (
     finite_state_projection_bound,
     finite_state_projection_certificate,
     markov_chain,
+    two_state_relaxation,
 )
 from totum.mechanisms import Mechanism, arrow, mechanism, site
 from totum.methods import answers, asks, ending, goes_by, goes_on, says, tells
@@ -183,7 +185,7 @@ from totum.stability import (
 )
 from totum.states import FiniteStates, check_state_certificate, finite_states
 from totum.sums import indexed, product_prefix, sum_prefix
-from totum.tables import Column, Table, read_csv_table
+from totum.tables import Column, Table, read_csv_table, read_nist_levels
 from totum.turns import Algebraic, turn
 from totum.units import (
     LogReading,
@@ -346,6 +348,7 @@ __all__ = [
     "fit",
     "for_each_n",
     "formula",
+    "fresnel",
     "gamma",
     "gamma_median",
     "geometric_sum",
@@ -413,6 +416,7 @@ __all__ = [
     "read_gene_set",
     "read_genotypes",
     "read_inchi",
+    "read_nist_levels",
     "read_smiles",
     "reasons",
     "record",
@@ -454,6 +458,7 @@ __all__ = [
     "transpose",
     "triple",
     "turn",
+    "two_state_relaxation",
     "unknown",
     "unstable_at",
     "use",

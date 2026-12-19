@@ -20,6 +20,7 @@ Electric and magnetic fields and light: Maxwell's equations, static fields, the 
 | [`magnetic_circuits`](magnetic_circuits.totum.py) | Hopkinson's law, magnetomotive force equals flux times reluctance, for rings of iron with gaps, with its range below saturation: a plain lower bound and a fringed law held to 12% against gapped ferrite pot-core data sheets, and the plain formula against a flat grid solution of the magnetic potential. |
 | [`magnetism`](magnetism.totum.py) | Steady currents and their magnetic fields: the Lorentz force and induction. |
 | [`maxwell`](maxwell.totum.py) | All of Maxwell's equations, checked in vacuum by differentiating potentials, and in matter for single-frequency fields. |
+| [`near_diffraction`](near_diffraction.totum.py) | Scalar wavelets on planar and tilted cells with bounds for quadrature and boundary cells, straight-edge fringes, round apertures and the on-axis Arago spot. |
 | [`noise`](noise.totum.py) | What makes readings tremble: thermal noise, shot noise, the luck of counting, and hum, which is not noise. |
 | [`optics`](optics.totum.py) | Light at surfaces, lenses, slits, and gratings: reflection, Snell's law, the thin lens, and gratings. Bounded fused silica indices and prism minimum deviation. |
 | [`photocurrents`](photocurrents.totum.py) | The current that light frees from a metal goes with its power and its wavelength (Stoletov), stops below the threshold, and leaves the stopping voltage alone. Held against a calibrated silicon detector and Millikan's slope, and its space-charge limit against Poisson's equation. |
@@ -27,6 +28,20 @@ Electric and magnetic fields and light: Maxwell's equations, static fields, the 
 | [`polarization`](polarization.totum.py) | Which way light shakes, and how filters and crystals change it: Malus's law, and filters only take away. |
 | [`radiating_charges`](radiating_charges.totum.py) | A charge that accelerates radiates the power q^2 a^2 / (6 pi eps0 c^3) when slow and gamma^4 or gamma^6 times that when fast, which gives antennas, a classical atom that would collapse in 16 ps, synchrotron loss, and Thomson scattering. Also gives retarded fields, the Cherenkov angle and threshold, synchrotron critical frequency, and the Abraham–Lorentz self-force. |
 | [`rough_surfaces`](rough_surfaces.totum.py) | A matte patch sends light as the cosine of the angle and so looks equally bright from every side (Lambert), and dark rough ground polarizes in inverse proportion to its albedo for ground of one kind (Umov); photons counted at a hole and thrown at grains test both, and the Moon, which is not matte and follows a steeper exponent, and asteroids are held against them. |
+
+## Scalar diffraction
+
+Use `near_diffraction.edge_intensity` with a signed screen offset to calculate the straight-edge
+pattern. Positive offsets are on the lit side. The round-aperture and opaque-disk laws give the
+intensity on the axis, relative to the incident plane wave. These formulas use the quadratic
+path approximation. For a round opening the radius limit bounds the neglected path phase by
+π/400 radians at the rim.
+
+For other shapes, give `wavelet_amplitude` the centre and two full side vectors of each open
+parallelogram. Supply cells cut by the aperture edge separately as `boundary`. Their entire
+possible contribution goes into the error bound. The mesh may include tilted cells at different
+heights. The enclosure covers the scalar kernel for that mesh, and the model requires dimensions
+large compared with the wavelength for physical use.
 
 ## Bounded refraction
 

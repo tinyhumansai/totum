@@ -58,6 +58,27 @@ independent `check_markov_certificate` verifies the dimensions, nonnegativity, n
 the caller: the checker cannot establish them against an infinite countable process. No transition
 rates within the retained set are needed for this conservative flux bound.
 
-All operations are exact and finite. There is no solver for symbolic transition rates or
+## Two-state relaxation
+
+`two_state_relaxation(forward, reverse)` gives the equilibrium population of state 1 and the
+exponential decay rate of the deviation from it. Forward goes from state 0 to state 1.
+
+```python
+from totum import two_state_relaxation
+
+population, rate = two_state_relaxation(2, 3)
+print(population, rate)
+```
+
+This prints `2/5 5`. If the initial population is `p0`, its value at time `t` is
+`population + (p0 - population) * exp(-rate * t)`. The other population is its complement.
+The library program `self_polarizing_beams` checks this solution against the master equation
+for arbitrary rates and initial populations with a replayable proof.
+
+The rates must be nonnegative and their sum must be positive. Either direction can have
+zero rate, giving an absorbing state. Use numbers in the same time units or quantities
+in inverse time. For formulas, the signs must follow from the current givens.
+
+The finite-chain matrix solvers use exact rational arithmetic. The matrix solvers require concrete transition rates and
 probabilities, and there is no CME-specific state projection solver; callers supply outward-rate
 bounds and the certificate proves only the stated consequence of those premises.

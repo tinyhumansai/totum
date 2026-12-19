@@ -35,6 +35,7 @@ Substances, reactions, and kinds of reaction. [Chemistry](chemistry.md) says how
 | `dna(text)`, `rna(text)`, `protein(text)`, `read_fasta(path, kind)` | a strand or a protein as its letters, and a [FASTA file](../sequences.md) of them |
 | `read_gene_set(path, dna)` | a local [table of annotated coding regions](../sequences.md#annotated-gene-sets), looked up by gene name |
 | `read_genotypes(path)`, `read_genotypes(path, build=...)` | a person's [genotypes](../sequences.md#genomes), looked up by rsid: `genome["rs671"].alleles` |
+| `read_nist_levels(path, source, allow_rounding=False)` | [NIST ASD energy levels](../tables.md#nist-energy-levels) with sourced wavenumbers and bounds |
 | `read_csv_table(path, source)` | a table whose numeric columns carry the units in their headings and the source of measured cells |
 | `write_smiles(x)` | a SMILES for a drawn substance |
 | `reaction(x)` | the reaction; an error unless it is balanced |
@@ -94,6 +95,7 @@ Functions of a number or of an unknown. See [real functions with bounds](functio
 | `sin(x)`, `cos(x)`, `pi`, `pi_angle`, `angle(name)`, `integer(name)`, `whole_turn(k)` | waves, with angles in radians; `pi` is bounded for numeric arithmetic and uses `pi_angle` when multiplied by a formula |
 | `atan(x)` | the arctangent of a dimensionless number or formula; numeric results carry a guaranteed bound |
 | `erf(x)` | the error function of a dimensionless formula; a numeric input interval must lie in `[-1, 1]` |
+| `fresnel(x)` | the bounded Fresnel integrals C and S at a dimensionless number |
 | `lower_gamma(a, x)`, `gamma_median(a)` | bounded area below an endpoint and the endpoint at half the complete Gamma area |
 | `gamma(x)` | Gamma of an exact positive number or of a dimensionless formula shown positive |
 | `tan(x)` | `sin(x) / cos(x)`; a formula needs `cos(x) != 0` to be shown, and a quantity needs a cosine interval that excludes zero |
@@ -148,6 +150,7 @@ Claims about how a formula changes between two points, about the sum of a change
 | `stable_at(rates, variables, point, lyapunov=None)` | [local asymptotic stability](../stability.md) of a polynomial equilibrium with a supplied witness or an exactly discovered rational Lyapunov matrix, with reusable exact Routh–Hurwitz evidence |
 | `unstable_at(rates, variables, point, eigenvalue, eigenvector)` | checks a supplied positive rational eigenpair of the exact Jacobian as a sufficient witness of local instability |
 | `expm(matrix, time)`, `linear_motion(matrix, initial)` | a [matrix exponential](../linear-motions.md), with a rational value and bound at rational time, or an exact formula at symbolic time with supplied rational eigenvalues, and the motion from an initial state |
+| `two_state_relaxation(forward, reverse)` | equilibrium population and decay rate for a [two-state process](../markov.md#two-state-relaxation) |
 | `markov_chain(rows)`, `continuous_markov_chain(rates)`, `expectation(probabilities, values)`, `finite_state_projection_bound(outward_rate, duration)`, `finite_state_projection_certificate(outward_rates, initial, duration)` | [finite Markov processes](../markov.md), with exact expectations and independently checked bounds from supplied outward rates |
 | `check_krawczyk_certificate`, `check_stability_certificate`, `check_routh_hurwitz_certificate`, `check_instability_certificate`, `check_crystallographic_certificate` | independently check a recorded witness for a root, stable equilibrium, Routh–Hurwitz condition, unstable equilibrium, or lattice rotation in 2D or 3D |
 | `check_linear_program_certificate`, `check_exponential_certificate`, `check_linear_motion_certificate`, `check_markov_certificate` | independently check recorded exact witnesses for optimization, matrix exponentials, linear states, and finite stochastic systems |
