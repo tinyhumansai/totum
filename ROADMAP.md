@@ -121,6 +121,9 @@ See the [gap audit](docs/research/gaps/README.md) for the dated capability audit
 - how stars burn and age, with the Sun from its birth on, red dwarfs that boil all through and the
   mass below which fusion fails, helium burning in a giant's core, what their light tells, and how far
   away things are, up to exploding stars half way across the universe
+- one-dimensional wave dispersion, phase and group speeds, lossless interface scattering, and sound levels.
+  KdV solitons and viscous Burgers fronts have exact substitution proofs. Kelvin–Helmholtz and
+  Rayleigh–Taylor growth follow from the two-fluid interface dispersion relation.
 - guided waves in uniform transmission lines, rectangular waveguides and cavities, and paraxial Gaussian beams
 - Friedmann expansion with curvature and radiation, causal horizons, quadratic slow-roll
   inflation, the ordinary Sachs-Wolfe shift, Silk diffusion, and a BAO ruler checked against DESI

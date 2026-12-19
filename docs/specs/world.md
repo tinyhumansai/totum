@@ -349,7 +349,8 @@ limits proofs to what the matrix, medium, and flux bounds force. See the
 | `collinear_orbits` | three masses on a line, in any order of mass, under Newton's gravity | the pulls fit one common turning exactly where Euler's quintic in the ratio of the gaps is zero (an identity, for every mass and ratio); the turning has a rate squared above zero there; for any three masses above zero there is exactly one such ratio, by a sign change and a rise (`root_between`) | masses and ratio above zero; points, Newton's gravity, no other body; only the balance of the pulls at one moment, and not that the shape keeps for ever; the two other orders of the masses are the same quintic with the masses renamed | - | defined |
 | `relativity` | bodies at any speed, with energy and momentum | energy and momentum; mass and energy; longitudinal and transverse Doppler shifts, aberration, and certified Thomas–Wigner rotation | gravity is negligible; the rotation is for two successive perpendicular subluminal boosts | `spacetime` | defined |
 | `turning_bodies` | rods, discs, balls, tops, turning frames, the Earth's turn | moment of inertia; torque; kept spin; parallel axes; rolling; top precession; centrifugal and Coriolis; Foucault; Clairaut; lunisolar precession | the top spins over 100 times faster than it precesses, with small sideways inertia; swing under 0.1 radians and its own (Airy) turn under 1%; the equator's outward pull under a two-hundredth of gravity; no slipping | `mechanics`, `sources` | defined |
-| `waves` | a string, a gas, or water that carries a wave | wave speed on a string; overtones; beats; sound speed in gas and liquid; Doppler shift; Mach cone; water waves by depth | Doppler: source slower than sound; Mach cone: faster; shallow water: depth under a twentieth of the wavelength; deep: over half; both only for waves of 25 cm or more, as shorter ones belong to surface tension | `oscillations`, `compressible_flow`, `sources` | defined |
+| `waves` | strings, sound and water | the linear wave equation and plane-wave dispersion; d'Alembert profiles; phase and group velocity; standing modes; impedance, interface scattering and power balance; sound intensity and level; Doppler, Mach cone, and gravity waves by depth | uniform linear media; normal incidence at a lossless interface; water gravity waves of 25 cm or longer for the shallow and deep approximations | `oscillations`, `compressible_flow`, `sources` | defined |
+| `nonlinear_waves` | traveling profiles on a line and growing waves between two fluids | KdV soliton and viscous Burgers shock by PDE substitution; Kelvin–Helmholtz and Rayleigh–Taylor growth from interface dispersion | positive dispersion and inverse width; positive viscosity and a compressive front; two deep inviscid layers with irrotational perturbations and zero surface tension | - | defined |
 | `shoaling_waves` | a long wave over a bed and a channel that change in a line | Green's law; the height past a step | long, small waves and a slow change | `waves`, `sources` | defined |
 | `chaos` | logistic map, doubling cycles, double pendulum, nearby paths | Feigenbaum scaling, exponent log 2 at r = 4, exponential growth of gaps | last gap below 0.005; r = 4 on a cycle; starts of 2^-30 of the limit or less; gaps below 0.01; a double pendulum step of at most 1/20 | `oscillations`, `sources` | defined |
 
@@ -480,15 +481,13 @@ The library cannot define these, and does not guess:
 
 ## What cannot be computed
 
-Known laws do not make everything computable. Describing many quantum particles exactly takes effort that grows exponentially with their number, so a glass of water cannot be simulated from its electrons. A full state of qubits stops at 12 here if every outcome can happen, and only
-circuits without an eighth of a turn go further. Large magnets without a simple pattern, and the
-states behind the fractional quantum Hall effect, are out of reach for the same reason. A theorem
-about qubits is checked for the number of them that it names, and its docstring says why a finite
-check covers every state, where it does. Turbulent and chaotic motion loses its predictability over time. Each
-experiment uses the level of theory that suits it.
+Known laws do not make everything computable. Describing many quantum particles exactly takes effort that grows exponentially with their number, so a glass of water cannot be simulated
+from its electrons. A full state of qubits stops at 12 here if every outcome can happen, and only circuits without an eighth of a turn go further. Large magnets without a simple pattern,
+and the states behind the fractional quantum Hall effect, are out of reach for the same reason. A theorem about qubits is checked for the number of them that it names, and its docstring
+says why a finite check covers every state, where it does. Turbulent and chaotic motion loses its predictability over time. Each experiment uses the level of theory that suits it.
 
-A cell cannot be computed from its parts either. Whole-cell models exist, but each is a list of the
-processes somebody wrote down, with constants borrowed from other organisms, and none has a range that can be computed. They help to find where biology is misunderstood, not to predict.
+A cell cannot be computed from its parts either. Whole-cell models exist, but each is a list of the processes somebody wrote down, with constants borrowed from other organisms, and none
+has a range that can be computed. They help to find where biology is misunderstood, not to predict.
 
 ## Outside this map
 

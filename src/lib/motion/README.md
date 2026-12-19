@@ -18,12 +18,13 @@ Classical motion for things much slower than light, plus relativistic energy and
 | [`rigid_bodies`](rigid_bodies.totum.py) | Inertia tensors, torque-free Euler equations, conservation of rotational energy and spatial angular momentum, and instability of steady spin about the intermediate axis. |
 | [`orbits`](orbits.totum.py) | Orbits of a light body around a heavy one: Kepler's third law and equal areas. |
 | [`collinear_orbits`](collinear_orbits.totum.py) | Three masses on a line that turn together and keep their shape (Euler): the pulls fit one turning exactly where Euler's quintic is zero, and for any three masses above zero there is one such ratio of gaps, shown with `root_between`. |
+| [`nonlinear_waves`](nonlinear_waves.totum.py) | A KdV soliton and viscous Burgers front checked by substitution, and shear and buoyancy growth at a fluid interface. |
 | [`oscillations`](oscillations.totum.py) | Springs and pendulums without friction: the small-pendulum period and where it stops holding. |
 | [`rubbing`](rubbing.totum.py) | Dry friction, and swings with drag: when a block slides, the three kinds of damping and Q, the steady swing under a push, resonance, its lag and its width. Two measured pairs of metals. |
 | [`relativity`](relativity.totum.py) | Energy and momentum at any speed, without gravity: mass and energy, light aberration and Doppler shifts, and the Thomas–Wigner rotation of perpendicular boosts. |
 | [`shoaling_waves`](shoaling_waves.totum.py) | A long wave that climbs a slow slope or enters a narrowing channel grows as depth^(-1/4) and width^(-1/2) (Green's law), held against the stepped shallow water equations. It fails at a sudden step, where part of the wave is sent back. |
 | [`turning_bodies`](turning_bodies.totum.py) | A body's moment of inertia is its pieces added up, and it fixes torque, rolling, the precession of a fast top, the fictitious forces of a turning frame, and the turn of the Earth's flattening, axis, and Foucault pendulums. |
-| [`waves`](waves.totum.py) | Waves go at a speed the medium fixes: strings, sound in gases and liquids, the Doppler shift and Mach cone, and water waves in shallow and deep limits. |
+| [`waves`](waves.totum.py) | The wave equation, phase and group speeds, string and pipe modes, water waves, impedance, reflection and transmission, sound intensity and level, Doppler shift and Mach cones. |
 
 ## How to check
 
