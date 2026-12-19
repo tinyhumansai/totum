@@ -3528,26 +3528,30 @@ def _check_witness(
         "the witness gives a value for every unknown in the givens, and no others",
     )
     for atom, value in witness.items():
-        name = atoms[atom]
-        if atom not in moving:
-            _ask(
-                name.above is None or value > name.above,
-                "the witness is at or below the declared bound",
-            )
-            _ask(
-                name.below is None or value < name.below,
-                "the witness is at or above the declared bound",
-            )
-            _ask(
-                name.range is None or name.range[0] <= value <= name.range[1],
-                "the witness is outside the declared range",
-            )
-        _ask(name.kind != "whole" or value.denominator == 1, "the witness must give a whole number")
+        _check_witness_value(atoms[atom], value, moving=atom in moving)
     values = {atom: (value, value) for atom, value in witness.items()}
     for kind, formula in claims:
         low, high = _witness_interval(atoms, formula, values)
         holds = {">": low > 0, ">=": low >= 0, "==": low == high == 0, "!=": low > 0 or high < 0}
         _ask(holds[kind], "the witness does not meet every given")
+
+
+def _check_witness_value(name: Atom, value: Fraction, *, moving: bool = False) -> None:
+    """Check the declared domain of one rational witness coordinate."""
+    if not moving:
+        _ask(
+            name.above is None or value > name.above,
+            "the witness is at or below the declared bound",
+        )
+        _ask(
+            name.below is None or value < name.below,
+            "the witness is at or above the declared bound",
+        )
+        _ask(
+            name.range is None or name.range[0] <= value <= name.range[1],
+            "the witness is outside the declared range",
+        )
+    _ask(name.kind != "whole" or value.denominator == 1, "the witness must give a whole number")
 
 
 # Machin's formula with 12 terms of each alternating arctangent series bounds pi
@@ -3900,15 +3904,7 @@ def _check_point(s: Statement, data: Json, before: Sequence[Statement]) -> None:
     used = {atom for kind, of in [*s.given, *s.always] for atom in _atoms_in(of)}
     _ask(set(s.point_witness) == used, "the witness gives each unknown a value, and no others")
     for number, case_value in s.point_witness.items():
-        atom = s.atoms[number]
-        _ask(
-            atom.above is None or case_value > atom.above,
-            "the witness is at or below the declared bound",
-        )
-        _ask(
-            atom.kind != "whole" or case_value.denominator == 1,
-            "the witness must give a whole number",
-        )
+        _check_witness_value(s.atoms[number], case_value)
 
     def evaluate(of: Polynomial) -> Fraction:
         total = Fraction(0)

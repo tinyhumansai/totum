@@ -596,10 +596,15 @@ def test_checker_refuses_a_witness_below_the_unknowns_bound() -> None:
         ({"between": ["2", "3"]}, "outside the declared range"),
     ],
 )
+@pytest.mark.parametrize("point", [False, True])
 def test_checker_refuses_a_witness_outside_a_declared_upper_bound_or_range(
-    bound: dict[str, Any], message: str
+    bound: dict[str, Any], message: str, point: bool
 ) -> None:
-    data = one("show(x > 0)", "x > 0, example=[x == 1]")
+    if point:
+        data = one("there_is(x > 0)", "x == 1, example=[x == 1]")
+    else:
+        data = one("show(x > 0)", "x > 0, example=[x == 1]")
+    assert not certificates.check(data).problems
     data["statements"][0]["atoms"][0].update(bound)
     assert message in why(data)
 
