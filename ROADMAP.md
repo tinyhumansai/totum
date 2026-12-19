@@ -111,7 +111,8 @@ See the [gap audit](docs/research/gaps/README.md) for the dated capability audit
   proofs of reachability, non-reachability, invariants, and attractors
 - flat sheets of fluid followed cell by cell, with walls or without, and bodies that they carry
 - Euler mass, momentum, and energy balances for ideal flow, with finite Bernoulli and normal-shock
-  relations certified, and choked mass flow compared with a measured nozzle
+  relations certified, oblique shocks with a certified maximum turn, steady wall reflection
+  compared with wind-tunnel angles, and choked mass flow compared with a measured nozzle
 - stars built shell by shell, white dwarfs and neutron stars up to the mass where they give in, the
   latter with the force between neutrons from experiments on nuclei, and light and bodies followed to
   the edge of a black hole, with a picture of one. SLy4 gives a cold neutron star's inner and

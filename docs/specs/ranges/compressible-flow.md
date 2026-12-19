@@ -30,5 +30,10 @@ These ranges are part of the [library range catalog](../ranges.md).
 | `_downstream_mach_definition` | `normal_shocks` | The normal-shock range with positive downstream pressure and Mach number squared. |
 | `normal_shock_mach` | `normal_shocks` | The normal-shock range with positive downstream pressure and Mach number squared. |
 | `normal_shock_entropy_rises` | `normal_shocks` | The index exceeds one and the nontrivial jump has positive pressure on both sides. |
+| `theta_beta_mach` | `leaning_shocks` | The heat-capacity ratio and Mach number exceed one, the lean is steeper than sound, and the turn is dimensionless. |
+| `detachment_criterion` | `leaning_shocks` | The heat-capacity ratio and Mach number exceed one, and the lean is steeper than sound. |
+| `regular_reflection` | `leaning_shocks` | A steady incident compression shock leaves supersonic gas that a second shock can turn back along the wall, and the supplied reflected lean is steeper than sound. |
+| `mach_reflection` | `leaning_shocks` | A steady incident compression shock leaves gas that no second compression shock can turn back along the wall. |
+| `von_neumann_criterion` | `leaning_shocks` | A steady incident compression shock leaves supersonic gas that a second shock can turn back along the wall. |
 | `bernoulli_specific_volume` | `fluids` | The constant specific volume is positive. |
 | `front_keeps_everything` | `blast_waves` | The heat capacity ratio exceeds one, density is positive, lab speed lies strictly between zero and the front speed, and pressure is nonnegative. |

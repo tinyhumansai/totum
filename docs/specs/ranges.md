@@ -8,12 +8,7 @@ The [map of the world](world.md) says what each program of the library claims. T
 
 The [glycolysis network](../../src/lib/cells/cells_metabolism.totum.py) uses signed fluxes. The base medium allows glucose uptake and pyruvate secretion, each up to 1 mmol/s. ATP, ADP and AMP together, NAD+ and NADH together, and total phosphorus each stay constant for every flux. Carbon stays constant when both exchanges carry zero flux. Otherwise its change is minus six times glucose flux and minus three times pyruvate flux. In the ATP-open medium, ATP secretion of up to 1 mmol/s can lower the adenylate pool by that rate. These identities are exact.
 
-At steady state, ATP export in the ATP-open medium is zero because the adenylate pool
-has no source. The lactate fermentation model caps glucose uptake at 1 mmol/s and
-lactate and proton secretion at 2 mmol/s each. All other exchanges are closed.
-Hydrolysis can use at most two ATP per glucose taken up and reaches 2 mmol/s at full uptake.
-The ceiling is exact and applies to the stated glycolysis and fermentation reactions.
-An aerobic whole-cell yield requires respiratory reactions and a separate medium. See [guided-wave ranges](ranges/fields.md) for lines, conducting guides and cavities, and Gaussian beams. See [Ranges in cosmology](ranges/cosmology.md) for expansion, inflation, and the oldest light. See [molecular dispersion ranges](ranges/chemistry-and-life.md#molecular-dispersion) for finite molecular pairs.
+At steady state, ATP export in the ATP-open medium is zero because the adenylate pool has no source. The lactate fermentation model caps glucose uptake at 1 mmol/s and lactate and proton secretion at 2 mmol/s each. All other exchanges are closed. Hydrolysis can use at most two ATP per glucose taken up and reaches 2 mmol/s at full uptake. The ceiling is exact and applies to the stated glycolysis and fermentation reactions. An aerobic whole-cell yield requires respiratory reactions and a separate medium. See [guided-wave ranges](ranges/fields.md) for lines, conducting guides and cavities, and Gaussian beams. See [Ranges in cosmology](ranges/cosmology.md) for expansion, inflation, and the oldest light. See [molecular dispersion ranges](ranges/chemistry-and-life.md#molecular-dispersion) for finite molecular pairs.
 
 ## Shortcuts that were compared
 
@@ -22,6 +17,7 @@ Each reduction was compared with the raw physics it replaces and differed by at 
 | Reduction | Program | Raw physics it replaces | Within | Holds when |
 | --- | --- | --- | --- | --- |
 | `pressure_of_molecules` | `gases` | Let molecules fly, collide, and bounce off the walls, and add up what the walls are given. | 0.02 | The molecules fill less than 1/500 of the box. |
+| `oblique_turn` | `leaning_shocks` | March the steady Euler fluxes through 256 cells normal to a planar front, with energy diffusion. | 1e-09 | Exact rational inputs, a heat-capacity ratio from 11/10 to 5/3, and normal Mach squared from 3/2 to 16. |
 | `front_radius` | `moving_gas` | Cut the air into shells of 1 m, heat the innermost, and let them push each other. | 0.03 | The pressure behind the front is over 10 times the pressure `outside`, ahead of it. |
 | `flow_between_plates` | `flowing_fluid` | Push still fluid between two plates, cell by cell, until its speed stops growing. | 0.01 | The flow stays smooth: a Reynolds number below 1000, from the mean speed and the gap. |
 | `spread_of_mean` | `errors` | Draw 4000 sets of readings, average each set, and see how far the averages scatter. | 0.05 | Always. |

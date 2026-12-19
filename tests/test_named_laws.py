@@ -5,7 +5,9 @@ from typing import Any
 
 import pytest
 
-from totum import ChemError, agrees, exact, pi, quantity, use
+from totum import ChemError, agrees, certificates, exact, pi, quantity, use
+from totum.library import LIBRARY, check_once
+from totum.witness import Book
 
 G = quantity("9.81 m/s^2")
 
@@ -110,3 +112,52 @@ def test_what_makes_no_sense_is_refused(
 ) -> None:
     with pytest.raises(ChemError, match=message):
         call(use(program))
+
+
+def test_a_leaning_shock_in_monatomic_gas_has_an_exact_jump() -> None:
+    shocks = use("leaning_shocks")
+    ratio = exact("5/3")
+    # Mach 3 at 45 degrees gives normal Mach squared 9/2 and normal speed ratio 5/12.
+    turn, pressure, density, downstream = shocks.oblique_jump(ratio, 3, 1)
+    assert (turn, pressure, density, downstream) == (
+        exact("7/17"),
+        exact("43/8"),
+        exact("12/5"),
+        exact("507/215"),
+    )
+    assert shocks.largest_turn(ratio, 3) > turn
+    assert not shocks.detachment_criterion(ratio, 3, 1)
+    assert shocks.mach_reflection(ratio, 3, 1)
+
+
+@pytest.mark.parametrize("bad", ["1", None, True, quantity("1 m")])
+def test_a_leaning_shock_refuses_non_numeric_or_unitful_slopes(bad: object) -> None:
+    shocks = use("leaning_shocks")
+    with pytest.raises(ChemError, match=r"slope.*must be a plain number without a unit"):
+        shocks.oblique_jump(shocks.air, 3, bad)
+
+
+@pytest.mark.parametrize("bad", [0, -1])
+def test_a_leaning_shock_refuses_nonpositive_slopes(bad: int) -> None:
+    shocks = use("leaning_shocks")
+    with pytest.raises(ChemError, match="must lean steeper"):
+        shocks.oblique_jump(shocks.air, 3, bad)
+
+
+def test_oblique_shock_certificates_replay() -> None:
+    result = check_once(LIBRARY / "bulk" / "leaning_shocks.totum.py")
+    assert result.ok, result.problems
+    names = {
+        "the_oblique_jump_keeps_the_euler_fluxes",
+        "the_turn_is_the_cross_product_over_the_dot_product",
+        "the_maximum_lean_is_in_the_compression_range",
+        "the_stationary_lean_gives_the_unique_largest_turn",
+        "the_turn_rises_on_the_weak_branch_and_falls_on_the_strong_branch",
+    }
+    book = Book()
+    for theorem in result.theorems:
+        if theorem.name in names:
+            assert book.add(theorem), theorem.name
+    checked = certificates.check(book.data())
+    assert not checked.problems
+    assert {name for name, _ in checked.theorems} == names

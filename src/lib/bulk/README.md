@@ -19,6 +19,7 @@ Matter in bulk: gases, fluids, solids, phases, thermodynamics, statistical mecha
 | [`flowing_fluid`](flowing_fluid.totum.py) | A flat sheet of fluid followed cell by cell from Navier and Stokes alone: whirls that fade, flow between plates, and a box under a sliding lid. An estimate, as the cells have a size. |
 | [`glasses`](glasses.totum.py) | Supercooled liquids: the Arrhenius and Vogel-Fulcher-Tammann fits with their ranges (silica, glycerol, o-terphenyl), fragility, how the glass transition moves with cooling rate, the Kauzmann temperature of o-terphenyl under its glass transition, and the Maxwell time that shows cathedral glass does not flow. |
 | [`compressible_flow`](compressible_flow.totum.py) | Euler conservation, finite Bernoulli, sound speed, stagnation ratios, nozzles and expansion fans. |
+| [`leaning_shocks`](leaning_shocks.totum.py) | Oblique compression shocks, a certified maximum turn, and steady wall reflection compared with wind-tunnel angles. |
 | [`normal_shocks`](normal_shocks.totum.py) | Planar gas jumps from the Euler fluxes, including the strong-shock limit. |
 | [`fluids`](fluids.totum.py) | Liquids and gases at rest and in steady flow: hydrostatics, Pascal's law, buoyancy, continuity, and Bernoulli. |
 | [`foams`](foams.totum.py) | At least fourteen faces per cell in a dry lattice foam with equal pressures and uniform face counts. |
