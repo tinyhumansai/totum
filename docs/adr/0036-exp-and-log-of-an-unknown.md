@@ -114,6 +114,8 @@ They include a log of `x - 1` for which only `x > 0` is shown, a log with `x >= 
 - **Strict `e^x > 1 + x` for `x != 0`.** It is true, and not in the first set. `e^x >= 1 + x` with `>=` is.
 - **A tube for `exp` and `log`.** `reaches` follows motions in boxes of exact fractions. A tube for these
   would need a bound on the error of a series in the checker.
+  [ADR 95](0095-check-elementary-rates-in-motions.md) later did this: the checker bounds exp and log
+  of a tube by a Taylor series with its own tail.
 
 ## Left for later
 
