@@ -41,10 +41,10 @@ Each checked statement with `given` claims carries a `witness`, a list of pairs
 declared bounds and whole-number constraint. When the claims contain no unknowns, the witness is an
 empty list. The field is required even then. The checker evaluates the claims with rational
 arithmetic. It computes reciprocals and uses outward rational bounds for square roots, logarithms,
-exponentials, and waves and their angles. Exponential arguments must be between −1024 and 1024. For a definite integral with a domain condition, it bounds the integrand and the
-antiderivative, including its rate, across the integration interval before using the endpoint
-formula. It accepts a comparison when it holds throughout the resulting interval.
-An equality requires a single value of zero.
+exponentials, pi, and waves. Exponential arguments must be between −1024 and 1024. For a definite
+integral with a domain condition, it bounds the integrand and the antiderivative, including its
+rate, across the integration interval before using the endpoint formula. It accepts a comparison
+when it holds throughout the resulting interval. An equality requires a single value of zero.
 
 An event has a separate `witness` for its guard together with the motion's givens, invariants,
 and assumptions throughout the flight. An initial bound on a moving state does not constrain
