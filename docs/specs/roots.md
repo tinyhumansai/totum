@@ -88,6 +88,11 @@ on a line keep their shape for exactly one ratio of the gaps, for any three mass
 
 ## A unique root in a box
 
+A root box proves both existence and uniqueness by strict inclusion. A
+[polynomial witness term](language/claims.md#existential-claims-and-refutations) exhibits a particular
+value and proves its comparison by substitution. A root box can enclose an irrational root without
+expressing that value as a polynomial term.
+
 `root_in` checks whether a square system of rational polynomials has exactly one common root in a
 box. It uses the Krawczyk operator: an interval enclosure of the Newton map, preconditioned by a
 rational rescaling of the inverse Jacobian at the box center. A strict inclusion of that image

@@ -4,10 +4,10 @@ description: A fifteen minute tour of Totum, from balancing a reaction to units,
 
 # Learn Totum
 
-This tour takes about fifteen minutes. Every program in it is complete. On the website, you can
-change each one and check it in your browser. A test runs them all, so they work as written.
-
-You need no chemistry beyond knowing that water is H2O, and only a little Python.
+This fifteen-minute tour needs only a little Python and the fact that water is H2O. You can edit and
+check each program in your browser. A test runs them all as written.
+For editor completion, import the names you use, for example `from totum.prelude import mass, water`.
+Follow the [Ruff and mypy setup](specs/command.md#let-your-editor-know-the-names) to check your files.
 
 ## Balance a reaction
 
@@ -65,7 +65,10 @@ def the_oxygen_runs_out():
     return amount(oxygen, after) == 0 and amount(methane, after) == 2
 ```
 
-Ethanol is heavier than water. Turn the `<` around. An open theorem about unknowns needs an exact example.
+One of these is wrong, as ethanol is heavier than water. Turn its `<` around.
+
+An open theorem about unknowns needs an exact example. It checks the givens and goal at those values.
+A witness can instead prove that a suitable value exists for every input:
 
 ```python totum
 x = unknown("x")
@@ -75,9 +78,18 @@ x = unknown("x")
 def x_is_positive():
     with stated("x is positive"):
         return show(x > 0)
+
+
+@theorem
+def every_number_has_a_larger_one():
+    y = unknown("y")
+    return there_is(y > x, witness=[(y, x + 1)])
 ```
 
-Write `exact("18.015")` for a decimal. Whole-number division is exact, so `1 / 10 + 2 / 10 == 3 / 10`.
+Write `exact("18.015")` to keep the decimal exact. Whole-number division is exact too.
+An example for `encloses` or `reaches` must meet the verified path's starting conditions.
+`--evidence` lists unknowns by role. An unknown declared with `role="derived"` and `definition=formula`
+stands for that formula in the proof.
 With `example_time=2`, the checker follows the motion for two time units and checks the endpoint goal.
 
 ```python totum
@@ -122,9 +134,9 @@ def the_derived_equilibrium_stops_the_rate():
 
 `equilibrium` exactly solves affine rates in up to six changing states when the rate matrix is
 provably nonsingular. It refuses nonlinear rates or a matrix that may be singular. The same motion
-can be passed to `lasts`, `settles`, `happens`, or `reaches` in place of the inline rate pairs.
-The returned point is stationary; this does not show that the motion approaches it or is stable. The
-same exact solve handles coupled affine rates when the whole matrix is nonsingular:
+can be passed to `lasts`, `settles_at`, `happens`, or `reaches` in place of the inline rate pairs.
+The [logistic growth example](specs/every-case/in-the-end.md#approach-a-named-equilibrium) proves that
+a motion approaches its equilibrium. The exact solve also handles coupled nonsingular rates:
 
 ```python totum
 x, y = unknown("x"), unknown("y")
@@ -288,8 +300,7 @@ path, and `noise` how much a reading trembles from heat and from counting.
 
 ## Build on the laws of nature
 
-The library describes the physical world, from quarks to the expansion of the universe. `use` brings
-in one part of it:
+Use `use` to bring in a part of the library:
 
 ```python totum
 hydrogen_atom = use("hydrogen")
@@ -312,7 +323,8 @@ def look_at_a_hydrogen_lamp():
     print(red.show("nm"))
 ```
 
-The [map of the library](specs/world.md) shows every part and what it rests on.
+The [map of the library](specs/world.md) shows every part and what it rests on. To check the order of
+a rotation of a square or cubic lattice, see [exact geometry](specs/geometry.md#rotations-of-periodic-lattices).
 
 ## Make a black hole
 

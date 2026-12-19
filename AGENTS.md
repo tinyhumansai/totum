@@ -36,7 +36,7 @@ src/totum/
 ├── units.py        # quantities with units, and bounds on their error
 ├── fitting.py      # records the data an already fitted formula used
 ├── tables.py       # reads tabular measurements, their units, and their sources
-├── given.pyi       # editor types for the names supplied to every program
+├── prelude.pyi     # editor types for the names supplied to every program
 ├── evidence.py     # what each claim rests on: measurements, agreement, steps in time, ...
 ├── balls.py        # whole-number arithmetic on those bounds
 ├── amplitudes.py   # complex quantum amplitudes
@@ -46,15 +46,16 @@ src/totum/
 ├── prover_proofs.py # records of how a proof was found, used by the prover
 ├── prover_events.py # events that interrupt a motion
 ├── prover_iterations.py # proof from claims for each natural number and one large enough
-├── prover_motion.py # records of what a motion claim showed
+├── prover_motion.py # records of motion claims, including convergence to a named equilibrium
 ├── branches.py     # taking cases: each way through an `if` on unknowns, run by itself
 ├── outside.py      # what a claim can reach outside itself, and whether it changed it
 ├── monotone.py     # bigger term by term: shows the parts of a claim, and gives them to its proof
 ├── witness.py      # writes proofs down, step by step
 ├── certificates.py # checks written proofs, and shares no code with what found them
 ├── box_roots.py    # brackets a unique root of a rational polynomial system
-├── geometry.py    # Euclidean coordinates and checked planar lattice rotations
-├── linear_motions.py # exact or bounded matrix exponentials and the states they give
+├── vectors.py     # exact vectors and matrices, with checked rank and kernel witnesses
+├── geometry.py    # Euclidean coordinates and checked planar and spatial lattice rotations
+├── linear_motions.py # checked symbolic matrix exponentials, Taylor bounds, and linear states
 ├── linear_programs.py # finds and checks rational optimum and infeasibility witnesses
 ├── markov.py      # exact transition probabilities and rates on finite states
 ├── stability.py   # checks a quadratic Lyapunov witness at an exact equilibrium
@@ -65,9 +66,10 @@ src/totum/
 ├── discovery.py    # looks for what a motion never changes, and for why something lasts
 ├── orbits.py       # follows every motion from a box, for `certificates.py` to check each step
 ├── gaps.py         # writes the rates of a motion with the gaps between unknowns, such as x - y
-├── flows.py        # follows one motion from an exact start in boxes, for `encloses` to check
+├── flows.py        # follows one motion with elementary rates from an exact start in boxes
 ├── roots.py        # `root_between`: one root between two ends, from a sign change and a rise
 ├── polynomials.py  # exact polynomials, and the search for proofs with them
+├── sos.py         # optional search for polynomial squares, checked by the prover
 ├── reductions.py   # formulas that stand in for raw physics, once compared with it
 ├── claims.py       # what a search may guess: comparisons that cannot run code
 ├── questions.py    # cases that judge each guess, once they give the known answers
@@ -175,9 +177,10 @@ Do not hack things up, here or in the library. No hot fixes and no shortcuts.
 - **Laws belong in `src/lib/`,** not in `src/totum/`. Each has a docstring that says what it claims
   and, if it is an approximation, when it holds. Each program proves a theorem or two
   against known values, and says where measured numbers come from.
-- **Map first.** A library program has a row in `docs/specs/world.md` before it is written.
-  Update its status in the change that writes it. Experiments wait until every program they
-  need is `defined`.
+- **Map first.** Give a proposed library program a row under its layer in
+  [the planned-program map](docs/specs/world/gaps.md#planned-programs) before writing it.
+  Move the row to `docs/specs/world.md` and mark it `defined` in the change that writes it.
+  Experiments wait until every program they need is `defined`.
 - **A range is never optional.** Give a law its range with `@law(when=...)` if it can be
   computed. List it in `docs/specs/ranges.md` in the words of its docstring, and show the library
   a case on each side of it. Never add a way to switch a range off or turn it into a warning.
@@ -189,7 +192,8 @@ Do not hack things up, here or in the library. No hot fixes and no shortcuts.
 - **Hold a shortcut against what it replaces.** If a formula stands in for things that interact, and
   they can be simulated in about a second, state it with `@reduction`. The raw physics must not use
   the formula it checks. List it in `docs/specs/ranges.md` in the words of the code.
-- **No runtime dependencies.** Adding one is a design decision that needs an ADR.
+- **No required runtime dependencies.** Adding a dependency needs an ADR. The `sos` extra finds
+  candidates for exact checking, as described in [ADR 89](docs/adr/0089-search-for-sums-of-squares.md).
 - A new word in the language goes in `language.py`, `__init__.py`, and
   `docs/specs/language.md` in the same change, with tests.
 

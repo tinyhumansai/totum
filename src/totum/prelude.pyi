@@ -271,6 +271,7 @@ from totum import increases as increases
 from totum import infeasible as infeasible
 from totum import integer as integer
 from totum import integral as integral
+from totum import integral_substitution as integral_substitution
 from totum import inverse as inverse
 from totum import iodine as iodine
 from totum import ion as ion
@@ -345,6 +346,7 @@ from totum import same_bonds as same_bonds
 from totum import sample as sample
 from totum import says as says
 from totum import settles as settles
+from totum import settles_at as settles_at
 from totum import show as show
 from totum import simulate as simulate
 from totum import sin as sin

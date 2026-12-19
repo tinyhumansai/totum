@@ -66,25 +66,34 @@ def test_a_root_that_cancels_from_a_rate_is_still_followed(rate: str) -> None:
 
 
 @pytest.mark.parametrize("rate", ["log(x) - log(x) - 1", "0 * log(x) - 1"])
-def test_a_log_that_cancels_from_a_rate_is_refused_where_it_cannot_be_followed(rate: str) -> None:
+def test_reaches_follows_a_cancelled_log_until_its_argument_is_zero(rate: str) -> None:
     body = f"""
     with given(x > 0):
-        return reaches([(x, {rate})], start=[x == 1], goal=x == -1, within=3)
+        return reaches([(x, {rate})], start=[x == 1], goal={{goal}}, within=3)
     """
-    assert problem(body) == (
-        "a rate was made with log(x), which is not in it now, but has a value only where x is "
-        "above zero. `reaches` cannot follow a log, so write the rate without it"
-    )
+    proved(body.format(goal="x == exact('1/2')"))
+    assert "lost track of the motions" in problem(body.format(goal="x == -1"))
 
 
-@pytest.mark.parametrize("rate", ["0 * sqrt(x) - 1", "sqrt(x) - sqrt(x) - 1", "log(x) - log(x)"])
-def test_a_rate_of_encloses_may_not_have_been_made_with_a_root_or_a_log(rate: str) -> None:
+@pytest.mark.parametrize("rate", ["log(x) - log(x) - 1", "0 * log(x) - 1"])
+def test_encloses_checks_the_domain_of_a_cancelled_log(rate: str) -> None:
+    body = f"""
+    with given(x > 0):
+        return encloses([(x, {rate})], start=[x == 1], time={{time}})
+    """
+    proved(body.format(time="exact('1/2')"))
+    assert "no step could be followed" in problem(body.format(time=2))
+
+
+@pytest.mark.parametrize("rate", ["0 * sqrt(x) - 1", "sqrt(x) - sqrt(x) - 1"])
+def test_a_rate_of_encloses_refuses_a_cancelled_root_with_a_domain(rate: str) -> None:
     body = f"""
     with given(x > 0):
         return encloses([(x, {rate})], start=[x == 1], time=2, goal=[x < 0])
     """
-    assert problem(body).startswith("a rate is a polynomial here, with no division or root; ")
-    assert "which is not in it now, but has a value only where x is" in problem(body)
+    said = problem(body)
+    assert said.startswith("a rate cannot use a root. ")
+    assert "which is not in it now, but has a value only where x is" in said
 
 
 @pytest.mark.parametrize(

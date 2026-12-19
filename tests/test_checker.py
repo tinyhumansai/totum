@@ -259,12 +259,36 @@ def test_a_program_whose_only_theorem_is_sorry_fails_with_what_to_add(
     )
 
 
-def test_a_sorry_plan_with_one_checked_step_still_passes() -> None:
-    result = check(
+def test_a_program_whose_theorems_only_inherit_or_leave_gaps_fails(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    program = tmp_path / "unfinished.totum.py"
+    program.write_text(
+        HEADER + "@theorem\ndef unfinished():\n    return sorry('a proof')\n"
+        "@theorem\ndef conclusion():\n    return unfinished()\n"
+    )
+    assert main([str(program)]) == 1
+    assert capsys.readouterr().err == (
+        f"{program}:4: error: this program checks no claim; add a checked instance, a lemma, "
+        "or an assertion\n"
+    )
+    assert main(["--sorries", str(program)]) == 0
+    assert "waiting for it: theorem 'conclusion'" in capsys.readouterr().out
+
+
+def test_a_sorry_plan_with_one_checked_step_still_passes(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    program = tmp_path / "plan.totum.py"
+    program.write_text(
         HEADER + "assert mass(water) > 18\n"
         "@theorem\ndef unfinished():\n    return sorry('a proof')\n"
+        "@theorem\ndef conclusion():\n    return unfinished()\n"
     )
-    assert result.ok
+    assert main([str(program)]) == 0
+    assert capsys.readouterr().out == (
+        f"{program}: not finished (1 assertions, 2 theorems; resting 2 on sorry)\n"
+    )
 
 
 def test_a_goal_in_an_uncalled_function_is_reported() -> None:

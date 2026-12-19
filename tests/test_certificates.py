@@ -108,6 +108,86 @@ def test_there_is_a_start_shown_by_a_witness() -> None:
     assert "witness does not meet the claim" in why(data)
 
 
+def test_there_is_a_start_shown_by_a_formula_of_another_unknown() -> None:
+    data = written("""
+        @theorem(example=[x == 1])
+        def it():
+            with given(x > 0):
+                return there_is(y > 0, witness=[(y, x)])
+        """)
+    assert not certificates.check(data).problems
+    [statement] = [one for one in data["statements"] if one["rule"] == "there_is_by"]
+    [[_, formula]] = statement["terms"]
+    formula[0][0] = "-1"
+    assert why(data)
+
+
+def test_witness_terms_can_bind_multiple_quantities_in_declared_ranges() -> None:
+    data = written("""
+        short = unknown("short", "m", between=(quantity("1 m"), quantity("2 m")))
+        long = unknown("long", "m", above=quantity("2 m"), below=quantity("5 m"))
+
+        @theorem
+        def it():
+            with given(r >= quantity("1 m"), r <= quantity("2 m")):
+                return there_is(long > short, witness=[(long, r + quantity("2 m")), (short, r)])
+        """)
+    assert not certificates.check(data).problems
+
+
+def test_replay_checks_the_declared_bounds_of_a_witness_in_the_givens() -> None:
+    data = written("""
+        @theorem
+        def it():
+            with given(x == 1):
+                return there_is(y > 0, witness=[(x, 1), (y, 1)])
+        """)
+    assert not certificates.check(data).problems
+    [statement] = [one for one in data["statements"] if one["rule"] == "there_is_by"]
+    [atom] = [one for one in statement["atoms"] if one["name"] == "x"]
+    atom["below"] = "1"
+    assert "the witness is outside a declared bound" in why(data)
+
+
+@pytest.mark.parametrize(
+    ("givens", "goal", "witness"),
+    [
+        ("x > 0", "y > 0", "[(y, x - 1)]"),
+        ("x > 0, y > x", "y > 0", "[(y, x)]"),
+        ("x < 0", "a < 1", "[(a, x)]"),
+    ],
+)
+def test_a_formula_witness_must_meet_the_claim_givens_and_bounds(
+    givens: str, goal: str, witness: str
+) -> None:
+    result = check(
+        HEAD
+        + f"""
+@theorem
+def it():
+    with given({givens}):
+        return there_is({goal}, witness={witness})
+"""
+    )
+    assert not result.ok
+    assert "witness" in result.problems[0].message
+
+
+def test_explicit_refutation_writes_without_searching_for_another_point() -> None:
+    data = written("""
+        @theorem(example=[x == 1234567])
+        def open_goal():
+            with stated("x is positive"):
+                with given(x**2 == 1234567**2, example=[x == 1234567]):
+                    return show(x > 0)
+
+        @theorem
+        def refutation():
+            return refutes(open_goal, witness=[(x, -1234567)])
+        """)
+    assert not certificates.check(data).problems
+
+
 def test_a_point_witness_cannot_be_used_as_a_universal_fact() -> None:
     data = written("""
         @theorem
@@ -163,6 +243,43 @@ def test_a_refutation_is_checked_at_its_witness() -> None:
     statement["witness"][0][1] = "1/2"
     statement["of"] = 1
     assert "refutation names an earlier statement" in why(data)
+
+
+def test_a_refutation_can_exhibit_its_exact_witness() -> None:
+    data = written("""
+        @theorem(example=[x == 1, y == 1])
+        def open_goal():
+            with stated("x and y add up to at least two"):
+                with given(x > 0, y > 0):
+                    return show(x + y >= 2)
+
+        @theorem
+        def refutation():
+            return refutes(open_goal, witness=[(x, 1 / 7), (y, 1 / 11)])
+        """)
+    assert not certificates.check(data).problems
+    [statement] = [one for one in data["statements"] if one["rule"] == "refutes"]
+    assert {value for _, value in statement["witness"]} == {"1/7", "1/11"}
+
+
+def test_a_refutation_cannot_exhibit_a_point_outside_the_declared_range() -> None:
+    result = check(
+        HEAD
+        + """
+bounded = unknown("bounded", below=2)
+
+@theorem(example=[bounded == 1])
+def open_goal():
+    with stated("bounded is less than one and a half"):
+        return show(bounded < 3 / 2)
+
+@theorem
+def refutation():
+    return refutes(open_goal, witness=[(bounded, 2)])
+"""
+    )
+    [problem] = result.problems
+    assert "the witness is outside a declared bound" in problem.message
 
 
 def test_what_a_formula_is_divided_by_is_not_shown_with_that_formula() -> None:

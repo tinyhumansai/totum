@@ -1,11 +1,17 @@
 """Exact replay of supplied polynomial sum-of-squares decompositions."""
 
 import json
+from fractions import Fraction
+from pathlib import Path
 from textwrap import dedent
 from typing import Any
 
-from totum import certificates
+import pytest
+
+from totum import certificates, sos
 from totum.checker import check
+from totum.cli import main
+from totum.polynomials import Polynomial
 from totum.witness import Book
 
 PROGRAM = """
@@ -128,3 +134,103 @@ def test_sos_requires_each_square_to_have_the_claim_unit() -> None:
     assert [problem.message for problem in result.problems] == [
         "an `sos` square has a different unit from the claim"
     ]
+
+
+def test_sos_search_refuses_a_strict_claim_before_loading_the_solver() -> None:
+    problems, _ = checked(
+        """
+        @theorem
+        def square_may_be_zero():
+            return show(x**2 > 0, sos=True)
+        """
+    )
+    assert problems == ["`sos` proves only a polynomial claim of the kind >="]
+
+
+QUARTIC = """
+@theorem
+def quartic_is_nonnegative():
+    return show(x**4 + 2*x**3*y + 3*x**2*y**2 + 2*x*y**3 + y**4 >= 0, sos=True)
+"""
+
+
+def test_an_sos_found_outside_is_checked_by_the_stdlib_checker(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # A recorded Clarabel candidate, in basis (x², xy, y²), for the quartic divided by 3.
+    # In particular the middle diagonal trades off with the two corner entries.
+    gram = [
+        [0.33333333333333337, 0.3333333333333333, 0.11111236408859362],
+        [0.3333333333333333, 0.7777752718228127, 0.3333333333333333],
+        [0.11111236408859362, 0.3333333333333333, 0.33333333333333337],
+    ]
+    monkeypatch.setattr(sos, "_solve_gram", lambda *_: gram)
+    problems, data = checked(QUARTIC)
+    assert problems == []
+    assert data is not None
+    [proof] = data["statements"][0]["proofs"]
+    assert proof[0][0] == "sum"
+
+    program = tmp_path / "quartic.totum.py"
+    program.write_text(PROGRAM + QUARTIC)
+    assert main(["--certified", "--evidence", str(program)]) == 0
+    assert "[certified]" in capsys.readouterr().out
+
+
+def test_a_wrong_decomposition_from_outside_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
+    def wrong(goal: Polynomial, *_: object) -> list[tuple[Fraction, Polynomial]]:
+        monomial = next(iter(goal))
+        return [(Fraction(1), {monomial: Fraction(1)})]
+
+    monkeypatch.setattr(sos, "find_squares", wrong)
+    problems, data = checked(QUARTIC)
+    assert data is None
+    assert problems == ["the supplied `sos` squares do not add up to the claim"]
+
+
+def test_an_indefinite_gram_candidate_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(sos, "_solve_gram", lambda *_: [[1, 0], [0, 1]])
+    problems, data = checked(
+        """
+        @theorem
+        def false_quadratic():
+            return show(x**2 - y**2 >= 0, sos=True)
+        """
+    )
+    assert data is None
+    assert problems == ["the optional solver found no exact sum of squares for the claim"]
+
+
+def test_sos_search_explains_how_to_install_the_optional_solver(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def missing(name: str) -> None:
+        raise ModuleNotFoundError(name=name)
+
+    monkeypatch.setattr(sos, "import_module", missing)
+    problems, data = checked(QUARTIC)
+    assert data is None
+    assert problems == ['install the optional solver with pip install "totum[sos]"']
+
+
+def test_sos_search_checks_units_and_can_replay_a_zero_pivot(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def candidate(size: int, *_: object) -> list[list[float]]:
+        assert size == 2
+        return [[0.5, 0.5], [0.5, 0.5]]
+
+    monkeypatch.setattr(sos, "_solve_gram", candidate)
+    problems, data = checked(
+        """
+        a, b = unknown("a", "m"), unknown("b", "m")
+
+        @theorem
+        def squared_distance_is_nonnegative():
+            return show(a**2 + 2*a*b + b**2 >= 0, sos=True)
+        """
+    )
+    assert problems == []
+    assert data is not None
+    [proof] = data["statements"][0]["proofs"]
+    assert len(proof[0][3]) == 1

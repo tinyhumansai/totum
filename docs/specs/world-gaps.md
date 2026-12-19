@@ -1,8 +1,9 @@
 # Gaps in the library
 
-These are known to science and are not in the library yet, or only in part. An
-[audit](../research/coverage/README.md) compares the library with outside lists, subject by subject,
-and proposes an order for filling the gaps:
+These notes explain the limits of existing programs. The
+[planned-program map](world/gaps.md#planned-programs) records proposals by library layer.
+The [coverage audit](../research/coverage/README.md) compares the library with outside lists
+and proposes what to build first.
 
 - **Quantum fields in general.** Electrodynamics has two processes at the lowest order and the
   magnetism of the electron, whose higher terms are quoted and not derived. The masses of

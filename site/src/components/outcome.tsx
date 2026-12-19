@@ -79,6 +79,7 @@ export function Outcome({
                 outside_modules,
                 sources,
                 contexts,
+                witnesses,
               },
               i,
             ) => (
@@ -109,6 +110,18 @@ export function Outcome({
                   <span className="opacity-70">
                     , resting on {rests.map((r) => RESTS[r]).join(" and ")}
                   </span>
+                )}
+                {witnesses && (
+                  <div className="mt-2 text-sm">
+                    <p className="font-semibold">Witnesses</p>
+                    <ul className="space-y-1">
+                      {witnesses.map((witness) => (
+                        <li key={witness}>
+                          <code>{witness}</code>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
                 )}
                 {kind === "theorem" && unknowns && unknowns.length > 0 && (
                   <div className="mt-2 space-y-1 text-sm">

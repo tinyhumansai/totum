@@ -12,14 +12,14 @@ x, y = unknown("x"), unknown("y")
 margin = unknown("margin", above=0)
 
 
-@theorem
+@theorem(example=[x == 1, y == 1, margin == 1])
 def every_positive_margin():
     with stated("x is at most y plus every positive margin"):
         with given(margin > 0):
             return show(x <= y + margin)
 
 
-@theorem
+@theorem(example=[x == 1, y == 1])
 def x_is_at_most_y():
     if x > y:
         half_gap = (x - y) / 2

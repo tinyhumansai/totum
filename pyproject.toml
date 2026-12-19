@@ -14,6 +14,9 @@ license-files = ["LICENSE"]
 dependencies = []
 keywords = ["chemistry", "physics", "quantum mechanics", "agents", "language"]
 
+[project.optional-dependencies]
+sos = ["cvxpy>=1.8"]
+
 [tool.hatch.build.targets.sdist]
 # `site/` is here for `hatch_build.py`: a wheel built from the archive makes its guide for agents
 # from these two files and the documents.

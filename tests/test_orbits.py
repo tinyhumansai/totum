@@ -74,6 +74,39 @@ def between(claims: list[Claim]) -> tuple[Fraction, Fraction]:
 # --- What is shown is so. ---
 
 
+@pytest.mark.parametrize("rate", ["exp(x)", "log(2 + x)", "1 / (2 + x)"])
+def test_reaches_follows_elementary_rates_from_a_box(rate: str) -> None:
+    result = ran(
+        f'reaches([(x, {rate})], [x >= 0, x <= exact("0.01")], '
+        'goal=x > exact("0.02"), within=exact("0.1"), digits=6)',
+        "2 + x > 0",
+    )
+    assert not certificates.check(written(result)).problems
+
+
+@pytest.mark.parametrize("rate", ["exp(x)", "log(2 + x)"])
+def test_replay_rejects_an_understated_elementary_tube_width(rate: str) -> None:
+    data = written(
+        ran(
+            f'reaches([(x, {rate})], [x >= 0, x <= exact("0.01")], '
+            'goal=x > exact("0.02"), within=exact("0.1"), digits=6)',
+            "2 + x > 0",
+        )
+    )
+    [motion] = data["statements"]
+    kind = "exp" if rate.startswith("exp") else "log"
+    atom = next(n for n, spec in enumerate(motion["atoms"]) if kind in spec)
+    motion["steps"][0]["tubes"][atom][1] = 0
+    assert "a tube misses what it is for" in why(data)
+
+
+@pytest.mark.parametrize("rate", ["-exp(x / x - 1)", "log(x / x) - 1", "0 * (1 / (1 / x)) - 1"])
+def test_reaches_keeps_a_reciprocal_domain_after_simplification(rate: str) -> None:
+    claim = f"reaches([(x, {rate})], [x == 1], goal=x == {{goal}}, within=2, digits=4)"
+    assert ran(claim.format(goal="1 / 2"), "x > 0").ok
+    assert "lost track" in problem(claim.format(goal=-1), "x > 0")
+
+
 def test_finds_when_a_spring_is_back_at_its_middle() -> None:
     found = arrival([*SPRING, (t, 1)], [x == 1, v == 0, t == 0], x == 0, within=2, of=[t, v])
     low, high = between(found[:2])

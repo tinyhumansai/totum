@@ -55,6 +55,9 @@ is a number", as it only knows numbers that it is given.
 
 ## What it does not do, and what that would take
 
+[ADR 88](0088-certify-convergence-to-a-named-equilibrium.md) adds `settles_at` for named
+limits of polynomial motions, including those that can approach from either direction.
+
 - **Say which number `w` is.** If `w <= room + e` for each margin, then `w <= room`. That step, from each margin to
   none, is not here. It is false for a motion that ends: a cup that is taken away after a minute is within 5 K of
   the room and never within 1 K. `happens` says "or the motion ends first" for each margin by itself, so the

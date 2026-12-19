@@ -25,7 +25,7 @@ from fractions import Fraction
 from inspect import CO_ASYNC_GENERATOR, CO_COROUTINE, CO_GENERATOR
 from math import comb, isqrt, lcm
 from types import CodeType, FrameType, FunctionType, NotImplementedType
-from typing import Protocol, cast
+from typing import Literal, Protocol, cast
 
 from totum.certificates import _plain_name
 from totum.errors import ChemError
@@ -37,11 +37,13 @@ from totum.evidence import (
     Limit,
     UnknownEvidence,
     assume,
+    forget_shown,
     keep_declaration,
     keep_shown,
     mark_fixed_unknown,
     note,
     settle,
+    shown_here,
     stating,
     use_theorem,
 )
@@ -60,6 +62,7 @@ from totum.polynomials import (
 from totum.prover_events import Event as Event
 from totum.prover_iterations import for_each_n as _for_each_n
 from totum.prover_motion import ABOUT_NUMBERS as ABOUT_NUMBERS
+from totum.prover_motion import Convergence
 from totum.prover_motion import Jump as Jump
 from totum.prover_motion import Link as Link
 from totum.prover_motion import Rooted as Rooted
@@ -3702,6 +3705,12 @@ def _unknown_evidence(
     }
     facts = [claim for statement in shown for claim in (*statement.given, *statement.always)]
     used = {name.number for claim in facts for name in _all_names_in(*_parts_of(claim.of))}
+    used.update(
+        name.number
+        for statement in shown
+        for term in statement.witness_terms.values()
+        for name in _names_in(term.top)
+    )
     number_proofs = bool(shown) and all(
         statement.rule in ("numbers", "cases") for statement in shown
     )
@@ -4419,7 +4428,7 @@ def show(
     claim: object,
     using: Sequence[object] = (),
     *,
-    sos: Sequence[tuple[Fraction | int, Unknown]] | None = None,
+    sos: Sequence[tuple[Fraction | int, Unknown]] | Literal[True] | None = None,
 ) -> bool:
     """Show a claim for every case, with help for the search or an exact SOS decomposition.
 
@@ -4431,9 +4440,11 @@ def show(
 
         show(x**4 + y**4 + x**2 * y**2 >= 0, sos=[(1, x**2), (1, y**2), (1, x * y)])
 
-    It may also hold theorems that used `show`. What such a theorem was given has to follow from
-    what is given here, and then what it showed counts as given too. `theorem.where([(x, 2 * y)])`
-    uses it with other formulas for its unknowns.
+    With the optional solver installed, `sos=True` searches for those squares.
+
+    `using` may also hold theorems that used `show`. If the theorem's givens follow from those
+    here, its conclusions count as given too. `theorem.where([(x, 2 * y)])` uses it with other
+    formulas for its unknowns.
     """
     if isinstance(claim, bool):
         if sos is not None:
@@ -4486,15 +4497,34 @@ def show(
     return True
 
 
-def _sos_proof(claim: Claim, decomposition: Sequence[tuple[Fraction | int, Unknown]]) -> Proof:
-    """Check a supplied polynomial sum of squares and put it in the ordinary proof format."""
+def _sos_proof(
+    claim: Claim, decomposition: Sequence[tuple[Fraction | int, Unknown]] | Literal[True]
+) -> Proof:
+    """Check a polynomial sum of squares and put it in the ordinary proof format."""
     if claim.kind != ">=" or claim.of.below:
         raise ChemError("`sos` proves only a polynomial claim of the kind >=")
     if not _is_defined(claim.of):
         raise ChemError("the `sos` claim must have a value in every case here")
+    goal = _written_out(claim.of.top)
+    if decomposition is True:
+        from totum.sos import find_squares
+
+        if any(not _is_unknown(name) for name in _names_in(goal)):
+            raise ChemError("`sos=True` needs a polynomial in plain unknowns")
+
+        def square_has_unit(monomial: Monomial) -> bool:
+            dimension = _dimension({monomial: Fraction(1)})
+            return tuple(2 * power for power in dimension) == claim.of.dimension
+
+        squares = find_squares(goal, square_has_unit)
+        if not squares:
+            raise ChemError("the optional solver found no exact sum of squares for the claim")
+        decomposition = [
+            (weight, Unknown(polynomial, {}, _dimension(polynomial)))
+            for weight, polynomial in squares
+        ]
     if not decomposition:
         raise ChemError("`sos` needs at least one weighted square")
-    goal = _written_out(claim.of.top)
     parts: list[_Part] = []
     for part in decomposition:
         if not isinstance(part, tuple) or len(part) != 2:
@@ -4517,46 +4547,121 @@ def _sos_proof(claim: Claim, decomposition: Sequence[tuple[Fraction | int, Unkno
     return Proof(claim, tuple(_now.given), by=(Sum(goal, False, parts),))
 
 
-def there_is(claim: object) -> bool:
-    """Show that a claim holds somewhere by finding and recording one exact case.
+def _witness_names_for(claims: Sequence[Claim]) -> set[int]:
+    return {name.number for claim in claims for name in _names_in(claim.of.top)}
 
-    This is a point witness: every unknown in the givens and claim gets an exact rational value.
-    The independent checker evaluates the givens and claim at that point. For example:
 
-        @theorem
-        def a_positive_number_can_exceed_two():
-            with given(x > 0):
-                return there_is(x > 2)
+def _witness_polynomial(formula: Unknown) -> bool:
+    return (
+        not formula.below
+        and not formula.needs
+        and all(_is_unknown(name) for name in _names_in(formula.top))
+    )
 
-    A missing point, an inexact value, or a formula the checker cannot evaluate is refused. This
-    does not yet express a witness formula that works for every value of other unknowns.
+
+def _witness_terms(pairs: Sequence[object], claims: Sequence[Claim]) -> dict[int, Unknown]:
+    if not all(_witness_polynomial(claim.of) for claim in claims):
+        raise ChemError("a witness needs polynomial claims in ordinary or whole unknowns")
+    used = _witness_names_for(claims)
+    terms = {}
+    for pair in _listed(pairs, "witness", "pairs"):
+        if not isinstance(pair, tuple) or len(pair) != 2 or not isinstance(pair[0], Unknown):
+            raise ChemError("a witness takes pairs of an unknown and a term, as in [(y, x + 1)]")
+        name, term = _alone(pair[0]), _formula(pair[1])
+        if name is None or name.number not in used:
+            raise ChemError("a witness can only bind an unknown in the givens or claim")
+        if name.number in terms:
+            raise ChemError(f"the witness binds {name.text} twice")
+        if term is None or not _witness_polynomial(term):
+            raise ChemError("a witness term must be an exact polynomial")
+        if term.dimension != name.dimension and not _is_plain_zero(term):
+            raise ChemError(f"the witness term for {name.text} has another unit")
+        if name.whole and (_names_in(term.top) or term.top.get(ONE, Fraction(0)).denominator != 1):
+            raise ChemError("a whole unknown needs a whole constant as its witness")
+        terms[name.number] = term
+    if not terms:
+        raise ChemError("a witness must bind at least one unknown")
+    if any(_mentions(term, terms) for term in terms.values()):
+        raise ChemError("a witness term cannot depend on a bound unknown")
+    return terms
+
+
+def _witness_bounds(name: _Name, term: Unknown) -> Iterator[Claim]:
+    """What a term needs to show before it can stand for this unknown."""
+    if name.above is not None:
+        yield Claim(term - Unknown(constant(name.above), {}, term.dimension), ">")
+    if name.below is not None:
+        yield Claim(Unknown(constant(name.below), {}, term.dimension) - term, ">")
+    if name.between is not None:
+        low, high = name.between
+        yield Claim(term - Unknown(constant(low), {}, term.dimension), ">=")
+        yield Claim(Unknown(constant(high), {}, term.dimension) - term, ">=")
+
+
+def _show_witness(claim: Claim, pairs: Sequence[object]) -> bool:
+    givens = tuple(_now.given)
+    terms = _witness_terms(pairs, (*givens, claim))
+    assumptions = [one for one in givens if not _mentions(one.of, terms)]
+    obligations = [_put_into(one, terms) for one in givens if _mentions(one.of, terms)]
+    for number, term in terms.items():
+        obligations.extend(_witness_bounds(_names[number], term))
+    obligations.append(_put_into(claim, terms))
+    _now.given[:] = assumptions
+    try:
+        proofs = tuple(_need(one, "the witness must meet it") for one in obligations)
+    finally:
+        _now.given[:] = givens
+    keep_shown(Shown("there_is_by", givens, (claim,), proofs=proofs, witness_terms=terms))
+    return True
+
+
+def there_is(claim: object, *, witness: Sequence[object] | None = None) -> bool:
+    """Show that a comparison holds by giving exact values or terms for unknowns.
+
+    With no witness, search for a rational point meeting the givens and the claim. With
+    `witness=[(y, x + 1)]`, show that the claim and givens involving y hold after replacing y
+    by x + 1, for every x that meets its declared bounds and the remaining givens.
     """
     if not isinstance(claim, Claim):
         raise ChemError(f"there_is takes a comparison of unknowns, such as x > 0, not {claim!r}")
     if stating():
         raise ChemError("`there_is` is proved by its witness, so it cannot be inside `stated`")
-    case = _a_case([*_now.given, claim], 5000)
-    if case is None:
-        raise ChemError(f"no exact witness was found for '{claim}'")
-    needed = {
-        name.number
-        for one in [*_now.given, claim]
-        for name in _all_names_in(one.of.top, *(key.base for key in one.of.below))
-        if _is_unknown(name)
-    }
-    if not needed <= case.keys():
-        raise ChemError(f"the exact witness for '{claim}' does not give every unknown a value")
-    keep_shown(
-        Shown("there_is", tuple(_now.given), (claim,), witness_case={n: case[n] for n in needed})
-    )
+    if witness is not None:
+        return _show_witness(claim, witness)
+    case = _point_witness((*_now.given, claim), None)
+    keep_shown(Shown("there_is", tuple(_now.given), (claim,), witness_case=case))
     return True
 
 
-def refutes(theorem: Usable) -> bool:
+def _point_witness(claims: Sequence[Claim], pairs: Sequence[object] | None) -> _Case:
+    """Find or check an exact point where all of the comparisons hold."""
+    needed = {
+        name.number
+        for one in claims
+        for name in _all_names_in(one.of.top, *(key.base for key in one.of.below))
+        if _is_unknown(name)
+    }
+    if pairs is None:
+        case = _a_case(claims, 5000)
+        if case is None or not needed <= case.keys():
+            raise ChemError(f"no exact witness was found for '{claims[-1]}'")
+        return {number: case[number] for number in needed}
+    terms = _witness_terms(pairs, claims)
+    if needed != terms.keys() or _names_in(*(one.top for one in terms.values())):
+        raise ChemError("an exact point witness must give a constant for every unknown")
+    case = {number: term.top.get(ONE, Fraction(0)) for number, term in terms.items()}
+    if not all(_in_bounds(_names[number], value) for number, value in case.items()):
+        raise ChemError("the witness is outside a declared bound")
+    if not _is_met(claims, case):
+        raise ChemError("the witness does not meet every given and the required comparison")
+    return case
+
+
+def refutes(theorem: Usable, *, witness: Sequence[object] | None = None) -> bool:
     """Refute one shown or stated numerical claim at an exact point.
 
-    The checker records a rational assignment that meets the theorem's givens and makes its claim
-    false. The prover's search only finds the point; the certificate checker evaluates it again.
+    Supply exact constants as `witness=[(x, 1 / 2)]`, or let the prover search for a point.
+    The point must meet the theorem's givens and make its claim false.
     """
     if not isinstance(theorem, Usable):
         raise ChemError(f"refutes takes a theorem, not {theorem!r}")
@@ -4567,26 +4672,8 @@ def refutes(theorem: Usable) -> bool:
         raise ChemError("refutes takes a theorem with one claim about every number")
     original = shown[0]
     goal = original.always[0]
-    case = _a_case([*original.given, goal.opposite()], 5000)
-    if case is None:
-        raise ChemError(f"no exact refutation was found for '{goal}'")
-    needed = {
-        name.number
-        for one in [*original.given, goal]
-        for name in _all_names_in(one.of.top, *(key.base for key in one.of.below))
-        if _is_unknown(name)
-    }
-    if not needed <= case.keys():
-        raise ChemError(f"the exact refutation of '{goal}' does not give every unknown a value")
-    keep_shown(
-        Shown(
-            "refutes",
-            original.given,
-            (goal,),
-            witness_case={n: case[n] for n in needed},
-            refuted=original,
-        )
-    )
+    case = _point_witness((*original.given, goal.opposite()), witness)
+    keep_shown(Shown("refutes", original.given, (goal,), witness_case=case, refuted=original))
     return True
 
 
@@ -5009,6 +5096,32 @@ def _is_wave_end(formula: Unknown, by: _Name) -> bool:
     return _is_ordinary_name(name) or name.whole_turn
 
 
+def _tail_limit(formula: Polynomial, by: _Name) -> Polynomial:
+    """Keep fixed terms and certify that the remaining terms tend to zero.
+
+    For t >= 1, a term of polynomial degree d with exponential slope -c is
+    bounded by C/t, using exp(c*t) >= (c*t)**(d+1)/(d+1)! and |sin|, |cos| <= 1.
+    """
+    limit: dict[Monomial, Fraction] = {}
+    for term, coefficient in formula.items():
+        if by not in _all_names_in({term: coefficient}):
+            limit[term] = coefficient
+            continue
+        slope = Fraction(0)
+        for number, power in term:
+            exponent = _names[number].exp
+            if exponent is None:
+                continue
+            for monomial, factor in exponent.items():
+                if monomial == ((by.number, 1),):
+                    slope += power * factor
+                elif by in _all_names_in({monomial: factor}):
+                    raise ChemError("an integral to infinity has no decaying exponential tail")
+        if slope >= 0:
+            raise ChemError("an integral to infinity has no decaying exponential tail")
+    return limit
+
+
 _integrals: dict[tuple[object, ...], _Name] = {}
 
 
@@ -5034,13 +5147,15 @@ def integral(
     That wave path rebuilds every endpoint wave and exponential semantically. It takes no other
     angle or rate. Neither path takes roots, formula denominators, or nested integrals. A name in
     the value may move in the surrounding motion, and then the integral moves at the rate of that
-    value. An integral cannot yet be put in for another name, or used by another theorem.
+    value. Use `end=None` for positive infinity. Each parameter-dependent term of the
+    antiderivative must have an exponential with a negative rational net slope, times
+    polynomial or wave factors. Its tail tends to zero.
     """
     formula = _formula(antiderivative)
     parameter = _formula(by)
     first = _formula(start)
     last = _formula(end)
-    if formula is None or parameter is None or first is None or last is None:
+    if formula is None or parameter is None or first is None or (last is None and end is not None):
         raise ChemError("integral takes formulas for the antiderivative, parameter, and ends")
     name = _alone(parameter)
     if (
@@ -5080,7 +5195,10 @@ def integral(
         )
     between = not wave_aware and not _is_entire(formula)
     with_e = _has_e(formula)
-    if not wave_aware and (not _is_plain(first) or not _is_plain(last)):
+    if last is None and (between or not with_e):
+        raise ChemError("an integral to infinity needs an entire exponential antiderivative")
+    ends = ((first, "start"),) if last is None else ((first, "start"), (last, "end"))
+    if not wave_aware and any(not _is_plain(value) for value, _ in ends):
         raise ChemError("the start and end of an integral have to be polynomials in unknowns")
     changing = _rates(rates)
     for atom in changing:
@@ -5101,12 +5219,13 @@ def integral(
     for rate in changing.values():
         if not _is_plain(rate):
             raise ChemError("a rate in an integral has to be a polynomial in unknowns")
-    if first.dimension != name.dimension or last.dimension != name.dimension:
+    if any(value.dimension != name.dimension for value, _ in ends):
         raise ChemError(f"the ends of the integral have another unit than {name.text}")
     if between:
+        assert last is not None
         return _integral_between(formula, name, first, last, changing)
     if wave_aware:
-        for value, word in ((first, "start"), (last, "end")):
+        for value, word in ends:
             if not _is_wave_end(value, name):
                 raise ChemError(
                     f"the {word} of a wave integral has to be 0, one fixed ordinary angle, "
@@ -5125,7 +5244,7 @@ def integral(
                     f"integral, not {inner.text}"
                 )
         # The ends are fixed along the integral, and may not be the parameter itself.
-        for value, word in ((first, "start"), (last, "end")):
+        for value, word in ends:
             for inner in _all_names_in(value.top):
                 if inner.number in changing and changing[inner.number].top:
                     raise ChemError(
@@ -5133,7 +5252,7 @@ def integral(
                         f"not {inner.text}"
                     )
     from_end = {name.number: first}
-    to_end = {name.number: last}
+    to_end = {} if last is None else {name.number: last}
     integrand = formula.change(changing)
     if wave_aware:
         allowed = (
@@ -5148,7 +5267,12 @@ def integral(
     elif not _is_entire(integrand):
         raise ChemError("the integrand is not a polynomial in unknowns and in e to a power")
     # e to a power is made again at each end, as the second checker makes it.
-    value = _replaced(formula, to_end, with_e) - _replaced(formula, from_end, with_e)
+    at_end = (
+        Unknown(_tail_limit(formula.top, name), {}, formula.dimension)
+        if last is None
+        else _replaced(formula, to_end, with_e)
+    )
+    value = at_end - _replaced(formula, from_end, with_e)
     if wave_aware:
         if value.below:
             raise ChemError("the value of a wave integral is not a polynomial")
@@ -5160,7 +5284,7 @@ def integral(
         tuple(sorted((atom, _key(rate.top)) for atom, rate in changing.items())),
         name.number,
         _key(first.top),
-        _key(last.top),
+        None if last is None else _key(last.top),
     )
     if key not in _integrals:
         _integrals[key] = _named(
@@ -5178,6 +5302,66 @@ def integral(
         )
     found = _integrals[key]
     return Unknown({((found.number, 1),): Fraction(1)}, {}, formula.dimension)
+
+
+def integral_substitution(
+    antiderivative: object,
+    *,
+    by: object,
+    via: tuple[object, object],
+    start: object,
+    end: object,
+) -> tuple[Unknown, Unknown]:
+    """Give the original and transformed integrals for a polynomial change of variable.
+
+    With `via=(u, g)`, the new interval is from `start` to `end` in `u`. The original
+    interval runs from `g(start)` to `g(end)`. Composing the antiderivative with `g`
+    makes its derivative include the Jacobian factor `g'`. Both integrals are checked
+    by the fundamental theorem, which also covers reversed ends and nonmonotone maps.
+    """
+    formula = _formula(antiderivative)
+    source = _formula(by)
+    if not isinstance(via, tuple) or len(via) != 2:
+        raise ChemError("integral_substitution takes via=(parameter, polynomial)")
+    target, mapping = map(_formula, via)
+    first, last = _formula(start), _formula(end)
+    if source is None or target is None or mapping is None or first is None or last is None:
+        raise ChemError("integral_substitution takes formulas for its parameters, map, and ends")
+    old, new = _alone(source), _alone(target)
+    if (
+        old is None
+        or new is None
+        or old is new
+        or not _is_ordinary_name(old)
+        or not _is_ordinary_name(new)
+    ):
+        raise ChemError("integral_substitution needs two distinct ordinary parameters")
+    if formula is None or not _is_entire(formula) or _forgotten(formula):
+        raise ChemError("integral_substitution takes a polynomial or exponential antiderivative")
+    if _mentions(formula, {new.number}):
+        raise ChemError("the new parameter cannot occur in the original antiderivative")
+    if not _is_plain(mapping) or _mentions(mapping, {old.number}):
+        raise ChemError("the substitution map must be a polynomial free of the old parameter")
+    if mapping.dimension != source.dimension and not _is_plain_zero(mapping):
+        raise ChemError("the substitution map must have the unit of the old parameter")
+    for bound in (first, last):
+        if _mentions(bound, {old.number, new.number}):
+            raise ChemError("the substitution ends must be free of both parameters")
+    original = integral(
+        formula,
+        [(source, 1)],
+        by=source,
+        start=_replaced(mapping, {new.number: first}),
+        end=_replaced(mapping, {new.number: last}),
+    )
+    changed = integral(
+        _replaced(formula, {old.number: mapping}, True),
+        [(target, 1)],
+        by=target,
+        start=first,
+        end=last,
+    )
+    return original, changed
 
 
 _BETWEEN = "an integral with a log, a root, or a division"
@@ -7463,6 +7647,189 @@ def settles(
     return True
 
 
+def settles_at(
+    formula: object,
+    rates: object,
+    *,
+    at: Sequence[object],
+    within: object,
+    lyapunov: object,
+    box: Sequence[object],
+    always: Sequence[object] = (),
+    never_falls: Sequence[object] = (),
+    order: int = 0,
+    at_limit: Sequence[object] = (),
+    using: Sequence[object] = (),
+    example: Sequence[object] = (),
+) -> bool:
+    """Prove that a polynomial motion continues forever and approaches a named equilibrium.
+
+    Give each moving unknown a target in `at=[(x, target), ...]` and closed bounds in
+    `box=[(x, lower, upper), ...]`. The targets and bounds are fixed polynomials. From
+    `always` and `never_falls` at the start, `lasts` shows that the motion stays in the box.
+    Unknowns without rates are fixed.
+
+    On the box, the Lyapunov polynomial must be least at the target and never increase.
+    Where its rate and the next `order` derivatives all vanish, the state must be the target.
+    Use 0 for strict decrease away from the target or up to 4 for LaSalle's invariance
+    principle. Every accumulation point lies on a path where the Lyapunov polynomial is
+    constant, so these polynomial equalities must hold at each accumulation point.
+
+    The formula eventually stays within every positive margin of its value at the target.
+    Use a fresh `unknown(..., above=0)` for `within`, in the formula's units. Each weak
+    inequality or equality in `at_limit` must hold along the motion by `lasts`. Its value
+    at the target follows by continuity, taking the margin to zero.
+    """
+    caller = sys._getframe(1).f_code
+    changing = _rates(rates)
+    if not changing or type(order) is not int or not 0 <= order <= 4:
+        raise ChemError("settles_at needs rates and an order from 0 through 4")
+    margin = _new_number(within, "within")
+    if margin.above != 0 or margin.below is not None or margin.between is not None:
+        raise ChemError("within needs a fresh margin declared with only above=0")
+    value = _convergence_polynomial(formula)
+    energy = _convergence_polynomial(lyapunov)
+    bounds = _convergence_coordinates(box, changing, "box", 2)
+    point = {
+        number: target
+        for number, (target,) in _convergence_coordinates(at, changing, "at", 1).items()
+    }
+    region = {number: (low, high) for number, (low, high) in bounds.items()}
+    faces = [
+        face
+        for number, (low, high) in region.items()
+        for face in (_itself(_names[number]) >= low, _itself(_names[number]) <= high)
+    ]
+    strict, weak = _as_claims(always, "always"), _as_claims(never_falls, "never_falls")
+    closed = _as_claims(at_limit, "at_limit")
+    if any(claim.kind not in (">=", "==") for claim in closed):
+        raise ChemError("at_limit takes closed comparisons with >=, <=, or ==")
+    fixed = [claim for claim in _now.given if not _mentions(claim.of, changing)]
+    polynomials = [
+        *changing.values(),
+        value,
+        energy,
+        *point.values(),
+        *(bound for pair in region.values() for bound in pair),
+        *(claim.of for claim in [*strict, *weak, *closed, *fixed]),
+    ]
+    for polynomial in polynomials:
+        _convergence_polynomial(polynomial)
+    if margin.number in changing or any(
+        _mentions(polynomial, {margin.number})
+        for polynomial in [*polynomials, *(claim.of for claim in _now.given)]
+    ):
+        raise ChemError(
+            "within must be a fresh margin, separate from the motion and its assumptions"
+        )
+    target_value = _replaced(value, point)
+    delta = value - target_value
+    near = (Claim(_itself(margin) - delta, ">"), Claim(_itself(margin) + delta, ">"))
+    proofs = _convergence_proofs(
+        changing, point, fixed, faces, energy, order, _as_claims(using, "using")
+    )
+    earlier = len(shown_here())
+    try:
+        _lasts(caller, rates, strict, weak, using=using, example=example, so=[*faces, *closed])
+        (invariant,) = shown_here()[earlier:]
+        assert isinstance(invariant, Shown)
+    finally:
+        forget_shown(earlier)
+    still = _taken_as_fixed(changing, [*polynomials, _itself(margin)], [])
+    fixed_names = still + [_names[number] for number in sorted(invariant.fixed)]
+    assume(_said_of_fixed(fixed_names), caller)
+    keep_shown(
+        _about_motion(
+            "settles_at",
+            changing,
+            fixed_names,
+            fixed,
+            start=invariant.start,
+            goal=near,
+            always=(*near, *(Claim(_replaced(c.of, point), c.kind) for c in closed)),
+            proofs=proofs,
+            convergence=Convergence(
+                invariant, region, point, value, margin.number, energy, order, tuple(closed)
+            ),
+        )
+    )
+    return True
+
+
+def _convergence_polynomial(value: object) -> Unknown:
+    found = _formula(value)
+    if found is None or not _is_plain(found):
+        raise ChemError("settles_at takes only polynomials in ordinary unknowns and exact numbers")
+    return found
+
+
+def _convergence_coordinates(
+    entries: Sequence[object], changing: Mapping[int, Unknown], word: str, size: int
+) -> dict[int, tuple[Unknown, ...]]:
+    coordinates = {}
+    for entry in _listed(entries, word, "coordinate tuples"):
+        if not isinstance(entry, tuple) or len(entry) != size + 1:
+            raise ChemError(f"{word} needs one tuple for each moving unknown")
+        name = _new_number(entry[0], word)
+        if name.number not in changing or name.number in coordinates:
+            raise ChemError(f"{word} needs each moving unknown exactly once")
+        values = tuple(_convergence_polynomial(one) for one in entry[1:])
+        for value in values:
+            if _mentions(value, changing):
+                raise ChemError(f"{word} needs fixed bounds or targets")
+            _itself(name) - value  # Check the units, allowing a plain zero.
+        coordinates[name.number] = values
+    if coordinates.keys() != changing.keys():
+        raise ChemError(f"{word} needs each moving unknown exactly once")
+    return {number: coordinates[number] for number in changing}
+
+
+def _convergence_proofs(
+    changing: Mapping[int, Unknown],
+    point: Mapping[int, Unknown],
+    fixed: Sequence[Claim],
+    faces: Sequence[Claim],
+    energy: Unknown,
+    order: int,
+    helpers: Sequence[Claim],
+) -> list[Proof]:
+    def prove(claim: Claim, what: str) -> Proof:
+        proof = _proof_with(claim, helpers)
+        if proof is None:
+            raise _not_at_each_moment(what, claim)
+        return proof
+
+    before, was_moving = _now.given[:], _now.moving
+    _now.given[:] = fixed
+    _now.moving = was_moving | changing.keys()
+    try:
+        proofs = [
+            prove(Claim(_replaced(rate, point), "=="), "that the target is an equilibrium")
+            for rate in changing.values()
+        ]
+        _now.given[:] = [*fixed, *faces]
+        proofs.append(
+            prove(Claim(energy - _replaced(energy, point), ">="), "that the target is least")
+        )
+        rate = energy.change(changing)
+        proofs.append(prove(Claim(-rate, ">="), "that the Lyapunov function never increases"))
+        zeros = [Claim(rate, "==")]
+        for _ in range(order):
+            rate = rate.change(changing)
+            zeros.append(Claim(rate, "=="))
+        _now.given[:] = [*fixed, *faces, *zeros]
+        proofs.extend(
+            prove(
+                Claim(_itself(_names[number]) - target, "=="),
+                "that the zero derivatives isolate the target",
+            )
+            for number, target in point.items()
+        )
+        return proofs
+    finally:
+        _now.given[:], _now.moving = before, was_moving
+
+
 def _new_number(one: object, word: str) -> _Name:
     """The unknown that `settles` takes for a limit or a margin."""
     name = _alone(one) if isinstance(one, Unknown) else None
@@ -8230,7 +8597,9 @@ def _replaced(formula: Unknown, by: Mapping[int, Unknown], with_e: bool = False)
         return formula
     names = _all_names_in(*_parts_of(formula))
     if any(
-        name.integral is not None or name.opened is not None or name.least is not None
+        name.opened is not None
+        or name.least is not None
+        or (name.integral is not None and (name.number in by or not _total_integral(name.integral)))
         for name in names
     ):
         raise ChemError("an integral or a least cannot be put in for another name yet")
@@ -8264,12 +8633,19 @@ def _put_in(a: Polynomial, by: Mapping[int, Unknown], with_e: bool = False) -> U
     return total
 
 
+def _total_integral(one: _Integral) -> bool:
+    """Whether the endpoint value needs no hypotheses about the integration domain."""
+    return not one.between and not one.opaque and one.against is None
+
+
 def _one_put_in(name: _Name, by: Mapping[int, Unknown], with_e: bool = False) -> Unknown:
     if name.number in by:
         one = by[name.number]
         return Unknown(
             one.top, one.below, _PLAIN, one.never_negative, one.pieces, one.everywhere, one.needs
         )
+    if name.integral is not None and _total_integral(name.integral):
+        return _put_in(name.integral.value, by, with_e)
     if with_e and name.arg is not None and _mentions(name.arg, by):
         inside = _replaced(name.arg, by, with_e)
         again = inside.exponential() if name.exp is not None else inside.logarithm()

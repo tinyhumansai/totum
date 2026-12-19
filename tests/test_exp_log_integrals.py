@@ -611,29 +611,24 @@ def test_an_integral_with_a_log_is_not_its_value_until_its_step() -> None:
     Were the integral rewritten as its value, as one of a polynomial is, the difference would be
     zero with no step at all, for any `b` above zero.
     """
-    data = by_hand(
-        ATOMS,
-        [[">=", THE_AREA], [">", THE_END]],
-        [["==", LESS_THE_LOG]],
+    run = certificates.Run(certificates._read_atoms(deepcopy(ATOMS)), [])
+    run.go(
         [
             ["given", ">=", THE_AREA, True],
             ["given", ">", THE_END, True],
             ["exists", LOG_B, 1],
-            ["sum", "==", LESS_THE_LOG, []],
-        ],
+        ]
     )
-    assert "the parts do not add up to the goal" in why(data)
+    with pytest.raises(certificates.Refused, match="the parts do not add up to the goal"):
+        run.go([["sum", "==", LESS_THE_LOG, []]])
 
 
 def test_an_integral_with_a_log_that_is_given_gives_its_parts_no_value() -> None:
     """The integral of `1 / x` from -2 to -1 is a number, and the log of -1 is not."""
-    data = by_hand(
-        ATOMS,
-        [[">=", THE_AREA]],
-        [[">=", [["-1", []], ["1", [[B, 1]]], ["-1", [[LOG_B, 1]]]]]],
-        [["given", ">=", THE_AREA, True], ["log_bound", LOG_B]],
-    )
-    assert "an atom may have no value" in why(data)
+    run = certificates.Run(certificates._read_atoms(deepcopy(ATOMS)), [])
+    run.go([["given", ">=", THE_AREA, True]])
+    with pytest.raises(certificates.Refused, match="an atom may have no value"):
+        run.go([["log_bound", LOG_B]])
 
 
 def test_an_integral_with_a_log_is_not_used_before_its_step() -> None:
@@ -703,3 +698,103 @@ def test_an_integral_with_a_log_does_not_change_where_its_end_moves() -> None:
 def test_an_integral_with_a_log_depends_on_all_that_it_is_made_of() -> None:
     atoms = certificates._read_atoms(deepcopy(ATOMS))
     assert certificates._unknowns(atoms, certificates._atom(AREA)) == {X, B}
+
+
+DECAY_TO_INFINITY = """
+    @theorem
+    def it():
+        return show(integral(-exp(-x), [(x, 1)], by=x, start=0, end=None) == 1)
+    """
+
+
+def test_integral_to_infinity_of_exp_minus_t() -> None:
+    checked = certificates.check(accepted(DECAY_TO_INFINITY))
+    [(_, statements)] = checked.theorems
+    assert any("to positive infinity" in line for statement in statements for line in statement)
+
+
+def test_improper_integral_with_polynomial_and_wave_factors() -> None:
+    accepted("""
+        t = angle("t")
+        F = 3 + exp(-2 * t + k) * (t**2 + cos(t))
+        @theorem
+        def it():
+            return show(integral(F, [(t, 1)], by=t, start=0, end=None) == -exp(k))
+        """)
+
+
+def test_improper_integral_refuses_a_nondecaying_tail() -> None:
+    assert "no decaying exponential tail" in refusal(
+        DECAY_TO_INFINITY.replace("-exp(-x)", "exp(x)")
+    )
+
+
+def test_checker_refuses_a_forged_nondecaying_tail() -> None:
+    data = accepted(DECAY_TO_INFINITY)
+    exp = the_atom(data, "exp", [["-1", [[unknown_named(data, "x"), 1]]]])
+    atoms_of(data)[exp]["exp"][0][0] = "1"
+    _, integral = the_integral(data)
+    integral["of"][0][0] = "-1"
+    assert "no decaying exponential tail" in why(data)
+
+
+def test_polynomial_change_of_variables_replays_both_derivatives() -> None:
+    data = accepted("""
+        original, changed = integral_substitution(x**2 / 2, by=x, via=(a, a**2), start=2, end=1)
+        @theorem
+        def it():
+            return show(original == changed)
+        """)
+    [original, changed] = [atom["integral"] for atom in atoms_of(data) if "integral" in atom]
+    assert original["of"][0][0] == "1"
+    assert changed["of"][0][0] == "2"
+    changed["of"][0][0] = "1"
+    assert "does not change at the integrand" in why(data)
+
+
+def test_an_integral_is_put_in_for_a_name() -> None:
+    data = accepted("""
+        area = integral(x * a, [(x, 1)], by=x, start=0, end=1)
+        @theorem
+        def first():
+            with given(a >= 0):
+                return show(area >= 0)
+
+        @theorem
+        def it():
+            other_area = integral(x * b, [(x, 1)], by=x, start=0, end=1)
+            with given(b >= 0):
+                return show(other_area >= 0, using=[first.where([(a, other_area)])])
+        """)
+    [source, destination] = data["statements"]
+    [step] = [step for proof in destination["proofs"] for step in proof if step[0] == "use"]
+    area = next(i for i, atom in enumerate(source["atoms"]) if "integral" in atom)
+    step[3][area] = [["42", []]]
+    assert "an integral must stand for its checked endpoint value" in why(data)
+
+
+def test_a_total_integral_can_be_in_a_theorems_hypothesis() -> None:
+    accepted("""
+        area = integral(x * a, [(x, 1)], by=x, start=0, end=1)
+
+        @theorem
+        def it():
+            with given(area >= 0):
+                return show(a >= 0)
+        """)
+
+
+def test_change_of_variables_composes_an_exponential_antiderivative() -> None:
+    accepted("""
+        original, changed = integral_substitution(exp(x), by=x, via=(a, a**2), start=-b, end=b)
+
+        @theorem
+        def it():
+            return show(original == changed and changed == 0)
+        """)
+
+
+def test_change_of_variables_refuses_a_map_that_depends_on_the_old_parameter() -> None:
+    assert "free of the old parameter" in refusal("""
+        integral_substitution(x**2, by=x, via=(a, x + a), start=0, end=1)
+        """)

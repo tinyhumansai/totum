@@ -1,7 +1,9 @@
 """Finding the coefficients that balance a reaction."""
 
+from collections.abc import Callable
 from fractions import Fraction
 from math import gcd, lcm
+from typing import Any
 
 from totum.chemistry import Mixture, Reaction
 from totum.errors import ChemError
@@ -51,20 +53,36 @@ def solve(reaction: Reaction) -> Reaction:
     return result
 
 
-def _reduce(rows: list[list[Fraction]]) -> list[int]:
-    """Bring `rows` to reduced row echelon form in place, and return the pivot columns."""
+def _reduce(
+    rows: list[list[Any]],
+    *,
+    columns: int | None = None,
+    nonzero: Callable[[Any], bool] = bool,
+) -> list[int]:
+    """Reduce in place, choosing pivots only in the leading columns and when known nonzero."""
+    if columns is None:
+        columns = len(rows[0])
     pivots: list[int] = []
-    for column in range(len(rows[0])):
-        top = len(pivots)
-        found = next((i for i in range(top, len(rows)) if rows[i][column]), None)
-        if found is None:
-            continue
-        rows[top], rows[found] = rows[found], rows[top]
-        lead = rows[top][column]
-        rows[top] = [value / lead for value in rows[top]]
-        for i, row in enumerate(rows):
-            if i != top and row[column]:
+    pending = list(range(columns))
+    while pending and len(pivots) < len(rows):
+        before = len(pivots)
+        skipped = []
+        for column in pending:
+            top = len(pivots)
+            found = next((i for i in range(top, len(rows)) if nonzero(rows[i][column])), None)
+            if found is None:
+                skipped.append(column)
+                continue
+            rows[top], rows[found] = rows[found], rows[top]
+            lead = rows[top][column]
+            rows[top] = [value / lead for value in rows[top]]
+            for i, row in enumerate(rows):
                 factor = row[column]
-                rows[i] = [x - factor * y for x, y in zip(row, rows[top], strict=True)]
-        pivots.append(column)
+                if i != top and (not isinstance(factor, Fraction) or factor):
+                    rows[i] = [x - factor * y for x, y in zip(row, rows[top], strict=True)]
+            pivots.append(column)
+        # A later pivot can expose a nonzero entry in a skipped formula column.
+        if nonzero is bool or len(pivots) == before:
+            break
+        pending = skipped
     return pivots

@@ -447,7 +447,8 @@ existing feature.
 exist (ADR 5, roadmap). Engine adapters need an ADR under the no-dependency rule (ADR 4,
 `AGENTS.md`).
 Method error does not fit ADR 4's "three standard uncertainties" and needs its own type.
-`world.md` would need a row for each electronic-structure program before it is written.
+Each electronic-structure program needs a row in the
+[planned-program map](../../specs/world/gaps.md#planned-programs) before it is written.
 
 ## Open questions
 

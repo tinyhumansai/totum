@@ -6,3 +6,6 @@ and ADR 24 were each assigned twice in the original history. Their later records
 
 [ADR 81](0081-state-core-laws-and-check-what-follows.md) records how library laws get
 a standing and how derivations are checked.
+
+[ADR 87](0087-causal-structure.md) sets the scope of causal claims along light rays and in
+spherical symmetry.

@@ -4,10 +4,11 @@ description: Leave a piece of a proof open with sorry, so the plan around it can
 
 # Unfinished proofs
 
-A program that contains theorems must check at least one claim. If every theorem rests on an
-unfinished step and the program has no checked assertion, the command refuses the program. Add a
-checked instance, a proved lemma, or an assertion that tests the goal on concrete values. A plan
-with at least one checked assertion may still carry unfinished theorems while work continues.
+By default, the command requires a program with theorems to check at least one claim. A checked
+instance, a theorem with no unfinished steps, or a passing top-level assertion is enough. If every theorem
+rests on an unfinished step, including steps inherited from other theorems, and the program
+checks no instance or assertion, it exits with 1. Add a checked instance, a proved lemma, or an
+assertion that tests the goal on concrete values.
 
 A hard claim is easier to attack in pieces. `sorry` stands in for a piece that nobody has shown yet, so the plan
 around it can be written, checked, and shared before it is complete. Each open piece says what it has to show, and
@@ -38,7 +39,7 @@ def methane_burns_the_most_oxygen():
 
 ```text
 plan.totum.py: not finished (2 theorems; resting 2 on sorry)
-  plan.totum.py:7: theorem 'carbon_holds_few_hydrogens'
+  plan.totum.py:8: theorem 'carbon_holds_few_hydrogens'
     to show: one more carbon makes room for at most two more hydrogens
     waiting for it: theorem 'methane_burns_the_most_oxygen'
 ```
@@ -115,7 +116,7 @@ nothing open.
 
 | Run | What it does |
 | --- | --- |
-| `totum FILE` | says `not finished` instead of `ok` if a step is missing, and exits with 0 |
+| `totum FILE` | says `not finished` and exits with 0 for a plan that checks at least one claim, or exits with 1 if it checks none |
 | `totum --sorries FILE` | lists each gap, what it has to show, and which claims wait for it |
 | `totum --no-sorry FILE` | makes each gap an error, does not start the program, and exits with 1 |
 

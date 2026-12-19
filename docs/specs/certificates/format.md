@@ -136,8 +136,21 @@ The Python `read()` function and `check(data)` still return and check ordinary i
 
 `there_is` and `refutes` statements carry a `witness` list of `[atom, value]` pairs. Each value is an exact rational
 string. The checker requires one value for every atom in the givens and claim, then evaluates the polynomials at
-those values. `there_is` requires the claim to hold; `refutes` requires it to fail. These rules accept only plain
-unknown and whole-number atoms, and do not yet encode formula-valued witnesses over other unknowns.
+those values. `there_is` requires the claim to hold; `refutes` requires it to fail. Both check the declared
+bounds and whole-number domains. A refutation names the earlier statement in `of`.
+
+## Witness terms
+
+A `there_is_by` statement carries `terms`, a nonempty list of `[atom, polynomial]` pairs. Targets are distinct
+unknowns in `given` or `always`. Term polynomials refer only to unbound ordinary or whole unknowns. A term
+for a bound whole unknown is a whole constant. The original comparisons in `given` and the single
+comparison in `always` are polynomials in ordinary or whole unknowns.
+
+The `witness` field gives a point meeting the original givens, as for numerical statements. The `proofs`
+field contains one proof per obligation. In order, these are the substituted givens that mention a target,
+then each target's declared bounds in term order (strict lower, strict upper, closed lower, closed upper
+where present), then the substituted claim. Proofs may assume only the givens that mention no target,
+along with declared domains. The checker rebuilds the obligations from the original polynomials and terms.
 
 ## Whole numbers
 

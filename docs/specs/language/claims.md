@@ -45,6 +45,32 @@ also accept `assert mass(water)`, because a number counts as true, but Totum doe
 is a longer example.
 
 
+## Existential claims and refutations
+
+Use `there_is` to exhibit values that meet a comparison. This chooses a larger number for every `x`:
+
+```python totum
+x, y = unknown("x"), unknown("y")
+
+
+@theorem
+def every_number_has_a_larger_one():
+    return there_is(y > x, witness=[(y, x + 1)])
+```
+
+Each pair binds one unknown to an exact constant or polynomial in the remaining unknowns.
+Givens involving a bound unknown, its declared bounds, and the claimed comparison must all hold
+after substitution. The proof may assume the other givens and the domains of the remaining
+unknowns. A theorem example for a witness term supplies the remaining unknowns. For example, under `given(x > 0, y > x)`, a witness for `y` must meet `y > x` for every
+`x > 0`. The certificate checker performs the substitutions and checks the resulting proofs.
+
+With no `witness`, `there_is` searches for a single exact rational point. To refute a theorem
+with one numerical claim, give an exact point such as `refutes(theorem, witness=[(x, 1 / 2)])`
+or let `refutes(theorem)` search. The point must meet all the theorem's givens and declared
+bounds and make its comparison false. The theorem may be a goal recorded with `stated`.
+
+See [the limits on witness terms and point search](limits.md#existential-claims).
+
 ## What a result rests on
 
 Not every claim that passes is equally strong. `totum` counts the claims that rest on more than the numbers

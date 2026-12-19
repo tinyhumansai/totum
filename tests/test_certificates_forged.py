@@ -172,6 +172,16 @@ _STATEMENT_CASES = [
         "a proof assumes what it may not",
     ),
     (
+        "settles_at",
+        "x, margin = unknown('x'), unknown('margin', above=0)\n"
+        "@theorem\ndef it():\n"
+        "    return settles_at(x, [(x, -x)], at=[(x, 0)], within=margin, "
+        "lyapunov=x**2, box=[(x, -1, 1)], always=[x > -1, x < 1])\n",
+        "box",
+        [],
+        "the box and point must cover each moving coordinate exactly once",
+    ),
+    (
         "comes_back",
         "x, t = unknown('x'), unknown('t')\nmotion = [(x, 0), (t, 1)]\n"
         "@theorem\ndef stays():\n"
@@ -230,6 +240,14 @@ _STATEMENT_CASES = [
         ("witness", 0, 1),
         "2",
         "witness does not meet the claim",
+    ),
+    (
+        "there_is_by",
+        "x, y = unknown('x'), unknown('y')\n@theorem(example=[x == 1])\n"
+        "def it():\n    with given(x > 0):\n        return there_is(y > 0, witness=[(y, x)])\n",
+        ("terms", 0, 1, 0, 0),
+        "-1",
+        "a proof shows something else",
     ),
     (
         "refutes",

@@ -117,7 +117,7 @@ The detailed gaps and likely core laws are in the [world map backlog](../../spec
 | Magnetism | Strong | `magnetism`, `currents`, `charges_in_fields`, `coils`, `magnetic_materials`, `lined_up_spins`, `opposite_spins`, `remembering_magnets`, `magnetic_moments`, `superconductivity`, `magnetic_circuits` | see [below](#magnetism) |
 | Light | Strong | `light`, `optics`, `polarization`, `lasers`, `photon_scattering`, `least_time`, `photocurrents`, `rough_surfaces` | how a prism spreads color, fibers, light that changes its own color in a crystal |
 | Relativity and gravity | Strong | `spacetime`, `relativity`, `curved_spacetime`, `einstein_equations`, `rotating_black_holes`, `gravitational_waves` | mergers, which need a supercomputer |
-| Quantum mechanics | Strong | `schrodinger`, `dirac`, `perturbation`, `scattering`, `spin`, `angular_momentum`, `time_evolution`, `geometric_phase`, `path_integrals`, `many_particles`, `energy_slopes` | two identical particles that scatter (Mott), resonances of long life |
+| Quantum mechanics | Strong | `schrodinger`, `dirac`, `perturbation`, `scattering`, `spin`, `angular_momentum`, `time_evolution`, `geometric_phase`, `path_integrals`, `many_particles`, `energy_slopes` | resonances of long life |
 | Quantum information | Strong | `qubits`, `physical_qubits`, `entanglement`, `nonlocality`, `mixed_states`, `measurement`, `open_systems`, `quantum_information`, `quantum_algorithms`, `stabilizers`, `error_correction`, `faulty_mending` | the surface code under faults, thresholds, programs for real hardware |
 | Cold atoms and quantum light | Part | `cold_atoms`, `identical_particles`, `quantum_light` | condensates whose atoms push each other |
 | Particles | Strong | `particles`, `hadrons`, `strong_force`, `weak_force`, `electroweak`, `neutrino_oscillation` | decays of the Higgs boson, quarks seen inside the proton, quantum fields in general |
@@ -213,37 +213,29 @@ lets charges push each other only by Coulomb's law, and only when they are slow.
 
 ## What to build, in order
 
-Names are proposals. The order puts first what is asked for most, rests on what exists, and can be
-compared with raw physics, as [ADR 0010](../../adr/0010-hold-formulas-against-raw-physics.md) asks.
-As [`AGENTS.md`](../../../AGENTS.md) says, each gets its row on the map first, in the change that
-writes it.
+The [planned-program map](../../specs/world/gaps.md#planned-programs) gives each proposal a layer,
+scope, range, and deeper theory before work begins. The order below favors work that is asked for
+most, rests on what exists, and can be checked against measurements or raw physics, as
+[ADR 10](../../adr/0010-hold-formulas-against-raw-physics.md) asks.
 
-Everything on the first list is built, the sky and quantum information included. Lost coherence is
-in `decoherence` and `open_systems`, and the layers of a star are in `star_interiors` and
-`compact_stars`. These are the largest gaps that remain and need no decision first.
-
-Everything on the first list is built, and so is `alloys`. What follows is taken from the gaps in
-[the map](../../specs/world.md) that nobody is building, and each would be held against what is named under "Check against".
+Earlier proposals now in the library include alloys, stellar interiors, decoherence, and Mott
+scattering. The `scattering` program compares Mott's formula for identical charges with the
+exchange amplitudes for bosons and fermions, and compares it with Rutherford scattering.
 
 | Program | What it would say | Check against |
 | --- | --- | --- |
 | `neutron_star_crust` | the crust of a neutron star: nuclei in a sea of electrons and then of neutrons, and where the nuclei dissolve | the measured mass-radius of pulsars, held against the stars of `neutron_stars` that have no crust |
-| `identical_scattering` | two identical particles that scatter: the Mott cross section and its interference term, for fermions and for bosons | `scattering` for particles that differ, and a count of the cases on one side |
 | `nuclear_rotation_and_vibration` | nuclei that turn and ring: rotational bands with levels J(J+1), and the vibrations of a surface | measured 2+ and 4+ levels of even-even nuclei |
 | `radiation_in_matter` | the stopping of a charged particle (Bethe) and the dose that a beam leaves in matter | tabulated stopping powers and ranges of protons in water |
 | `driven_oscillators` | a driven pendulum, the Lorenz system, and oscillators that fall into step | `oscillations` and `chaos` for the small-swing limit and the period doubling |
 
 ## What needs a decision first
 
-- **The test that every row is `defined`.** `test_the_whole_world_is_defined` fails if the map has a
-  `planned` row. So proposals are listed here and not on the map. Either keep that, or change the
-  test to ask it only of programs that an experiment needs.
 - **Units.** `rad`, `S`, `Sv`, `Gy`, `lm`, `lx`, and `kat` are unknown to `quantity`. Torque and
   energy would share one unit, as `Hz` and `Bq` do now, so a torque could be added to an energy. The
   [conclusions](../conclusions.md) proposed kinds of quantities for this.
 - **Fields in space.** Two-way magnetic forces, plasma, and antennas need a field on a grid with a
   clock. `flowing_fluid` shows that a grid works for a flat sheet.
-- **Living things, the Earth, and weather** stay outside the map.
 
 ## What will stay missing
 

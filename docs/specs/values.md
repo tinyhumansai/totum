@@ -18,7 +18,7 @@ so does a test such as `isinstance(x, Quantity)`.
 | `LogReading` | `ph`, `decibels` | a bounded value on a named logarithmic scale, not a dimensionless quantity |
 | `Algebraic` | `turn` | an exact number made of turns, which may be complex |
 | `Amplitude` | `amplitude`, `phase` | a complex number whose two parts are quantities |
-| `Unknown` | `unknown`, `angle`, `integer`, and arithmetic with them | a formula in numbers that nobody has chosen |
+| `Unknown` | `unknown`, `angle`, `integer`, `integral`, and arithmetic with them | a formula in numbers that nobody has chosen |
 | `Motion` | `motion`, `+` | immutable state and rate pairs; addition sums rates of shared states; `model.equilibrium(state)` derives a coordinate of a nonsingular affine system of up to six states |
 | `Vector`, `Matrix` | `vector`, `matrix`, `cross`, `transpose`, `@` | a fixed list or grid of numbers or formulas; vectors also admit exact algebraic entries for Hermitian dot products |
 | `Structure` | `H * 2 + O` | a formula: which atoms, and not how they are joined |
@@ -41,8 +41,8 @@ so does a test such as `isinstance(x, Quantity)`.
 | `StableEquilibrium` | `stable_at` | an exact polynomial equilibrium with a checked supplied or discovered quadratic Lyapunov witness and reusable Routh–Hurwitz evidence |
 | `RouthHurwitzEvidence` | `stable_at` | the exact Jacobian, characteristic coefficients, and leading Hurwitz determinants, with a certificate the independent checker can replay |
 | `UnstableEquilibrium` | `unstable_at` | an exact polynomial equilibrium with a positive rational eigenvalue and a nonzero rational eigenvector checked against its Jacobian |
-| `CrystallographicRotation` | `crystallographic_restriction` | a checked integer isometry of a planar lattice and its only possible rotation order |
-| `MatrixExponential`, `LinearMotion`, `MotionState` | `expm`, `linear_motion` | a rational matrix exponential with an exact value or a checked Taylor error bound, and a linear system's state |
+| `CrystallographicRotation` | `crystallographic_restriction` | an integer rotation of a 2D or 3D lattice, with its matrix trace, exact order, and certificate |
+| `MatrixExponential`, `LinearMotion`, `MotionState` | `expm`, `linear_motion` | a matrix exponential with a checked bound or an exact formula, a linear system, and its state at a rational time. At symbolic time, `LinearMotion.at` returns a `Vector` of scalar formulas |
 | `Question`, `Verdict`, `Record` | `@question`, `judge`, `record` | the cases of a search, and the fate of a guess |
 | `ChemError`, `TheoremError` | any word, and the checker | what is wrong with a program |
 
@@ -205,6 +205,9 @@ the number of its rows and of its columns, and `m.rows`. Both add, subtract, and
 and `m @ v` multiplies. [Vectors](vectors.md) has the words that take them.
 
 ## Claims
+
+`integral` returns an `Unknown` formula in the unit of the antiderivative.
+`integral_substitution` returns a pair of these formulas, with the original first.
 
 ```python totum
 def slow(energy, mass, speed):

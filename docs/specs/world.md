@@ -5,7 +5,8 @@
 
 This is the map of the physical world that [`src/lib/`](../../src/lib) describes. It says what
 exists, what each theory claims, where each theory stops working, and which deeper theory
-takes over there. The map comes first: a program is added here before it is written.
+takes over there. Give a proposed program a row in the
+[planned-program map](world/gaps.md#planned-programs) before writing it.
 
 The [December coverage audit gaps](world-audit-gaps.md) list the textbook topics and
 the core laws each group would use.
@@ -18,7 +19,7 @@ temperature and density. The graph also lists laws still awaiting classification
 ## How to read it
 
 Physics is not one set of rules. It is a set of theories, each good within a range. So each
-row below is one program in the library, and has:
+row on the map describes one program and gives the following information.
 
 - **Things and state:** what exists at this level, and what you must know to describe it.
 - **Laws:** what the program claims.
@@ -46,6 +47,7 @@ Pass counts, indices and integer charges as numbers, for example `0` or `1`.
 | `constants` | the exact SI constants, the gas and Faraday constants, gravity, measured constants, and distinct sourced Earth radii | how the constants fix one another | always | `sources` | defined |
 | `sources` | registered publications and editions used for measurements, including CODATA, Planck, AME, and NUBASE | one stable citation for each referenced edition | sources are registered when the library is checked | - | defined |
 | `counting` | numbers of things | 0 and 1 are numbers, and `False` and `True` are not, though Python takes them for such | always; how large a number may be is for each program to say | - | defined |
+| `crystals` | a rotation in the basis of a two- or three-dimensional periodic lattice, with its Gram matrix and a proposed order | the exact rotation has order 1, 2, 3, 4, or 6 | an integer transform of determinant one preserving a matching positive definite rational Gram matrix, with a positive integer proposed order | - | defined |
 | `probability` | outcomes and their chances | chances add to 1; independent chances multiply; mean and spread | always | - | defined |
 | `statistics` | exact observations, finite hypotheses, and event counts | least-squares lines checked by their normal equations, proved for aggregate moments when the determinant is positive; finite Bayesian updates; exact one- and two-sided binomial tests; binomial and Poisson tail chances | exact finite data and stated sampling models; Poisson answers carry the error bound of `exp` | `probability` | defined |
 | `errors` | readings, each off by a scatter of its own and an offset that all share | independent errors add as squares; repeating shrinks the scatter and not the offset; errors pass through a formula by its slope, refused where the slope bends over the spread; the best mean; readings that disagree | the spreads are known, and say how errors are spread, not how far off one can be | `probability` | defined |
@@ -364,9 +366,8 @@ Pass counts, indices and integer charges as numbers, for example `0` or `1`.
 
 ## Experiments
 
-Each is a program in [`examples/experiments/`](../../examples/experiments), and uses what is
-listed here. No experiment was written before every program on this map was `defined`, and a
-test keeps it that way.
+Each program in [`examples/experiments/`](../../examples/experiments) uses the programs listed
+for it here. Tests require the programs in the library tables to be defined.
 
 | Experiment | Needs |
 | --- | --- |
@@ -409,9 +410,9 @@ test keeps it that way.
 
 ## What is still missing
 
-The [gaps in the library](world-gaps.md) describe what science knows and the library covers
-only in part. The [coverage audit](../research/coverage/README.md) proposes an order for
-filling those gaps. The [planned-program map](world/gaps.md) records requirements before a program is written.
+The [planned-program map](world/gaps.md#planned-programs) lists proposals by library layer and
+gives the theories they need. The [gaps in the library](world-gaps.md) explain the limits of
+existing programs. The [coverage audit](../research/coverage/README.md) proposes what to build first.
 
 ## What nobody knows
 
@@ -454,7 +455,7 @@ that can be computed. They help to find where biology is misunderstood, not to p
 
 ## Outside this map
 
-Whole-cell physiology, organisms, ecology, geology, weather, and engineering need maps of their
-own. The cells layer here covers only hypothetical populations with stated equations. Of a
-person's genome, only the variants with a measured effect on a molecule are in scope
-([ADR 51](../adr/0051-describe-the-chemistry-of-life.md)).
+The map covers specific models of living systems and the Earth. Whole-cell predictions and
+personal health predictions remain outside its scope. For a person's genome, the library covers
+variants with a measured effect on a molecule. See [ADR 51](../adr/0051-describe-the-chemistry-of-life.md)
+and [ADR 79](../adr/0079-map-life-earth-and-statistics.md).

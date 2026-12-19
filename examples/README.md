@@ -56,6 +56,7 @@ program and fails if that comment is out of date.
 | [`spin_keeps_a_distance.totum.py`](spin_keeps_a_distance.totum.py) | The lemma of `central_pulls` on its own: with spin squared at most r^2 times speed squared and an energy of at most 0, a body at one moment is at least l2 / (2 mu) from the centre. A bound from below, not a distance reached. |
 | [`nearby_motions_drift_apart.totum.py`](nearby_motions_drift_apart.totum.py) | Two paths of one law, one of them pushed a little: Gronwall's inequality bounds how far apart they get, with and without the exponential. |
 | [`the_limit_of_a_row.totum.py`](the_limit_of_a_row.totum.py) | Two numbers that are within `first / 2^n` of each other for each n are the same: a claim for each n, shown with one n that is large enough. |
+| [`logistic_growth.totum.py`](logistic_growth.totum.py) | A logistic population starting above a positive lower bound and below carrying capacity approaches capacity. |
 | [`sliding_puck.totum.py`](sliding_puck.totum.py) | A puck on ice that nobody has measured: its speed settles at some number, and unless that is zero, it passes every mark. |
 | [`strange_mixtures.totum.py`](strange_mixtures.totum.py) | Mixing things nobody told Totum about: what it predicts from bond energies, or from electrons if every molecule is listed, and where it is wrong. Change its last lines to try your own. |
 | [`why_methane_condenses.totum.py`](why_methane_condenses.totum.py) | What holds molecules together that have no charge, no dipole, and no hydrogen bond. Takes about four minutes. |

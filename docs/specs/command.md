@@ -19,6 +19,8 @@ burn.totum.py: ok (1 assertions, 1 theorems)
 
 The first line is what the program printed from its `@main`. The second is what the command says of it.
 `python -m totum` is the same command, and `uvx totum` runs it without installing anything.
+Install with `pip install "totum[sos]"` to enable [optional sum-of-squares search](every-case.md#finding-a-sum-of-squares).
+The written proof uses the ordinary format and replays with the standard-library checker.
 
 ## What it does
 
@@ -32,7 +34,8 @@ in the order of their names. For each program:
 3. If nothing was wrong, it starts the function marked `@main`, if there is one.
 4. It prints one line for the program.
 
-A program that another one brings in with `use` is checked the same way, and only once in a run.
+A program loaded with `use` has its claims checked once in a run. The exit rules below apply to
+programs selected by the command's paths.
 
 Checking a program runs it, as Python, with everything your account may do. Check only programs that you
 trust.
@@ -67,10 +70,11 @@ A message of Totum's own stands alone. Any other Python error has its name in fr
 | 1 | a program had a problem, a folder had no programs, or an option below refused something |
 | 2 | the command itself was wrong, such as no path or an unknown option |
 
-A program with theorems that all rest on unfinished steps must also contain a checked assertion when
-it is run normally. If it has none, checking fails with a message to add a checked instance, a lemma,
-or an assertion. `--sorries` and `--no-sorry` still report each unfinished step, so they can be used
-to inspect a plan that has no checked claim yet.
+By default, a program with theorems must have a theorem with no unfinished steps, a checked
+instance, or a passing top-level assertion. A gap inherited from another theorem counts as an unfinished
+step. If no claim was checked, the command exits with 1 and asks for a checked instance, a lemma,
+or an assertion. Use `--sorries` to list the gaps in a plan that checks nothing yet.
+`--no-sorry` reports each gap as an error.
 
 A path that is not a program is a problem too: `notes.py:1: error: the name of a program must end in
 '.totum.py'`, or `empty: error: no *.totum.py programs here` for a folder.
@@ -98,7 +102,7 @@ Options may come before or after the paths. `--cache-verdicts` goes with `--proo
 | `--cache-verdicts DIR` | reuses successful proof-file replay verdicts in `DIR` when the exact certificate bytes, checker, format, and Python version match; off by default |
 | `--llms` | prints the guide for an agent, and checks nothing; give it no path |
 
-`--evidence`, `--laws`, `--reductions`, and `--sorries` only say more. `--certified`, `--frozen`,
+`--evidence`, `--laws`, and `--reductions` add detail to the output. `--certified`, `--frozen`,
 `--no-sorry`, and `--proofs` can make the command exit with 1. CI holds them in its tests: it checks
 `src/lib` with `--no-sorry --proofs`, and runs each example once, held to all three.
 
@@ -160,6 +164,9 @@ them, and adds a line:
 ```text
 proofs.json: ok (1 theorems about every case, checked again)
 ```
+
+Certificates also carry [existential witnesses and refutations](language/claims.md#existential-claims-and-refutations).
+The proof reader displays the chosen terms or point values and whether the comparison holds or fails.
 
 A theorem about every case whose proof cannot be written down is an error. Theorems that only work with
 numbers have no proof to write, and are not counted.
@@ -232,25 +239,31 @@ error, and never a float. [Error bounds](language/numbers.md#error-bounds) says 
 
 ## Let your editor know the names
 
-Totum gives every program its names automatically. Editors and type checkers cannot see implicit names,
-so add this import at the top when you want their help:
+Totum supplies its names when it checks a program. To make those names visible to your editor,
+install Totum in the editor's Python environment and import the names your program uses.
 
-```py
-from totum.given import *
+```python totum
+from totum.prelude import mass, water
+
+assert mass(water) > 0
 ```
 
-`totum.given` has a type stub for every name Totum gives to a program. Ruff can then report misspelled names
-while allowing the intended star import:
+The prelude's type stub declares every name Totum supplies. Editors and mypy can also read
+`from totum.prelude import *`. Import names individually so Ruff can flag undefined names.
+
+If your Ruff configuration requires docstrings, you can relax that rule for Totum programs
+in `pyproject.toml` and keep undefined-name checks enabled.
 
 ```toml
 [tool.ruff.lint.per-file-ignores]
-"*.totum.py" = ["D1", "F403", "F405"]
+"*.totum.py" = ["D1"]
 ```
 
-For mypy, include Totum programs and make the source package available:
+For mypy, list the files you want checked in `pyproject.toml`. This example checks programs under
+`programs/`. Use the same Python environment where Totum is installed.
 
 ```toml
 [tool.mypy]
-files = ["src/totum", "tests", "src/lib/**/*.totum.py", "examples/**/*.totum.py"]
-mypy_path = "src"
+files = ["programs/**/*.totum.py"]
+explicit_package_bases = true
 ```

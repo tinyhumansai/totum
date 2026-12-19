@@ -17,7 +17,7 @@ the defined programs.
   populations and epidemics, measurable physiology and neuron models, planetary energy balance and
   greenhouse layers, oceans and rocks, estimation, tests, regression, and finite Bayesian updates.
 - Give every proposal a planned row naming what it describes, what it claims, when it may hold, and
-  which existing theory it builds on. A planned row records intent and creates no law or guarantee.
+  which mapped theory it builds on. A planned row records intent and creates no law or guarantee.
 - Keep claims about diagnosing, treating, or predicting the health of a person outside the library.
   Population and physiology laws describe specified models and measured groups. They do not infer
   an individual's health from a genome or a measurement.
@@ -35,8 +35,9 @@ the defined programs.
 
 ## Consequences
 
-- `docs/specs/world.md` has planned rows for proposed gaps and new first programs. Library tests
-  require only rows whose status is not `planned` to have files.
+- [The planned-program map](../specs/world/gaps.md#planned-programs) lists proposed gaps and
+  new first programs by layer. When a program is written, move its row to the main
+  [world map](../specs/world.md). Library tests require the programs in the main tables to exist.
 - Future life, Earth, and statistics programs need a row before implementation, sourced quantities,
   computed ranges where possible, and the same independent certificate checks as other laws.
 - The scope stays at laws and models. It excludes clinical advice and personal health predictions.

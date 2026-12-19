@@ -32,6 +32,8 @@ part of what the number is, and is not listed, except for a number that is new a
 
 - The search is not trusted. A proof is a list of products of known facts and squares that add up to the claim.
   Another piece of code multiplies it out and compares, so a search that errs loses proofs and makes no false ones.
+  A theorem proved with [the optional solver](every-case.md#finding-a-sum-of-squares) can be certified because
+  the rational squares are checked on their own.
 - A second program can check each proof. `totum --proofs FILE` writes them down with every step, and
   [a small checker](certificates.md) that shares no code with the prover goes through them. Then you have to trust
   that one file, and the arithmetic that brings a formula to its simplest form. CI does this for the library and the
@@ -146,19 +148,20 @@ next theorem, which then showed it with nothing given. The four programs of that
 - It knows sums, products, quotients, whole powers, roots, and sizes. It has the exact waves of a symbolic angle
   (see [ADR 34](../adr/0034-exact-waves-at-a-symbolic-angle.md)), and [e to a power and the log](exp-log.md) of an
   unknown, with the laws that the page lists and no others.
-- Its only limits are those of `settles`, of what goes one way. It cannot show that a swing which dies down settles,
-  nor which number something settles at, nor that a row of paths has a path as its limit.
-  [ADR 25](../adr/0025-prove-that-something-settles.md) says what each of these would take.
+- `settles` finds an unnamed limit when a formula goes one way. `settles_at` checks a named equilibrium for a
+  bounded autonomous polynomial motion. The checker trusts continuation for bounded solutions of smooth
+  fields and the omega-limit set argument in [ADR 88](../adr/0088-certify-convergence-to-a-named-equilibrium.md).
+  A row of paths cannot itself be given a limit path.
 - Sums of any length have a bound, but no value: [`geometric_sum` and `power_series_tail`](series.md) show a bound
   after any number of steps, not a limit, and no claim for a given n.
-- That a solution of an ODE exists on an interval, and where it is, is shown only by [`encloses`](flows.md), for one
-  exact start, and `reaches`, for a box and one moment. The other rules say nothing of a motion after it ends.
+- [`encloses`](flows.md) and `reaches` establish existence and locate the solution up to a finite time.
+  `settles_at` proves forward continuation and convergence without locating the solution at a specified time.
   `lasts` says what is so for as long as it goes on. `happens`, `hits`, `settles`, and a `joined` that waits for
   one of them say that the goal comes true, or the motion ends first: they do not show that it goes on until then,
   and the second checker prints "unless the motion ends first". `lasts` also takes for granted that what moves
   does so without a jump, but for the events that it is given. It does not find what a collision does: that has to
   be given as an event. It does not take it that a claim keeps its value: each claim in `always` has to have one
-  from those before it. That a motion goes on for ever is shown only by [`comes_back`](rounds.md), for one that is
+  from those before it. [`comes_back`](rounds.md) also shows that a motion goes on for ever, for one that is
   back where it began, and only if what it builds on shows that the motion gets back, as `reaches` does for what
   it follows, and the rest of the motion goes on as long, with no claim in `throughout` that could end it before.
   Built on

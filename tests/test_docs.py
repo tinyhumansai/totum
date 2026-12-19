@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 import totum
+from totum import certificates
 from totum.checker import check, run
 from totum.cli import main
 
@@ -206,6 +207,23 @@ def test_each_program_in_the_readme_works_on_its_own(
         assert line in source
 
 
+def test_the_readme_switch_proves_reachability_and_the_attractor(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    programs = [source for source in README_PROGRAMS if "finite_states(" in source]
+    assert programs, "the README needs a runnable finite-state example"
+    (source,) = programs
+    monkeypatch.chdir(tmp_path)
+    Path("switch.totum.py").write_text(source, encoding="utf-8")
+    assert main(["--proofs", "switch.json", "switch.totum.py"]) == 0
+    proof = certificates.check_file("switch.json")
+    assert not proof.problems
+    assert [claim[-1] for _, claims in proof.theorems for claim in claims] == [
+        "1 can be reached from {0}",
+        "the attractors are {1}",
+    ]
+
+
 def test_the_readme_shows_what_the_checker_says(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -223,7 +241,7 @@ def test_the_readme_shows_what_the_checker_says(
         assert f"```text\n{(printed.out + printed.err).rstrip()}\n```" in README
 
 
-@pytest.mark.parametrize(("page", "programs"), [("values", 4), ("command", 1)])
+@pytest.mark.parametrize(("page", "programs"), [("values", 4), ("command", 2)])
 def test_the_programs_that_specify_values_and_the_command_pass(page: str, programs: int) -> None:
     text = (DOCS / f"specs/{page}.md").read_text(encoding="utf-8")
     sources = re.findall(r"^```python totum\n(.*?)^```", text, re.M | re.S)
@@ -399,3 +417,30 @@ def test_the_capability_page_names_every_public_language_word() -> None:
     names = reference.split("## Language names\n", 1)[1]
     named = set(re.findall(r"`([A-Za-z][A-Za-z_0-9]*)`", names))
     assert named == set(totum.__all__)
+
+
+def test_the_causal_structure_decision_shows_a_conditional_first_hit(
+    tmp_path: Path,
+) -> None:
+    index = (DOCS / "specs/README.md").read_text(encoding="utf-8")
+    links = re.findall(r"\]\((\.\./adr/\d+-causal-structure\.md)\)", index)
+    assert len(links) == 1, "link the causal structure decision from the specifications index"
+    page = (DOCS / "specs" / links[0]).read_text(encoding="utf-8")
+    (source,) = re.findall(r"^```python totum\n(.*?)^```", page, re.M | re.S)
+    program = tmp_path / "focusing.totum.py"
+    program.write_text(source, encoding="utf-8")
+
+    proof = tmp_path / "proofs.json"
+    assert main(["--no-sorry", "--proofs", str(proof), str(program)]) == 0
+    replay = certificates.check_file(proof)
+    assert not replay.problems
+    [(_, [lines])] = replay.theorems
+    assert lines[-1] == (
+        "so, at the start or later, unless the motion ends first: "
+        "q == 0 and -lam - 2 * q0 + lam0 >= 0"
+    )
+
+    without_convergence = check(source.replace(", ricci >= 0", ""))
+    assert [problem.message for problem in without_convergence.problems] == [
+        "'q' may rise more slowly than '1/2': its change is 1/2 + q^2 sigma2 + q^2 ricci"
+    ]

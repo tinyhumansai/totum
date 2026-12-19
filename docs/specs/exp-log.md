@@ -94,8 +94,9 @@ larger e" uses two. Where a claim does not have all of them, the prover makes th
   and a log becomes the log of it, where that is shown above zero. These are still refused by the prover: an event
   whose step has one, and `repeats` or `for_each_n` with one in them. The checker would take a file for all three,
   and refuses `kept` with one.
-- It does not follow them in tubes. `reaches` has tubes for roots and one over something. An `exp` or a
-  `log` in it is refused.
+- [`encloses`](flows.md) checks bounds on exponential and logarithmic rates in each state box.
+  [`reaches`](orbits.md) checks Taylor models for them in tubes. Both require a positive
+  log argument where they follow the motion, even if the log cancels.
 - It makes e to the opposite power only for a sum of logs. `exp(x) * (1 - x) <= 1` for `x < 1` needs
   `exp(-x) >= 1 - x`, and `show` finds it only with `exp(-x)` in the claim. It does not find
   `log(x) >= 1 - 1 / x` either.

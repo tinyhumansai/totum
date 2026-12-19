@@ -121,47 +121,42 @@ def _check(options: argparse.Namespace) -> int:
             failed = True
         for file in files:
             result = check_once(file)
+            problems = result.problems
             if (
-                not result.problems
-                and result.theorems
-                and not result.assertions
-                and not any(theorem.instance_checked for theorem in result.theorems)
+                not problems
+                and result.checks_no_claim
                 and not (options.sorries or options.no_sorry)
-                and all(
-                    theorem.evidence.sorry
-                    and all(gap.claim == theorem.evidence.claim for gap in theorem.evidence.sorry)
-                    for theorem in result.theorems
-                )
             ):
-                gap = result.theorems[0].evidence.sorry[0]
-                result.problems.append(
+                filename = str(file.resolve())
+                gap_line = next((gap.line for gap in result.unproved if gap.file == filename), 1)
+                problems = [
                     Problem(
-                        gap.line,
+                        gap_line,
                         "this program checks no claim; add a checked instance, a lemma, "
                         "or an assertion",
                     )
-                )
+                ]
             trust = (
                 {
                     id(theorem.evidence): _trust_labels(theorem, theorem.evidence, result, file)
                     for theorem in result.theorems
                 }
-                if (options.evidence or options.certified) and not result.problems
+                if (options.evidence or options.certified) and not problems
                 else {}
             )
             uncertified = [
                 theorem
                 for theorem in result.theorems
                 if options.certified
-                and not result.problems
+                and not problems
                 and (
                     "certified" not in trust[id(theorem.evidence)]
                     or bool(theorem.evidence.outside_modules or theorem.evidence.sorry)
                 )
             ]
             # A program that is refused for its gaps is not started. Its @main can have more.
-            refused = result.unproved if options.no_sorry and not result.problems else []
-            problems = result.problems or ([] if refused or uncertified else run(result))
+            refused = result.unproved if options.no_sorry and not problems else []
+            problems = problems or ([] if refused or uncertified else run(result))
             if options.no_sorry and not problems:
                 refused = result.unproved
             for problem in problems:

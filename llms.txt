@@ -23,6 +23,7 @@ The whole guide, in one file for a model to read at once: [llms-full.txt](https:
 - [Laws, searches, and worlds](https://raw.githubusercontent.com/tinyhumansai/totum/main/docs/specs/language/laws.md): How to state a law with its range, a reduction that replaces a simulation, a search, and a world.
 - [Limits](https://raw.githubusercontent.com/tinyhumansai/totum/main/docs/specs/language/limits.md): What the language does not do, in groups by topic, with a link from each limit to the page that explains it.
 - [Values](https://raw.githubusercontent.com/tinyhumansai/totum/main/docs/specs/values.md): What kind of value each word of the language gives back, what it holds, and what you can do with it.
+- [Matrix exponentials and linear motions](https://raw.githubusercontent.com/tinyhumansai/totum/main/docs/specs/linear-motions.md): Exact formulas and certified Taylor bounds for small linear systems.
 - [The command](https://raw.githubusercontent.com/tinyhumansai/totum/main/docs/specs/command.md): How the totum command checks and runs programs, its options, and which Python a program may use.
 - [Capabilities](https://raw.githubusercontent.com/tinyhumansai/totum/main/docs/specs/capabilities.md): What Totum's language gives a program, held to the names exported by the package.
 - [Limits of cell models](https://raw.githubusercontent.com/tinyhumansai/totum/main/docs/specs/cell-model-limits.md): What cell models establish, how they compare with data, and genome privacy.
