@@ -439,7 +439,7 @@ def tube_solves(kind: str, argument: int, value: int, off: int) -> None:
 def test_a_tube_is_made_for_e_to_a_power_and_a_log_when_it_holds_the_value(
     kind: str, argument: int, value: int
 ) -> None:
-    """e^1 is 2.718281828..., and log(1/2) is -0.693147181...: a tube a few units wide holds each."""
+    """e^1 is 2.718281828..., and log(1/2) is -0.693147181...: a tube a few units wide holds them."""
     tube_solves(kind, argument, value, 5)
 
 
