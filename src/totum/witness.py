@@ -479,7 +479,7 @@ class _Table:
                     step = ["cross", axis, entries(left), entries(right)]
                 case ("det", tuple() as rows):
                     step = ["det", [entries(row) for row in rows]]
-                case None if not one.top or set(one.top) == {()}:
+                case None if not one.below and set(one.top) <= {()}:
                     step = ["number", str(one.top.get((), Fraction(0)))]
                 case None if (name := _alone_in(one)) is not None and _is_unknown(name):
                     step = ["atom", name]
