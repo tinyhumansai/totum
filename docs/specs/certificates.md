@@ -347,7 +347,8 @@ Python writes text, so that a line break in it shows as `\n`.
   below zero, and `log(k)` where it is above zero. That is a step, which each claim with that root or log proves
   again, and not what the theorem says. So a theorem reads the same whether its proof takes a root or not.
 - For a checked statement with givens, the file supplies an exact rational case and the checker evaluates
-  each given in that case. A square root can be bounded by rationals. The checker refuses a given when
+  each given in that case. The checker requires a witness field even when the givens contain only
+  constants. A square root can be bounded by rationals. The checker refuses a given when
   the resulting interval leaves its comparison undecided.
 - An event's witness gives a state where its guard, the invariants and the assumptions of the flight hold.
   It gives no guarantee that a motion reaches the event or that a flight can follow it.

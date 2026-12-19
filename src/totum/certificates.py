@@ -3501,6 +3501,8 @@ def _check(statement: Statement, data: Json, before: Sequence[Statement]) -> Non
         "refutes": _check_point,
     }
     _ask(statement.rule in rules, f"there is no rule {statement.rule!r}")
+    if statement.given:
+        _ask("witness" in data, "a statement with givens needs an exact witness")
     if statement.rule not in ("there_is", "refutes") and (statement.given or statement.witness):
         _check_witness(statement.atoms, statement.given, statement.witness)
     rules[statement.rule](statement, data, before)
@@ -4076,10 +4078,11 @@ def _check_event(s: Statement, data: Json, before: Sequence[Statement]) -> None:
     _ask(bool(steps) and steps.keys() <= s.rates.keys(), "only what has a rate jumps at an event")
     when = [(kind, _polynomial(of, n)) for kind, of in data["when"]]
     _ask(all(kind in _KINDS for kind, _ in when), "a claim is of no known kind")
+    _ask("witness" in data, "an event needs an exact witness")
     _check_witness(
         s.atoms,
         [*s.given, *s.throughout, *s.start, *when],
-        _read_given_witness(data.get("witness", [])),
+        _read_given_witness(data["witness"]),
         s.rates,
     )
     s.events.append((steps, when))

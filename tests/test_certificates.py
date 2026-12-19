@@ -570,6 +570,17 @@ def test_checker_refuses_a_witness_that_misses_one_given() -> None:
     assert why(data) == "it: the witness does not meet every given"
 
 
+def test_checker_requires_a_witness_even_when_the_givens_have_no_unknowns() -> None:
+    data = one("show(x**2 >= 0)")
+    statement = data["statements"][0]
+    statement["given"] = [[">", ONE]]
+    assert statement["witness"] == []
+    assert not certificates.check(data).problems
+
+    del statement["witness"]
+    assert why(data) == "it: a statement with givens needs an exact witness"
+
+
 def test_checker_refuses_a_witness_below_the_unknowns_bound() -> None:
     data = one("show(x > 0)", "x > 0")
     statement = data["statements"][0]
@@ -960,6 +971,28 @@ def test_checker_refuses_an_event_witness_away_from_its_guard() -> None:
     r = next(index for index, atom in enumerate(statement["atoms"]) if atom.get("name") == "r")
     event["witness"] = [[index, "1" if index == r else value] for index, value in event["witness"]]
     assert "the witness does not meet every given" in why(data)
+
+
+def test_checker_requires_an_event_witness_even_without_unknowns_in_its_conditions() -> None:
+    event = {
+        "steps": [[0, X]],
+        "when": [],
+        "witness": [],
+        "proofs": [{"into": [None], "steps": [["given", ">=", ONE, False]]}],
+    }
+    data = by_hand(
+        rule="lasts",
+        atoms=[{"name": "x"}],
+        rates=[[0, []]],
+        start=[[">=", ONE]],
+        always=[[">=", ONE]],
+        proofs=[[["sum", ">=", [], []]]],
+        events=[event],
+    )
+    assert not certificates.check(data).problems
+
+    del event["witness"]
+    assert why(data) == "it: an event needs an exact witness"
 
 
 def flip_the_step(one: dict[str, Any]) -> None:
