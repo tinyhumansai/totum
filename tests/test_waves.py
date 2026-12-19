@@ -1010,7 +1010,18 @@ def test_an_angle_made_of_an_integral_holds_the_names_at_its_ends() -> None:
 
 
 _WITHOUT_ATOMS = frozenset(
-    {"kind", "name", "above", "below", "range", "wave", "opaque", "between", "box_root", "coordinate"}
+    {
+        "kind",
+        "name",
+        "above",
+        "below",
+        "range",
+        "wave",
+        "opaque",
+        "between",
+        "box_root",
+        "coordinate",
+    }
 )
 """The fields of an atom that hold no other atom."""
 
@@ -1120,6 +1131,7 @@ def test_the_checker_refuses_an_exists_step_for_a_wave(wave: str) -> None:
                 "rule": "numbers",
                 "atoms": [{"name": "u"}, {wave: [["1", [[0, 1]]]]}],
                 "given": [[">", [["1", [[0, 1]]]]]],
+                "witness": [[0, "1/5"]],
                 "always": [["!=", [["1", [[1, 1]]]]]],
                 "proofs": [[["given", ">", [["1", [[0, 1]]]], False], ["exists", 1, 0]]],
                 "start": [],
