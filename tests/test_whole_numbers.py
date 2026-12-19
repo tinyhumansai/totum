@@ -42,8 +42,9 @@ def ok(data: dict[str, Any]) -> Checked:
     return checked
 
 
-def with_given(data: dict[str, Any], *given: Any) -> dict[str, Any]:
+def with_given(data: dict[str, Any], *given: Any, witness: list[list[int | str]]) -> dict[str, Any]:
     data["statements"][0]["given"] = list(given)
+    data["statements"][0]["witness"] = witness
     return data
 
 
@@ -54,7 +55,7 @@ N_MINUS_1 = poly(("1", [[0, 1]]), ("-1", []))
 def test_a_whole_number_above_zero_is_not_below_one() -> None:
     steps = [["given", ">", N, False], ["whole", N, 0]]
     data = by_hand(atoms=WHOLE, always=[[">=", N_MINUS_1]], proofs=[steps])
-    ok(with_given(data, [">", N]))
+    ok(with_given(data, [">", N], witness=[[0, "1"]]))
 
 
 def test_sums_and_products_of_whole_numbers_are_whole() -> None:
@@ -64,42 +65,59 @@ def test_sums_and_products_of_whole_numbers_are_whole() -> None:
     steps = [["given", ">", shown, False], ["whole", shown, 0]]
     # n^2 + 2 n m is above zero, so not below 1.
     data = by_hand(atoms=atoms, always=[[">=", goal]], proofs=[steps])
-    ok(with_given(data, [">", shown]))
+    ok(with_given(data, [">", shown], witness=[[0, "1"], [1, "0"]]))
 
 
 @pytest.mark.parametrize(
-    ("atoms", "formula", "message"),
+    ("atoms", "formula", "witness", "message"),
     [
         # A real unknown above zero may be 1/2.
-        ([{"name": "x"}], X, "that may not be a whole number"),
+        ([{"name": "x"}], X, [[0, "1/2"]], "that may not be a whole number"),
         # Half a whole number is not whole: n = 1 gives 1/2.
-        (WHOLE, poly(("1/2", [[0, 1]])), "that may not be a whole number"),
+        (WHOLE, poly(("1/2", [[0, 1]])), [[0, "1"]], "that may not be a whole number"),
         # A whole number plus a real unknown is not whole.
-        ([{"whole": "n"}, {"name": "x"}], poly(("1", [[0, 1]]), ("1", [[1, 1]])), "may not be"),
+        (
+            [{"whole": "n"}, {"name": "x"}],
+            poly(("1", [[0, 1]]), ("1", [[1, 1]])),
+            [[0, "0"], [1, "1/2"]],
+            "may not be",
+        ),
         # One over a whole number is not whole: n = 2 gives 1/2.
-        ([{"whole": "n"}, {"inverse": N}], poly(("1", [[1, 1]])), "may not be a whole number"),
+        (
+            [{"whole": "n"}, {"inverse": N}],
+            poly(("1", [[1, 1]])),
+            [[0, "2"]],
+            "may not be a whole number",
+        ),
         # The root of a whole number is not whole: n = 2.
-        ([{"whole": "n"}, {"root": N}], poly(("1", [[1, 1]])), "may not be a whole number"),
+        (
+            [{"whole": "n"}, {"root": N}],
+            poly(("1", [[1, 1]])),
+            [[0, "2"]],
+            "may not be a whole number",
+        ),
     ],
 )
-def test_what_may_not_be_whole_is_refused(atoms: Any, formula: Any, message: str) -> None:
+def test_what_may_not_be_whole_is_refused(
+    atoms: Any, formula: Any, witness: list[list[int | str]], message: str
+) -> None:
     steps = [["given", ">", formula, True], ["whole", formula, 0]]
     data = by_hand(atoms=atoms, always=[[">=", formula]], proofs=[steps])
-    assert message in why(with_given(data, [">", formula]))
+    assert message in why(with_given(data, [">", formula], witness=witness))
 
 
 def test_a_whole_number_is_only_not_below_one_from_above_zero() -> None:
     """n >= 0 does not give n >= 1: n = 0."""
     steps = [["given", ">=", N, False], ["whole", N, 0]]
     data = by_hand(atoms=WHOLE, always=[[">=", N_MINUS_1]], proofs=[steps])
-    assert "shown above zero first" in why(with_given(data, [">=", N]))
+    assert "shown above zero first" in why(with_given(data, [">=", N], witness=[[0, "0"]]))
 
 
 def test_a_whole_number_above_zero_cannot_be_shown_for_another_formula() -> None:
     """n > 0 says nothing of n - 1 > 0, which would give n >= 2."""
     steps = [["given", ">", N, False], ["whole", N_MINUS_1, 0]]
     data = by_hand(atoms=WHOLE, always=[[">=", poly(("1", [[0, 1]]), ("-2", []))]], proofs=[steps])
-    assert "shown above zero first" in why(with_given(data, [">", N]))
+    assert "shown above zero first" in why(with_given(data, [">", N], witness=[[0, "1"]]))
 
 
 def test_a_whole_unknown_has_no_bound_and_a_name_of_its_own() -> None:
@@ -132,7 +150,7 @@ def test_a_floor_is_below_one_where_the_formula_is_below_one() -> None:
         ["whole", f_one_less, 2],
     ]
     data = by_hand(atoms=FLOOR, always=[[">=", poly(("-1", [[1, 1]]))]], proofs=[steps])
-    ok(with_given(data, [">", one_less]))
+    ok(with_given(data, [">", one_less], witness=[[0, "0"]]))
 
 
 def test_a_floor_is_not_strictly_below_its_formula() -> None:
@@ -179,7 +197,7 @@ AK_MINUS_A = poly(("1", [[0, 1], [1, 1]]), ("-1", [[0, 1]]))
 
 def test_a_positive_divisor_is_not_above_its_positive_multiple() -> None:
     data = by_hand(atoms=TWO, always=[[">=", AK_MINUS_A]], proofs=[DIVIDES])
-    ok(with_given(data, [">", A], [">", AK]))
+    ok(with_given(data, [">", A], [">", AK], witness=[[0, "1"], [1, "1"]]))
 
 
 @pytest.mark.parametrize(
@@ -201,14 +219,16 @@ def test_a_positive_divisor_is_not_above_its_positive_multiple() -> None:
 )
 def test_a_divisor_that_does_not_follow_is_refused(atoms: Any, steps: Any, message: str) -> None:
     data = by_hand(atoms=atoms, always=[[">=", AK_MINUS_A]], proofs=[steps])
-    assert message in why(with_given(data, [">", A], [">", AK]))
+    assert message in why(with_given(data, [">", A], [">", AK], witness=[[0, "1"], [1, "1"]]))
 
 
 def test_a_divisor_shows_nothing_more_than_it_says() -> None:
     """a | a k gives a k - a >= 0, and not a k - a > 0: k = 1."""
     steps = [*DIVIDES, ["sum", ">", AK_MINUS_A, [["1", [2], []]]]]
     data = by_hand(atoms=TWO, always=[[">", AK_MINUS_A]], proofs=[steps])
-    assert "may add up to zero" in why(with_given(data, [">", A], [">", AK]))
+    assert "may add up to zero" in why(
+        with_given(data, [">", A], [">", AK], witness=[[0, "1"], [1, "1"]])
+    )
 
 
 def test_a_statement_about_whole_numbers_is_used_only_for_whole_numbers() -> None:
@@ -216,6 +236,7 @@ def test_a_statement_about_whole_numbers_is_used_only_for_whole_numbers() -> Non
         "rule": "numbers",
         "atoms": WHOLE,
         "given": [[">", N]],
+        "witness": [[0, "1"]],
         "always": [[">=", N_MINUS_1]],
         "proofs": [[["given", ">", N, False], ["whole", N, 0]]],
     }
@@ -225,6 +246,7 @@ def test_a_statement_about_whole_numbers_is_used_only_for_whole_numbers() -> Non
         "rule": "numbers",
         "atoms": [{"name": "x"}, {"whole": "m"}],
         "given": [[">", two_m]],
+        "witness": [[1, "1"]],
         "always": [[">=", poly(("2", [[1, 1]]), ("-1", []))]],
         "proofs": [use_two_m],
     }
@@ -237,6 +259,7 @@ def test_a_statement_about_whole_numbers_is_used_only_for_whole_numbers() -> Non
     # Put x, which may be 1/2, in for the whole number.
     other = dict(second, proofs=[[use_two_m[0], ["use", 0, 0, [X], [0], []]]])
     other["given"] = [[">", X]]
+    other["witness"] = [[0, "1/2"]]
     other["always"] = [[">=", N_MINUS_1]]
     other["proofs"] = [[["given", ">", X, False], ["use", 0, 0, [X], [0], []]]]
     data["statements"] = [first, other]
@@ -275,7 +298,7 @@ def test_whole_numbers_and_floors_are_not_in_a_motion() -> None:
 def test_what_a_whole_number_is_said_in_words() -> None:
     steps = [["given", ">", N, False], ["whole", N, 0]]
     data = by_hand(atoms=WHOLE, always=[[">=", N_MINUS_1]], proofs=[steps])
-    [(_, [lines])] = ok(with_given(data, [">", N])).theorems
+    [(_, [lines])] = ok(with_given(data, [">", N], witness=[[0, "1"]])).theorems
     assert lines == ["n is a whole number", "given: n > 0", "so: n - 1 >= 0"]
 
 
@@ -295,7 +318,7 @@ ONE = [["1", []]]
 def test_a_claim_over_whole_numbers_never_reads_as_a_claim_over_every_number() -> None:
     steps = [["given", ">", N, False], ["whole", N, 0]]
     data = by_hand(atoms=WHOLE, always=[[">=", N_MINUS_1]], proofs=[steps])
-    [(_, [lines])] = ok(with_given(data, [">", N])).theorems
+    [(_, [lines])] = ok(with_given(data, [">", N], witness=[[0, "1"]])).theorems
     assert lines[0] == "n is a whole number"
 
 
@@ -306,6 +329,7 @@ def test_a_whole_number_that_a_whole_turn_counts_is_not_put_in_for_another() -> 
         "rule": "numbers",
         "atoms": turn,
         "given": [[">", N]],
+        "witness": [[0, "1"]],
         "always": [[">=", N_MINUS_1]],
         "proofs": [[["given", ">", N, False], ["whole", N, 0]]],
     }
@@ -315,6 +339,7 @@ def test_a_whole_number_that_a_whole_turn_counts_is_not_put_in_for_another() -> 
         "rule": "numbers",
         "atoms": [*turn, {"whole": "m"}],
         "given": [[">", m]],
+        "witness": [[2, "1"]],
         "always": [[">=", poly(("1", [[2, 1]]), ("-1", []))]],
         "proofs": [[["given", ">", m, False], ["use", 0, 0, [m, wave], [0], []]]],
     }

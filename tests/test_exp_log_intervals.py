@@ -409,6 +409,7 @@ def test_the_second_checker_refuses_a_log_shown_from_a_fact_about_the_runner() -
         "rule": "numbers",
         "proofs": [outside],
         "given": [[">", u_]],
+        "witness": [[0, "1"]],
         "always": [[">=", [["0", []]]]],
         "start": [],
         "throughout": [],

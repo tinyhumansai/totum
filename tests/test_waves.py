@@ -1113,6 +1113,7 @@ def test_the_checker_refuses_an_exists_step_for_a_wave(wave: str) -> None:
                 "rule": "numbers",
                 "atoms": [{"name": "u"}, {wave: [["1", [[0, 1]]]]}],
                 "given": [[">", [["1", [[0, 1]]]]]],
+                "witness": [[0, "1"]],
                 "always": [["!=", [["1", [[1, 1]]]]]],
                 "proofs": [[["given", ">", [["1", [[0, 1]]]], False], ["exists", 1, 0]]],
                 "start": [],

@@ -428,6 +428,7 @@ def test_refuses_a_lower_bound_before_the_least_has_a_value() -> None:
     data = by_hand(
         atoms=[{"name": "a"}, {"least": [[["1", [[0, 1]]]]]}],
         given=[[">=", [["1", [[0, 1]]]]]],
+        witness=[[0, "0"]],
         always=[[">=", [["1", [[1, 1]]]]]],
         proofs=[
             [["given", ">=", [["1", [[0, 1]]]], False], ["lower", ">=", [["1", [[1, 1]]]], 1, [0]]]
@@ -517,6 +518,7 @@ _UNDER_A_SINE = {
         {"sin": _a(3)},
     ],
     "given": [[">=", _a(0)], [">=", _a(1)]],
+    "witness": [[0, "0"], [1, "0"]],
     "always": [[">=", _p((1, {0: 1}), (-1, {6: 1}))]],
     "proofs": [
         [
@@ -576,6 +578,7 @@ def test_a_least_under_a_sine_is_used_where_its_members_stand_for_themselves() -
         _UNDER_A_SINE,
         atoms=[{"name": "x"}, {"name": "y"}, {"least": [_a(0), _a(1)]}, {"sin": _a(2)}],
         given=[[">=", _a(0)], [">=", _a(1)]],
+        witness=[[0, "0"], [1, "0"]],
         always=[[">=", _p((1, {0: 1}), (-1, {3: 1}))]],
         proofs=[
             [
@@ -615,6 +618,7 @@ def test_refuses_minus_one_from_a_least_under_a_sine() -> None:
         "rule": "numbers",
         "atoms": atoms,
         "given": [[">=", _a(0)]],
+        "witness": [[0, "0"]],
         "always": [[">=", _p((1, {0: 1}), (-1, {8: 1}))]],
         "proofs": [
             [
@@ -662,6 +666,7 @@ def test_refuses_minus_one_from_a_least_under_a_sine() -> None:
         "rule": "numbers",
         "atoms": atoms,
         "given": [[">", _a(0)], [">=", _p((1, {}), (-1, {0: 1}))]],
+        "witness": [[0, "1"]],
         "always": [[">=", _p((-1, {}))]],
         "proofs": [
             [

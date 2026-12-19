@@ -422,6 +422,7 @@ def false_square() -> dict[str, Any]:
                     ]
                 ],
                 "given": [[">=", [["1", [[0, 1]]]]]],
+                "witness": [[0, "0"]],
                 "always": [[">=", [["-3", []]]]],
                 "start": [],
                 "throughout": [],
@@ -447,6 +448,7 @@ def test_the_second_checker_accepts_the_same_claim_when_it_is_true() -> None:
     step[6] = [["sum", ">=", [["2", [[0, 1]]]], [["2", [0], []]]]]
     statement["always"] = [[">=", [["1", []]]]]
     statement["given"] = []
+    statement["witness"] = []
     steps[:] = [["sum", ">=", [["1", []]], [["1", [], []]]], steps[2]]
     steps[1][5] = 0
     steps[0] = ["sum", ">=", [["1", []]], [["1", [], []]]]
@@ -781,6 +783,7 @@ def test_the_second_checker_refuses_a_reciprocal_shown_from_a_fact_about_the_run
                     ]
                 ],
                 "given": [[">", [["1", [[0, 1]]]]]],
+                "witness": [[0, "1"]],
                 "always": [[">=", [["-2", []]]]],
                 "start": [],
                 "throughout": [],
