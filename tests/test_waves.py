@@ -196,6 +196,7 @@ def a_positive_sine_is_not_zero():
     assert statement["atoms"][1]["sin"] == [["1", [[0, 1]]]]
     # Take away what makes the sine positive, and the same proof no longer says it is not zero.
     statement["given"] = []
+    statement["witness"] = []  # With no given, there is nothing for a witness to show.
     problems = certificates.check(data).problems
     assert problems
     assert "a proof assumes what it may not" in problems[0]
@@ -1008,7 +1009,7 @@ def test_an_angle_made_of_an_integral_holds_the_names_at_its_ends() -> None:
     assert 1 in certificates._wave_angle_atoms(atoms)
 
 
-_WITHOUT_ATOMS = frozenset({"kind", "name", "above", "wave", "opaque", "between"})
+_WITHOUT_ATOMS = frozenset({"kind", "name", "above", "below", "range", "wave", "opaque", "between"})
 """The fields of an atom that hold no other atom."""
 
 _X: certificates.Polynomial = {((0, 1),): Fraction(1)}
