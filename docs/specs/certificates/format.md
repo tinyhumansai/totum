@@ -40,8 +40,10 @@ Each checked statement with `given` claims carries a `witness`, a list of pairs
 `[atom, "fraction"]`. It gives each unknown in those claims one exact value that meets its
 declared bound and whole-number constraint. When the claims contain no unknowns, the witness is an
 empty list. The field is required even then. The checker evaluates the claims with rational
-arithmetic. It computes reciprocals and encloses square roots with outward-rounded rational bounds
-when the result is irrational. It accepts a comparison when it holds throughout the resulting interval.
+arithmetic. It computes reciprocals and uses outward rational bounds for square roots, logarithms,
+and pi. For a definite integral with a domain condition, it bounds the integrand and the
+antiderivative, including its rate, across the integration interval before using the endpoint
+formula. It accepts a comparison when it holds throughout the resulting interval.
 An equality requires a single value of zero.
 
 An event has a separate `witness` for its guard together with the motion's givens, invariants,

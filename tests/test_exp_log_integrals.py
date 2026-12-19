@@ -605,6 +605,21 @@ def by_hand(
     }
 
 
+def test_a_witness_checks_an_integral_between_its_ends() -> None:
+    data = by_hand(
+        ATOMS,
+        [[">", THE_AREA]],
+        [[">", THE_AREA]],
+        [["given", ">", THE_AREA, True]],
+    )
+    statement = data["statements"][0]
+    statement["witness"] = [[X, "1"], [B, "2"]]
+    assert not certificates.check(data).problems
+
+    statement["witness"] = [[X, "1"], [B, "-1"]]
+    assert "an inverse may divide by zero in a witness" in why(data)
+
+
 def test_an_integral_with_a_log_is_not_its_value_until_its_step() -> None:
     """With the integral and `log(b)` both given a value, the two are still not known equal.
 
@@ -622,6 +637,7 @@ def test_an_integral_with_a_log_is_not_its_value_until_its_step() -> None:
             ["sum", "==", LESS_THE_LOG, []],
         ],
     )
+    data["statements"][0]["witness"] = [[X, "1"], [B, "1"]]
     assert "the parts do not add up to the goal" in why(data)
 
 
@@ -633,6 +649,7 @@ def test_an_integral_with_a_log_that_is_given_gives_its_parts_no_value() -> None
         [[">=", [["-1", []], ["1", [[B, 1]]], ["-1", [[LOG_B, 1]]]]]],
         [["given", ">=", THE_AREA, True], ["log_bound", LOG_B]],
     )
+    data["statements"][0]["witness"] = [[X, "1"], [B, "1"]]
     assert "an atom may have no value" in why(data)
 
 

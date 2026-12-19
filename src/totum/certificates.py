@@ -3535,41 +3535,92 @@ def _check_witness(
         )
         _ask(name.kind != "whole" or value.denominator == 1, "the witness must give a whole number")
     values = {atom: (value, value) for atom, value in witness.items()}
-
-    def evaluate(formula: Polynomial) -> Interval:
-        return _interval_of(formula, values, most_power=None)
-
-    for atom in sorted(reachable - values.keys()):
-        one = atoms[atom]
-        if one.kind == "least":
-            members = [evaluate(member) for member in one.members]
-            values[atom] = (min(low for low, _ in members), min(high for _, high in members))
-            continue
-        _ask(
-            one.kind in ("inverse", "root", "floor", "sin", "cos", "exp", "log"),
-            "the checker cannot evaluate an atom in this witness exactly",
-        )
-        low, high = evaluate(one.of)
-        if one.kind == "inverse":
-            _ask(high < 0 or low > 0, "an inverse may divide by zero in a witness")
-            values[atom] = (1 / high, 1 / low)
-        elif one.kind == "root":
-            _ask(low >= 0, "a root may be below zero in a witness")
-            values[atom] = (_witness_root(low)[0], _witness_root(high)[1])
-        elif one.kind == "floor":
-            values[atom] = (Fraction(low.__floor__()), Fraction(high.__floor__()))
-        else:
-            _ask(
-                low == high == (1 if one.kind == "log" else 0),
-                "the witness gives an inexact function value",
-            )
-            value = Fraction(one.kind in ("exp", "cos"))
-            values[atom] = (value, value)
-
     for kind, formula in claims:
-        low, high = evaluate(formula)
+        low, high = _witness_interval(atoms, formula, values)
         holds = {">": low > 0, ">=": low >= 0, "==": low == high == 0, "!=": low > 0 or high < 0}
         _ask(holds[kind], "the witness does not meet every given")
+
+
+# Machin's formula with 12 terms of each alternating arctangent series bounds pi
+# between these rationals. The first omitted term bounds each series remainder.
+_WITNESS_PI = (Fraction("3.141592653589"), Fraction("3.141592653590"))
+
+
+def _witness_interval(
+    atoms: Sequence[Atom], formula: Polynomial, values: dict[int, Interval]
+) -> Interval:
+    """Evaluate a formula at the witness using rational enclosures of its atoms."""
+    for atom in _atoms_in(formula):
+        if atom not in values:
+            values[atom] = _witness_atom(atoms, atom, values)
+    return _interval_of(formula, values, most_power=None)
+
+
+def _witness_atom(atoms: Sequence[Atom], atom: int, values: dict[int, Interval]) -> Interval:
+    """Enclose one derived atom, checking that each operation has a value."""
+    one = atoms[atom]
+
+    def evaluate(formula: Polynomial) -> Interval:
+        return _witness_interval(atoms, formula, values)
+
+    match one.kind:
+        case "pi":
+            return _WITNESS_PI
+        case "whole_turn":
+            return _times_interval(evaluate(one.of), _scaled(_WITNESS_PI, Fraction(2)))
+        case "least":
+            members = [evaluate(member) for member in one.members]
+            return min(low for low, _ in members), min(high for _, high in members)
+        case "integral" if one.against is None and not one.opaque:
+            if one.between:
+                _check_witness_integral_domain(atoms, one, values)
+            return evaluate(one.value)
+        case "inverse" | "root" | "floor" | "sin" | "cos" | "exp" | "log":
+            return _witness_function(atoms, atom, evaluate(one.of))
+        case _:
+            raise Refused("the checker cannot evaluate an atom in this witness exactly")
+
+
+def _witness_function(atoms: Sequence[Atom], atom: int, argument: Interval) -> Interval:
+    """Enclose an elementary function at an interval of rational arguments."""
+    low, high = argument
+    kind = atoms[atom].kind
+    if kind == "inverse":
+        _ask(high < 0 or low > 0, "an inverse may divide by zero in a witness")
+        return 1 / high, 1 / low
+    if kind == "root":
+        _ask(low >= 0, "a root may be below zero in a witness")
+        return _witness_root(low)[0], _witness_root(high)[1]
+    if kind == "floor":
+        return Fraction(low.__floor__()), Fraction(high.__floor__())
+    if kind == "log":
+        _ask(low > 0, "a logarithm needs a positive argument in a witness")
+        # Apply log(x) <= x - 1 to x and to 1/x, using monotonicity at the endpoints.
+        return 1 - 1 / low, high - 1
+    exact = _exact_wave(atoms, atom) if kind in ("sin", "cos") else None
+    if exact is not None:
+        return exact, exact
+    _ask(low == high == 0, "the witness gives an inexact function value")
+    value = Fraction(kind in ("exp", "cos"))
+    return value, value
+
+
+def _check_witness_integral_domain(
+    atoms: Sequence[Atom], integral: Atom, values: dict[int, Interval]
+) -> None:
+    """Check the integrand and antiderivative, including its rate, over the integration interval."""
+    by = integral.by
+    assert by is not None
+    start = _witness_interval(atoms, integral.at_from[by], values)
+    end = _witness_interval(atoms, integral.at_to[by], values)
+    inside = {
+        atom: value for atom, value in values.items() if atoms[atom].kind in ("unknown", "whole")
+    }
+    inside[by] = min(start[0], end[0]), max(start[1], end[1])
+    needed = _atoms_in(integral.of)
+    _change(atoms, integral.antiderivative, integral.rates, needed)
+    for atom in sorted(needed):
+        _witness_interval(atoms, _atom(atom), inside)
 
 
 def _witness_root(value: Fraction) -> Interval:
