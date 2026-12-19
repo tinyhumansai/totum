@@ -614,6 +614,14 @@ def test_finds_a_witness_between_a_rational_bound_and_pi() -> None:
     assert not certificates.check(data).problems
 
 
+def test_replays_an_exponential_given_at_a_negative_argument() -> None:
+    data = one("show(exp(x) < 1 / 2)", "exp(x) < 1 / 2, example=[x == -1]")
+    assert not certificates.check(data).problems
+
+    data["statements"][0]["witness"] = [[0, "1"]]
+    assert why(data) == "it: the witness does not meet every given"
+
+
 def test_writes_the_exact_instance_supplied_with_the_givens() -> None:
     data = one("show(x > 0)", "x > 0, example=[x == 17]")
     assert data["statements"][0]["witness"] == [[0, "17"]]

@@ -3613,8 +3613,25 @@ def _witness_function(atoms: Sequence[Atom], atom: int, argument: Interval) -> I
     if kind in ("sin", "cos"):
         exact = _exact_wave(atoms, atom)
         return (exact, exact) if exact is not None else _witness_wave(kind, argument)
-    _ask(low == high == 0, "the witness gives an inexact function value")
-    return Fraction(1), Fraction(1)
+    return _witness_exp(low)[0], _witness_exp(high)[1]
+
+
+def _witness_exp(value: Fraction) -> Interval:
+    """Bound the exponential of a rational by a Taylor sum and a geometric tail."""
+    if value < 0:
+        low, high = _witness_exp(-value)
+        return 1 / high, 1 / low
+    parts = max(1, value.__ceil__())
+    _ask(parts <= 1024, "a witness exponent is too large to bound")
+    argument = value / parts
+    total = term = Fraction(1)
+    for power in range(1, 13):
+        term = term * argument / power
+        total += term
+    # The argument is in [0, 1], so beyond the sum successive terms shrink
+    # by at least a factor of two. Twice the first omitted term bounds the tail.
+    error = 2 * term * argument / 13
+    return total**parts, (total + error)**parts
 
 
 def _witness_wave(kind: str, argument: Interval) -> Interval:
