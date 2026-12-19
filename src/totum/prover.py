@@ -3502,11 +3502,22 @@ def _left_open(name: _Name, claims: Sequence[Claim]) -> list[Fraction]:
         )
     for claim in claims:
         top = claim.of.top
-        if claim.kind not in (">", ">=") or claim.of.below or set(top) - {alone, ONE}:
+        if claim.kind not in (">", ">=") or claim.of.below or alone not in top:
             continue
-        if alone not in top:
-            continue
-        end, closed = -top.get(ONE, Fraction(0)) / top[alone], claim.kind == ">="
+        coefficient = top[alone]
+        rest = {monomial: value for monomial, value in top.items() if monomial != alone}
+        if set(rest) <= {ONE}:
+            end, closed = -rest.get(ONE, Fraction(0)) / coefficient, claim.kind == ">="
+        else:
+            if any(_is_unknown(part) for part in _all_names_in(rest)):
+                continue
+            endpoint = Unknown(add({}, rest, -1 / coefficient), {}, _PLAIN)
+            try:
+                bounded = _value(endpoint, {})
+            except ChemError:
+                continue  # An expression without a value cannot suggest a draw.
+            end = bounded.value + (bounded.error if coefficient > 0 else -bounded.error)
+            closed = claim.kind == ">=" and not bounded.error
         if top[alone] > 0:
             if low is None or (end, not closed) > (low[0], not low[1]):
                 low = (end, closed)

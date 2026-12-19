@@ -589,6 +589,11 @@ def test_checker_refuses_a_witness_below_the_unknowns_bound() -> None:
     assert "below the declared bound" in why(data)
 
 
+def test_finds_a_witness_between_a_rational_bound_and_pi() -> None:
+    data = one('show(x > exact("13/10"))', 'x > exact("13/10"), 2 * x <= pi_angle')
+    assert not certificates.check(data).problems
+
+
 def test_writes_the_exact_instance_supplied_with_the_givens() -> None:
     data = one("show(x > 0)", "x > 0, example=[x == 17]")
     assert data["statements"][0]["witness"] == [[0, "17"]]
