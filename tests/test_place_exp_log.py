@@ -551,7 +551,13 @@ def jumps_above_three(entry: Any) -> dict[str, Any]:
     jump = poly(("1", at(0)), ("5", []))
     atoms = [{"name": "x"}, {"exp": X0}]
     steps = [["exp", 1], ["given", ">=", THREE_MINUS_E, False]]
-    event = {"steps": [[0, jump]], "when": [], "proofs": [{"into": [jump, entry], "steps": steps}]}
+    # An event is checked only where the state before it can exist: x = 0 has e^x = 1 <= 3.
+    event = {
+        "steps": [[0, jump]],
+        "when": [],
+        "witness": [[0, "0"]],
+        "proofs": [{"into": [jump, entry], "steps": steps}],
+    }
     return by_hand(
         "lasts",
         atoms=atoms,
