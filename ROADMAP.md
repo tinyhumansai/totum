@@ -92,6 +92,9 @@ See the [gap audit](docs/research/gaps/README.md) for the dated capability audit
 - exact quantum amplitudes, so that facts such as "never found here" are equalities
 - the free Klein–Gordon equation and certified free Schrödinger limits for it and Dirac; Klein step
   transmission, a certified isolated elastic resonance line shape, and the square-well Levinson relation
+- liquid-drop quadrupole stiffness and the inverse-speed limit of a single absorption resonance,
+  with certificates and a boron-10 shape check. Bethe–Bloch proton stopping is compared with
+  time-of-flight measurements in liquid water. Its general derivation remains open.
 - what moves a result: errors that shrink when repeated and errors that do not, interference that
   fades, and the noise of heat, of counting, and of traps that flip (1/f)
 - qubits, gates, and circuits; mixtures, measurements, and entanglement; and the proofs that no plan

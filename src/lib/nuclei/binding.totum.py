@@ -40,8 +40,44 @@ def _root(x, n):
     return exp(log(x) / n)
 
 
+# Rohlf, Modern Physics from alpha to Z0 (Wiley, 1994), liquid-drop mass formula.
+_ROHLF = "J. W. Rohlf, Modern Physics from alpha to Z0 (1994), measured nuclear masses"
+surface_coefficient = exact("17.8")
+"""The surface coefficient in MeV, fitted to nuclear masses."""
+coulomb_coefficient = exact("0.711")
+"""The Coulomb coefficient in MeV, fitted to nuclear masses."""
+
+_a, _z, _surface, _coulomb = (unknown(name) for name in ("A", "Z", "surface", "coulomb"))
+
+
+def _surface_scaled(mass_number):
+    """The positive surface cost in MeV multiplied by the radius factor A^(1/3)."""
+    return surface_coefficient * mass_number
+
+
+def _coulomb_scaled(protons):
+    """The positive Coulomb cost in MeV multiplied by the radius factor A^(1/3)."""
+    return coulomb_coefficient * protons * (protons - 1)
+
+
+@law(over=(_a, _surface), fitted_on=_ROHLF)
+def mass_formula_surface(mass_number, surface):
+    """The mass formula's surface cost in MeV, multiplied by A^(1/3)."""
+    return surface == _surface_scaled(mass_number)
+
+
+@law(over=(_z, _coulomb), fitted_on=_ROHLF)
+def mass_formula_coulomb(protons, coulomb):
+    """The mass formula's Coulomb cost in MeV, multiplied by A^(1/3)."""
+    return coulomb == _coulomb_scaled(protons)
+
+
 def estimated_binding(protons, mass_number):
     """The binding energy from the semi-empirical mass formula, with Rohlf's coefficients.
+
+    The volume, surface, Coulomb, asymmetry and pairing coefficients describe measured
+    nuclear masses. They are empirical inputs. The comparison below assesses residuals
+    against mass data and does not establish an independent prediction.
 
     It treats the nucleus as a drop of liquid: neighbours attract, the surface has fewer of
     them, protons repel, and equal and even numbers of protons and neutrons are favoured.
@@ -57,10 +93,10 @@ def estimated_binding(protons, mass_number):
     # every nucleon; the surface, which goes as the area of the drop; the
     # repulsion of the protons; the cost of unequal numbers of protons and
     # neutrons; and the bonus for pairs.
+    radius = _root(a, 3)
     megaelectronvolts = (
         exact("15.75") * a
-        - exact("17.8") * _root(a, 3) ** 2
-        - exact("0.711") * z * (z - 1) / _root(a, 3)
+        - (_surface_scaled(a) + _coulomb_scaled(z)) / radius
         - exact("23.7") * (a - 2 * z) ** 2 / a
         + exact("11.18") * evenness / sqrt(a)
     )
@@ -72,7 +108,7 @@ def _heavy(isotope_):
     return isotope_.mass_number >= 40
 
 
-@law(when=_heavy)
+@law(when=_heavy, fitted_on=_ROHLF)
 def liquid_drop(isotope_):
     """A heavy nucleus is bound about as strongly as a drop of liquid would be.
 

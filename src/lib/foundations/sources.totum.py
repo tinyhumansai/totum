@@ -1249,3 +1249,17 @@ source(
     edition="5992-0604",
     url="https://www.keysight.com/zz/en/assets/7018-04773/application-notes/5992-0604.pdf",
 )
+
+source(
+    "safford-1960-boron",
+    "Safford et al., Phys. Rev. 119, 1291 (1960), IAEA EXFOR 11234004",
+    year=1960,
+    url="https://github.com/IAEA-NDS/exfor_master/blob/main/exforall/112/11234.x4",
+)
+
+source(
+    "siiskonen-2011-water",
+    "Siiskonen et al., Phys. Med. Biol. 56 (2011) 2367-2374, IAEA Stopping Power Sn2011",
+    year=2011,
+    url="https://doi.org/10.1088/0031-9155/56/8/003",
+)

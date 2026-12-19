@@ -5,9 +5,12 @@ neutrons to be stable, so each then turns neutrons into protons, step by step, f
 years. A few of them throw out a neutron late, and these few make a reactor easy to steer.
 
 A slow neutron that meets a nucleus may also just stay in it. How often each happens is measured,
-as an area: a nucleus of 100 barns is hit as often as a disc of that size would be. All areas here
-are for slow neutrons, at 2200 m/s.
+as an area: a nucleus of 100 barns is hit as often as a disc of that size would be. The reactor
+reference areas are for neutrons at 2200 m/s. The threshold law describes how an absorption
+area changes with speed.
 """
+
+from totum.units import middle
 
 use("sources")
 
@@ -25,6 +28,197 @@ slow_speed = quantity("2200 m/s")
 
 # Where the measured areas come from.
 # IAEA, Handbook of Nuclear Data for Safeguards, table A-5
+
+# All three energies are in MeV, multiplied by A^(1/3) as in the mass formula.
+_a, _z, _s, _c, _k = (unknown(name) for name in ("A", "Z", "surface", "coulomb", "curvature"))
+
+
+@law(
+    over=(_s, _c, _k),
+    source="Bohr and Wheeler, Phys. Rev. 56, 426 (1939), https://doi.org/10.1103/PhysRev.56.426",
+)
+def liquid_drop_deformation(surface, coulomb, curvature):
+    """The quadratic coefficient of a small volume-preserving quadrupole distortion.
+
+    The deformation changes the surface cost by +2/5 and the Coulomb cost by -1/5
+    of their spherical values per squared deformation amplitude. The other mass formula
+    terms are unchanged in this drop model.
+    """
+    return 5 * curvature == 2 * surface - coulomb
+
+
+def _heavy_charged_drop(protons, mass_number, curvature):
+    """At least 40 nucleons, with a positive proton count at most the mass number."""
+    return mass_number >= 40, protons >= 1, mass_number >= protons
+
+
+# At zero stiffness the sphere is marginal at quadratic order.
+fissility_limit = 2 * _binding.surface_coefficient / _binding.coulomb_coefficient
+"""The liquid-drop instability threshold, about 50.07 in Z(Z-1)/A."""
+
+
+@law(
+    when=_heavy_charged_drop,
+    over=(_z, _a, _k),
+    context=(_s, _c),
+    from_=[
+        (_binding.mass_formula_surface, (_a, _s)),
+        (_binding.mass_formula_coulomb, (_z, _c)),
+        (liquid_drop_deformation, (_s, _c, _k)),
+    ],
+    example=[_a == 40, _z == 1, _s == 712, _c == 0, _k == exact("284.8")],
+)
+def quadrupole_stiffness(protons, mass_number, curvature):
+    """A spherical liquid drop loses its restoring stiffness at the Bohr-Wheeler limit.
+
+    Curvature here is the quadratic energy coefficient in MeV multiplied by A^(1/3).
+    It changes sign at Z(Z-1)/A = 2 a_s/a_c, about 50.07 with the mass formula's
+    coefficients. In the large-Z convention Z(Z-1) is replaced by Z², a relative
+    correction of 1/Z to Z². Above the threshold, a small quadrupole deformation lowers
+    the energy. Below it, spontaneous fission can still tunnel through a barrier.
+    Shell corrections and decay lifetimes are outside the liquid-drop result.
+    """
+    return 5 * curvature == _binding.coulomb_coefficient * (
+        fissility_limit * mass_number - protons * (protons - 1)
+    )
+
+
+def fissility(protons, mass_number):
+    """The ratio of Coulomb cost to twice the surface cost in the mass formula."""
+    if type(protons) is not int or type(mass_number) is not int:
+        raise ChemError("give integer proton and mass numbers")
+    if not quadrupole_stiffness.applies(protons, mass_number, 0):
+        raise ChemError("fissility needs at least 40 nucleons and a proton count from 1 to A")
+    return protons * (protons - 1) / (mass_number * fissility_limit)
+
+
+_r, _d, _n = (unknown(name) for name in ("rate", "denominator", "normalization"))
+
+
+def _single_absorption_pole(rate, denominator, normalization):
+    """Positive rate coefficient, pole denominator and threshold normalization."""
+    return rate > 0, denominator > 0, normalization > 0
+
+
+@law(
+    when=_single_absorption_pole,
+    over=(_r, _d, _n),
+    source="E. Fermi, Neutron Physics (1951), §5.1, https://www.orau.org/health-physics-museum/files/library/neutronfermi.pdf",
+)
+def absorption_pole(rate, denominator, normalization):
+    """Single-level Breit-Wigner absorption for a slow s-wave neutron.
+
+    Use consistent units. The rate coefficient is the cross section times the
+    neutron-target relative speed v. The
+    denominator is [(E-E_r)^2 + Gamma(E)^2/4] divided by its nonzero threshold value.
+    The normalization is the threshold rate coefficient. The Breit-Wigner numerator
+    before multiplying by v has a factor 1/k² and partial widths Gamma_n and Gamma_out.
+    With k proportional to v, Gamma_n proportional to v, and constant Gamma_out,
+    multiplying by v leaves a constant numerator. This assumes one pole, negligible
+    background, and an open exothermic exit channel. The elastic pole in scattering has
+    two entrance widths and describes a different cross section.
+    """
+    return denominator * rate == normalization
+
+
+_capture_error = exact("0.01")
+
+
+def _threshold_tail(rate, denominator, normalization):
+    """Positive rate and normalization. The pole denominator is within 1% of its threshold value."""
+    return (
+        rate > 0,
+        normalization > 0,
+        denominator >= 1 - _capture_error,
+        denominator <= 1 + _capture_error,
+    )
+
+
+@law(
+    when=_threshold_tail,
+    over=(_r, _d, _n),
+    from_=[absorption_pole],
+    example=[_r == 1, _d == 1, _n == 1],
+)
+def inverse_speed_capture(rate, denominator, normalization):
+    """The threshold normalization divided by speed approximates the absorption area within 1%.
+
+    Relative to the pole cross section, the error is |D/D(0) - 1|. Multiplying
+    both cross sections by the same positive speed preserves that relative error.
+    The bound compares two forms of the single-level model; it excludes background and
+    other partial waves. Near resonances the denominator can vary and the range can fail.
+    """
+    margin = _capture_error * rate
+    return (normalization - rate - margin) * (normalization - rate + margin) <= 0
+
+
+@theorem
+def the_liquid_drop_stiffness_changes_sign():
+    """Synthetic drops below and above the limit have opposite stiffness."""
+    below = 100 * fissility_limit - 70 * 69
+    above = 100 * fissility_limit - 73 * 72
+    scale = _binding.coulomb_coefficient / 5
+    return (
+        fissility(70, 100) < 1 < fissility(73, 100)
+        and below > 0 > above
+        and quadrupole_stiffness(70, 100, scale * below)
+        and quadrupole_stiffness(73, 100, scale * above)
+        and not quadrupole_stiffness.applies(20, 39, 0)
+    )
+
+
+@theorem
+def the_inverse_speed_range_excludes_a_changing_pole():
+    """The 1% claim includes its boundary and refuses a denominator reduced by half."""
+    return (
+        absorption_pole(100, 1, 100)
+        and not absorption_pole.applies(100, 0, 100)
+        and inverse_speed_capture(100, exact("0.99"), 99)
+        and inverse_speed_capture(100, exact("1.01"), 101)
+        and not inverse_speed_capture.applies(100, exact("0.5"), 50)
+    )
+
+
+_BORON = "safford-1960-boron"
+
+# The total-area table has no uncertainty column. The bounds on the totals here
+# account only for the last printed digit; the theorem compares central values.
+_boron_scattering = measured("4.0(5)", _BORON) * barn
+_boron_anchor = measured("3775(1)", _BORON) * barn - _boron_scattering
+
+
+@theorem
+def boron_10_absorption_follows_inverse_speed():
+    """Nine independent-energy transmission points test the shape after one normalization.
+
+    Safford et al. measured total areas with a neutron crystal spectrometer. Subtract
+    their scattering estimate of 4.0 ± 0.5 barns to obtain absorption, predominantly
+    boron-10(n, alpha). Use the 0.026 eV point alone to set the scale, then predict the
+    other EXFOR 11234004 points using the square root of the inverse energy ratio.
+    Their central residuals (prediction minus observation) run from -0.303% to
+    +0.396%. This is a test of the energy dependence with a measured normalization.
+    The source's small corrections for sulfur and boron-11 assume inverse speed;
+    the boron-10 transmission itself was measured at each energy.
+    """
+    relative_errors = []
+    for energy, total in (
+        ("0.0046", 8960),
+        ("0.0070", 7243),
+        ("0.0090", 6414),
+        ("0.0132", 5298),
+        ("0.0186", 4476),
+        ("0.0350", 3260),
+        ("0.0500", 2719),
+        ("0.0900", 2030),
+        ("0.1010", 1920),
+    ):
+        observed = measured(f"{total}(1)", _BORON) * barn - _boron_scattering
+        predicted = _boron_anchor * sqrt(exact("0.026") / exact(energy))
+        relative_errors.append(middle(predicted / observed - 1))
+    return exact("-0.00303") < min(relative_errors) < exact("-0.00302") and exact("0.00395") < max(
+        relative_errors
+    ) < exact("0.00396")
+
 
 # The heavy nuclei of reactors: uranium-235 splits, uranium-238 mostly keeps the
 # neutron, and plutonium-239 is made from uranium-238 and splits too.

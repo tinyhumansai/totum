@@ -72,6 +72,8 @@ assert integral(-exp(-t), [(t, 1)], by=t, start=0, end=None) == 1
 
 For two equivalent p electrons with j = 3/2, `use("atomic_terms").jj_terms([(1, exact("3/2"), 2)])` gives `[(0, 1), (2, 1)]` as the (J, count) pairs.
 
+For electronic mass stopping power in liquid water at 10 MeV, call `use("stopping").proton_mass_stopping_power(quantity("10 MeV"))`.
+
 ## Install it
 
 ```sh
