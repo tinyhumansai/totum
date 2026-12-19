@@ -251,7 +251,8 @@ def test_the_programs_that_specify_values_networks_and_the_command_pass(
     for source in sources:
         result = check(source)
         assert not result.problems, result.problems
-        assert result.assertions
+        # A program checks something with an assertion or with a theorem that it proves.
+        assert result.assertions or result.theorems
         assert not run(result)
 
 
