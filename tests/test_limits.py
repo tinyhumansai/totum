@@ -337,7 +337,7 @@ def test_a_joined_theorem_keeps_what_its_limit_stands_for() -> None:
 
 
 def test_a_theorem_about_a_limit_is_not_one_about_numbers() -> None:
-    assert "is about a motion, so use it in `joined`" in why(
+    assert "is about a motion; give `rates` to `show` or use `joined`" in why(
         run("@theorem\ndef whole():\n    return show(w >= 0, using=[slows])\n")
     )
 

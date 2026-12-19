@@ -417,13 +417,55 @@ def test_refuses_the_number_one_in_for_e_to_a_power() -> None:
     assert why(data) == "it: e to a power may stand only for e to a power, by itself"
 
 
-@pytest.mark.parametrize("kind", ["exp", "log"])
-def test_a_tube_is_not_made_for_e_to_a_power_or_a_log_yet(kind: str) -> None:
-    """`reaches` has tubes for roots and fractions only, so an atom of these kinds is refused."""
-    tube = certificates.Tube({(0,): 1}, 0, 1)
-    what = certificates.Atom(kind, of={((0, 1),): Fraction(1)})
-    with pytest.raises(certificates.Refused, match="only for a root or one over something"):
-        certificates._solves(what.kind, what.of, tube, [tube], [1, 1, 1])
+TUBE_ONE = 10**6
+
+
+def tube_solves(kind: str, argument: int, value: int, off: int) -> None:
+    """Ask `_solves` whether a tube about `value` holds the atom of `kind`, for a fixed argument.
+
+    Both tubes are constants, in units of 1 / 10**6: the argument is atom 0, and the atom is
+    `kind` of it, which is atom 1.
+    """
+    of = certificates.Tube({(0,): argument}, 0, TUBE_ONE)
+    tube = certificates.Tube({(0,): value}, off, TUBE_ONE)
+    formula = {((0, 1),): Fraction(1)}
+    certificates._solves(kind, formula, tube, [of, tube], [1, 1, 1])
+
+
+@pytest.mark.parametrize(
+    ("kind", "argument", "value"),
+    [("exp", TUBE_ONE, 2_718_282), ("log", TUBE_ONE // 2, -693_148), ("log", TUBE_ONE, 0)],
+)
+def test_a_tube_is_made_for_e_to_a_power_and_a_log_when_it_holds_the_value(
+    kind: str, argument: int, value: int
+) -> None:
+    """e^1 is 2.718281828..., and log(1/2) is -0.693147181...: a tube a few units wide holds each."""
+    tube_solves(kind, argument, value, 5)
+
+
+@pytest.mark.parametrize(
+    ("kind", "argument", "value", "off"),
+    [
+        ("exp", TUBE_ONE, TUBE_ONE, 5),  # e^1 is not 1.
+        ("exp", TUBE_ONE, 2_718_282, 0),  # Right to the unit, but the tube says no error is left.
+        ("log", TUBE_ONE // 2, -TUBE_ONE // 2, 5),  # log(1/2) is not -1/2.
+        ("log", TUBE_ONE, TUBE_ONE, 5),  # log(1) is 0, not 1.
+    ],
+)
+def test_a_tube_for_e_to_a_power_or_a_log_is_refused_when_it_misses_the_value(
+    kind: str, argument: int, value: int, off: int
+) -> None:
+    """The checker works the value out from the argument tube, and does not trust the tube."""
+    with pytest.raises(certificates.Refused, match="a tube misses what it is for"):
+        tube_solves(kind, argument, value, off)
+
+
+@pytest.mark.parametrize("argument", [0, -TUBE_ONE])
+def test_a_tube_for_a_log_is_refused_when_its_argument_may_be_zero_or_negative(
+    argument: int,
+) -> None:
+    with pytest.raises(certificates.Refused, match="a log argument may be zero or negative"):
+        tube_solves("log", argument, 0, 5)
 
 
 def forged_repeats(entry: Any) -> dict[str, Any]:
