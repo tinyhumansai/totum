@@ -3631,7 +3631,7 @@ def _witness_exp(value: Fraction) -> Interval:
     # The argument is in [0, 1], so beyond the sum successive terms shrink
     # by at least a factor of two. Twice the first omitted term bounds the tail.
     error = 2 * term * argument / 13
-    return total**parts, (total + error)**parts
+    return total**parts, (total + error) ** parts
 
 
 def _witness_wave(kind: str, argument: Interval) -> Interval:
