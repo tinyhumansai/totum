@@ -1009,7 +1009,9 @@ def test_an_angle_made_of_an_integral_holds_the_names_at_its_ends() -> None:
     assert 1 in certificates._wave_angle_atoms(atoms)
 
 
-_WITHOUT_ATOMS = frozenset({"kind", "name", "above", "below", "range", "wave", "opaque", "between"})
+_WITHOUT_ATOMS = frozenset(
+    {"kind", "name", "above", "below", "range", "wave", "opaque", "between", "box_root", "coordinate"}
+)
 """The fields of an atom that hold no other atom."""
 
 _X: certificates.Polynomial = {((0, 1),): Fraction(1)}
