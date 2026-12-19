@@ -136,7 +136,8 @@ organism model with feasibility and yield bounds is tracked in
   larger molecules, computed shapes, and the carbon-dioxide hydrogenation discrepancy remain open.
   [Issue 92](https://github.com/tinyhumansai/totum/issues/92)
 - **Quantum laws.** Finite wells, delta wells, Schmidt form, and Mott scattering are in the library.
-  The isolated elastic scattering line shape is covered. Predicting long-lived resonance poles
-  from potentials, interacting condensates, and OpenQASM export remain open. The faulty-measurement
-  and gate model covers repetition codes against bit flips.
+  The isolated elastic scattering line shape is covered, and the qubit library exports standard
+  gates to OpenQASM 3. Predicting long-lived resonance poles from potentials and modeling
+  interacting condensates remain open. The faulty-measurement and gate model covers repetition
+  codes against bit flips.
   [Issue 93](https://github.com/tinyhumansai/totum/issues/93)

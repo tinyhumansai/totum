@@ -401,9 +401,8 @@ exactly. A state may have at most 4096 outcomes, which is 12 qubits if all of th
 From here, [`quantum_information`](../src/lib/information/quantum_information.totum.py) moves a state
 without sending it, [`quantum_algorithms`](../src/lib/information/quantum_algorithms.totum.py) finds
 the factors of 15, and [`physical_qubits`](../src/lib/information/physical_qubits.totum.py) works out
-which pulse makes a gate on a real electron. The
-[first teleportation](../examples/experiments/teleportation.totum.py) compares all this with a
-laboratory.
+which pulse makes a gate on a real electron. The [first teleportation](../examples/experiments/teleportation.totum.py) compares all this with a laboratory.
+To send the Bell circuit to an OpenQASM compiler, see [Exporting a circuit](../src/lib/information/README.md#exporting-a-circuit).
 
 ## Read a gene
 

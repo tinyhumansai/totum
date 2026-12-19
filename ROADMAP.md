@@ -89,7 +89,7 @@ See the [gap audit](docs/research/gaps/README.md) for the dated capability audit
 - what moves a result: errors that shrink when repeated and errors that do not, interference that
   fades, and the noise of heat, of counting, and of traps that flip (1/f)
 - qubits, gates, and circuits; mixtures, measurements, and entanglement; and the proofs that no plan
-  made in advance explains it
+  made in advance explains it. Circuits built from standard gates can be exported to OpenQASM 3.
 - quantum information limits for qubit measurements, three-qubit entropy, noiseless phase estimation,
   and the spread of observables along an open spin chain. Universal entropy and locality certificates
   still need matrix entropy and operator norm rules.

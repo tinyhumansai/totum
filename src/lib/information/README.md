@@ -17,7 +17,7 @@ algorithms, and the correction of errors. It builds on `foundations` (`constants
 | [`physical_qubits`](physical_qubits.totum.py) | Real things as qubits: levels from spin, charge, mass, and g, and the pulses that make each gate. |
 | [`quantum_algorithms`](quantum_algorithms.totum.py) | Asking once about everything: a hidden sum, a search, the Fourier circuit, phases, and the factors of 15. |
 | [`quantum_information`](quantum_information.totum.py) | What can be copied, moved, hidden, and told apart: teleportation, two bits in one qubit, and keys that show who listened. |
-| [`qubits`](qubits.totum.py) | Systems with two states: gates, circuits and how to undo them, and measuring some of the qubits. |
+| [`qubits`](qubits.totum.py) | Systems with two states: gates, circuits, measurements, and OpenQASM export. |
 | [`stabilizers`](stabilizers.totum.py) | Hundreds of qubits in a short table, and where that stops. |
 
 ## Writing a circuit
@@ -35,6 +35,35 @@ print(sample(q.chances(pair), 5, seed=1))  # five times, what both qubits show
 A state is a dictionary from each outcome to its amplitude, and lists only those that can happen.
 All gates are exact, so the chances above are equal to a half, and not only close to it. `turned`
 takes a share of a whole turn. A state may have at most 4096 outcomes, which 12 qubits can fill.
+
+## Exporting a circuit
+
+Pass the register size and the same gates you would pass to `run`.
+
+```python totum
+q = use("qubits")
+print(q.openqasm(2, q.hadamard(0), q.controlled_not(0, 1), measure=True), end="")
+```
+
+```text
+OPENQASM 3.0;
+include "stdgates.inc";
+qubit[2] q;
+bit[2] c;
+reset q;
+h q[0];
+cx q[0], q[1];
+c = measure q;
+```
+
+Save the text as a `.qasm` file for an OpenQASM 3 toolchain. Omit `measure=True` to
+export only initialization and gates. When included, measurement stores the result from
+`q[i]` in `c[i]`.
+
+Export accepts H, X, Z, S, T, inverse S and T, CNOT, SWAP, and Toffoli. It recognizes
+an exact matrix regardless of its name and refuses other matrices, including general
+rotations and gates with a bound on their error. The toolchain maps the circuit to the
+target machine. [OpenQASM standard gates](https://github.com/openqasm/openqasm/blob/main/examples/stdgates.inc)
 
 ## How to check
 

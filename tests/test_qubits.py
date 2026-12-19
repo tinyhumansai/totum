@@ -7,7 +7,7 @@ from typing import Any
 
 import pytest
 
-from totum import ChemError, agrees, amplitude, exact, phase, pi, sample, turn, use
+from totum import ChemError, agrees, amplitude, exact, phase, pi, sample, thing, turn, use
 from totum.checker import check
 from totum.library import LIBRARY
 from totum.units import Quantity
@@ -20,11 +20,15 @@ def q() -> Any:
     return use("qubits")
 
 
-def test_the_circuit_in_the_readme_runs() -> None:
+def test_the_circuits_in_the_readme_run(capsys: pytest.CaptureFixture[str]) -> None:
     text = (LIBRARY / "information/README.md").read_text(encoding="utf-8")
-    found = re.search(r"```python totum\n(.*?)```", text, re.S)
-    assert found
-    assert not check(found[1]).problems
+    simulate, export = re.findall(r"```python totum\n(.*?)```", text, re.S)
+    assert not check(simulate).problems
+    capsys.readouterr()
+    assert not check(export).problems
+    shown = re.search(r"```text\n(.*?)```", text, re.S)
+    assert shown
+    assert capsys.readouterr().out == shown[1]
 
 
 def test_a_pair_is_drawn_as_a_pair(q: Any) -> None:
@@ -32,6 +36,70 @@ def test_a_pair_is_drawn_as_a_pair(q: Any) -> None:
     results = sample(q.chances(pair), 1000, seed=1)
     assert set(results) == {(0, 0), (1, 1)}
     assert 440 < results.count((0, 0)) < 560
+
+
+def test_openqasm_preserves_gate_and_operand_order(q: Any) -> None:
+    circuit = (
+        q.hadamard(2),
+        q.controlled_not(2, 0),
+        q.flip(1),
+        q.sign_flip(2),
+        q.quarter(0),
+        q.eighth(1),
+        *q.undone(q.quarter(0), q.eighth(1)),
+        q.swap(2, 1),
+        q.controlled(q.flip(2), 1, 0),
+    )
+    assert q.openqasm(3, *circuit, measure=True) == (
+        "OPENQASM 3.0;\n"
+        'include "stdgates.inc";\n'
+        "qubit[3] q;\n"
+        "bit[3] c;\n"
+        "reset q;\n"
+        "h q[2];\n"
+        "cx q[2], q[0];\n"
+        "x q[1];\n"
+        "z q[2];\n"
+        "s q[0];\n"
+        "t q[1];\n"
+        "tdg q[1];\n"
+        "sdg q[0];\n"
+        "swap q[2], q[1];\n"
+        "ccx q[1], q[0], q[2];\n"
+        "c = measure q;\n"
+    )
+
+
+def test_openqasm_uses_the_exact_matrix_over_the_gate_name(q: Any) -> None:
+    m = use("matrices")
+    alias = q.gate("my gate; reset q", m.Matrix([[0, 1], [1, 0]]), 39)
+    assert q.openqasm(40, alias) == (
+        'OPENQASM 3.0;\ninclude "stdgates.inc";\nqubit[40] q;\nreset q;\nx q[39];\n'
+    )
+    for unsupported in (
+        q.gate("hadamard", m.identity(2), 0),
+        q.gate("flip", q.flip(0).matrix * turn(HALF), 0),
+        q.gate("quarter", m.diagonal(amplitude(1), phase(pi / 2)), 0),
+        q.turned(0, exact("1/3")),
+        q.phase_by(0, exact("1/127")),
+    ):
+        with pytest.raises(ChemError, match="has no supported exact OpenQASM gate"):
+            q.openqasm(2, unsupported)
+
+
+def test_openqasm_validates_the_register_and_its_operands(q: Any) -> None:
+    assert q.openqasm(1).endswith("qubit[1] q;\nreset q;\n")
+    for number in (True, 0, -1, HALF):
+        with pytest.raises(ChemError, match="whole number of qubits from 1 up"):
+            q.openqasm(number)
+    with pytest.raises(ChemError, match="measure must be True or False"):
+        q.openqasm(1, measure=1)
+    with pytest.raises(ChemError, match=r"needs distinct qubits from 0 to 1"):
+        q.openqasm(2, q.controlled_not(2, 0))
+    with pytest.raises(ChemError, match=r"needs distinct qubits from 0 to 1"):
+        q.openqasm(2, thing("invalid", matrix=q.flip(0).matrix, places=(True,)))
+    with pytest.raises(ChemError, match="use a gate from qubits"):
+        q.openqasm(1, "h q[0];")
 
 
 def test_rejects_gates_that_make_no_sense(q: Any) -> None:

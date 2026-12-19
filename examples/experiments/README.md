@@ -55,3 +55,52 @@ program and fails if that comment is out of date.
 
 An experiment only uses programs that the world map in
 [`docs/specs/world.md`](../../docs/specs/world.md) lists as `defined`.
+
+## The double slit
+
+In the [double slit](double_slit.totum.py), electrons are fired one at a time at a wall with two slits. This is the heart of it:
+
+```python totum
+matter_waves = use("matter_waves")
+superposition = use("superposition")
+decoherence = use("decoherence")
+electron = use("particles").electron
+
+# Electrons are also waves. This is the length of theirs, at the energy of the real experiment.
+wavelength = matter_waves.wavelength_at_energy(electron.mass, quantity("600 eV"))
+slit_width, screen_distance = quantity("62.3 nm"), quantity("240 mm")
+
+
+def through(slit_position, spot):
+    """The amplitude to reach a spot through one slit. Squared, it is a chance."""
+    return matter_waves.opening_amplitude(
+        slit_position, slit_width, spot, screen_distance, wavelength, strips=24
+    )
+
+
+# Look at one spot, 20 micrometres from the middle of the screen. There are two ways to it.
+spot = quantity("20 um")
+ways = [through(quantity("-136.3 nm"), spot), through(quantity("136.3 nm"), spot)]
+
+# If nothing records which slit the electron took, the two ways almost cancel: a dark stripe.
+unseen = superposition.chance(ways)
+# If something does record it, the chances add, and the stripe is gone.
+seen = superposition.chance_if_recorded(ways)
+assert unseen < seen / 4
+
+# If half of the interference is left, the stripe is only faint.
+faint = decoherence.chance(ways, exact("1/2"))
+assert unseen < faint < seen
+```
+
+The full program fires 3000 of them and draws where they land:
+
+```text
+Both slits open, 3000 electrons
+                                          ##
+                               #         ###         #
+                              ####      #####       ####
+                   ###       ######    #######    ######        ##
+                  ######    #######   ########    #######    ######
+     ######### ###########################################  ########## ########
+```

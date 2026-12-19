@@ -10,6 +10,7 @@ that turn by an angle with an error.
     q.chances(pair)  # {(0, 0): 1/2, (1, 1): 1/2}
 
 Qubits are counted from 0, and the first one comes first in an outcome and in `together`.
+Use `openqasm` to write a circuit of standard gates for an OpenQASM 3 toolchain.
 """
 
 from itertools import product as _product
@@ -157,6 +158,89 @@ def undone(*circuit):
         thing(f"undone {g.name}", matrix=g.matrix.dagger, places=g.places)
         for g in reversed(circuit)
     )
+
+
+# Match the unitary itself, including its phase. A gate's name is only a label.
+_qasm_gates = (
+    ("h", hadamard(0)),
+    ("x", flip(0)),
+    ("z", sign_flip(0)),
+    ("s", quarter(0)),
+    ("t", eighth(0)),
+    ("sdg", undone(quarter(0))[0]),
+    ("tdg", undone(eighth(0))[0]),
+    ("cx", controlled_not(0, 1)),
+    ("swap", swap(0, 1)),
+    ("ccx", controlled(flip(2), 0, 1)),
+)
+
+
+def _same_gate_entry(expected, entry):
+    """Compare exactly after ruling out different exact values without combining their turns."""
+    if isinstance(entry, Algebraic):
+        fraction = entry.fraction
+        if fraction is not None:
+            entry = fraction
+        elif hash(expected) != hash(entry):
+            return False
+    return expected.agrees(entry) is True
+
+
+def openqasm(number, *circuit, measure=False):
+    """Write an OpenQASM 3.0 program with `number` qubits, all set to 0 first.
+
+    The supported matrices are H, X, Z, S, T, the inverses of S and T, CNOT, SWAP, and
+    Toffoli, as defined in the OpenQASM standard gate library (`stdgates.inc`). A gate
+    must match one exactly, including its phase. Give a circuit built from these gates
+    when a custom matrix or a rotation lies outside this set.
+
+    With `measure=True`, the program ends by measuring qubit `q[i]` into bit `c[i]`.
+    The result is source text for a toolchain, with no hardware mapping or compilation.
+    """
+    if not isinstance(number, int) or isinstance(number, bool) or number < 1:
+        raise ChemError(f"a circuit needs a whole number of qubits from 1 up, not {number}")
+    if not isinstance(measure, bool):
+        raise ChemError("OpenQASM measure must be True or False")
+
+    lines = ["OPENQASM 3.0;", 'include "stdgates.inc";', f"qubit[{number}] q;"]
+    if measure:
+        lines.append(f"bit[{number}] c;")
+    lines.append("reset q;")
+
+    for what in circuit:
+        if not isinstance(what, Thing) or not {"matrix", "places"} <= what.properties.keys():
+            raise ChemError("use a gate from qubits in the OpenQASM circuit")
+        places = what.places
+        if (
+            not isinstance(places, tuple)
+            or not all(type(place) is int and 0 <= place < number for place in places)
+            or len(set(places)) != len(places)
+        ):
+            raise ChemError(f"gate '{what.name}' needs distinct qubits from 0 to {number - 1}")
+        if not isinstance(what.matrix, _m.Matrix):
+            raise ChemError("use a gate from qubits in the OpenQASM circuit")
+        for name, standard in _qasm_gates:
+            if (
+                len(places) == len(standard.places)
+                and what.matrix.shape == standard.matrix.shape
+                and all(
+                    _same_gate_entry(expected, entry)
+                    for given, row in zip(what.matrix.rows, standard.matrix.rows, strict=True)
+                    for entry, expected in zip(given, row, strict=True)
+                )
+            ):
+                operands = ", ".join(f"q[{place}]" for place in places)
+                lines.append(f"{name} {operands};")
+                break
+        else:
+            raise ChemError(
+                f"gate '{what.name}' has no supported exact OpenQASM gate; "
+                "rewrite it using H, X, Z, S, T, the inverses of S or T, CNOT, SWAP, or Toffoli"
+            )
+
+    if measure:
+        lines.append("c = measure q;")
+    return "\n".join(lines) + "\n"
 
 
 def count(state):
