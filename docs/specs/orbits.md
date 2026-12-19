@@ -70,9 +70,16 @@ the far ends of their orbits, and three bodies from a row to a triangle.
 ## How it works
 
 Each number that changes is a polynomial in time, within one step, and in the place of the start within its box. Around
-the polynomial is a tube, and the number never leaves that. A root, or one over something, is one more such number with
-a rate of its own. So only sums and products are left, and those are done in whole numbers. What is rounded or left out
+the polynomial is a tube, and the number never leaves that. A root, a reciprocal, an exponential, or a log is one
+more such number with a rate of its own, given by the chain rule. So only sums and products are left, and those are done in whole numbers. What is rounded or left out
 makes the tube wider.
+
+At the start and whenever the errors are turned, the checker verifies the initial tubes for
+these derived numbers. It recomputes the exponential and log models from the argument tube,
+using a Taylor polynomial of degree at most 10 and an explicit bound on the tail. When a positive
+log argument has a wide range it can use a constant polynomial with a remainder covering the
+range. For a reciprocal it bounds the residual of multiplying the proposed polynomial by the
+denominator and subtracting 1, then divides by a lower bound on the denominator's magnitude.
 
 Why a step is right. Take a width for each tube. Anywhere in all of them, no number moves away from its polynomial
 fast enough to get out within the step. So none can be the first to leave.
@@ -174,12 +181,14 @@ The time is that of `reaches`, with its check. `arrival` takes two thirds of it.
   equality in the goal did not surely come true within the time".
 - It stops near a collision, and where a root gets to 0.
 - Time goes up quickly with the number of unknowns that start between two numbers, and with `bends`.
-- A root or a division in `rates` has to be allowed where you write it, with something like `with
-  given(x**2 + y**2 > 0):` around it. `reaches` does not rely on that, and finds out for itself.
+- A root, division, or log in `rates` has to be allowed where you write it, with something like
+  `with given(x > 0):` around it. `reaches` checks the domain along the path itself.
+  A tube for a log argument must be strictly positive on every step. Exponential arguments
+  at tube initialization are supported up to 1024.
 - So it does for one that cancels. With `given(x >= 0)`, `sqrt(x) - sqrt(x) - 1` is -1 where it has a value, and
   has none below zero. Its root is followed all the same, as one over `x` is in `1 / x - 1 / x`, so a motion
   from 1 is "lost ... after 1". A root of a sum of squares has a value always, and is not followed. A log that
-  cancels is refused, as there is no tube for a log.
+  cancels is followed so that its argument still has to stay above zero.
 - What is given about something that moves, and what it is `above`, is not used, and may not pick a formula of
   the rates. This floor pushes a ball up by 100 times how deep it is in, and `max` makes that 0 where `h > 0` is
   given:
@@ -201,5 +210,5 @@ The time is that of `reaches`, with its check. `arrival` takes two thirds of it.
   not let what moves choose a formula: write a formula with no choice in it, or one theorem for each side,
   joined where the motion crosses". The same holds for `arrival`, and for `encloses` and `enclosure`. See
   [what lasts](every-case/lasts.md#what-is-assumed) for what is not a choice.
-- Rates are made of sums, products, divisions, and roots. One with a sine needs two more unknowns, for the sine and
+- Rates are made of sums, products, divisions, roots, exponentials, and logs. One with a sine needs two more unknowns, for the sine and
   the cosine, with rates of their own.

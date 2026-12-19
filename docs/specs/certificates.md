@@ -46,6 +46,14 @@ form an identity matrix. The minor gives the lower bound on rank; rank-nullity a
 kernel vectors give the upper bound. The certificate supports matrices up to 32 by 32 and rank at
 most 32, checking its minor by exact elimination. It accepts only exact rational entries.
 
+A theorem that uses `rank`, `null_space`, or `left_kernel` on a formula matrix writes a
+`matrix_rank` record in its scalar proof. It lists the source matrix, the pivot columns, their left
+inverse, and the null vectors. Entries are exact polynomials in the statement's atoms, including
+reciprocals. The first proof establishes that every operand has a value under the givens.
+The checker reconstructs the products for the left-inverse and null-vector identities and
+matches each to a checked scalar equality. It also checks the identity on the free coordinates
+of the null vectors. The number of pivot columns is the rank, and the null vectors form a basis.
+
 For example, this record says `d(2 x^2 + 3 t x)/dx = 4 x + 3 t`:
 
 ```json
@@ -58,10 +66,10 @@ For example, this record says `d(2 x^2 + 3 t x)/dx = 4 x + 3 t`:
 }
 ```
 
-`check_exponential_certificate(data)` separately checks an exact nilpotent exponential or a Taylor value with its
-rational norm remainder. See [matrix exponentials](linear-motions.md).
-`check_linear_motion_certificate(data)` also verifies that the checked exponential sends the listed initial vector
-to the written state and propagates its error bound.
+`check_exponential_certificate(data)` checks `M' = A M` and `M(0) = I` for a symbolic matrix exponential.
+At rational time it checks the Taylor value and its rational norm remainder, including zero error for an
+exact value. `check_linear_motion_certificate(data)` verifies the pointwise matrix-vector product and
+propagated state error at rational time. See [matrix exponentials](linear-motions.md).
 
 ```text
 proofs.json: ok (4 theorems)
@@ -146,7 +154,7 @@ theorem could be used for `p = -2`. So it was "shown" that a thing which falls s
 
 - [The formulas and steps](certificates/format.md): the atoms that make formulas, the waves, the steps of a proof,
   and whole numbers.
-- [Integrals](certificates/integrals.md): definite integrals, with logs or roots, the size of a wave, and by parts.
+- [Integrals](certificates/integrals.md): definite integrals, change of variables, exponential tails, absolute waves, and by parts.
 - [Functions, increases, and boxes](certificates/functions.md): e and log, the least of some numbers, the step
   `increases`, and `encloses`.
 - [The rules](certificates/rules.md): what each kind of theorem has to show, and the words that have no rule of
@@ -154,23 +162,22 @@ theorem could be used for `p = -2`. So it was "shown" that a thing which falls s
 
 ## Adversarial coverage
 
-The [forgery tests](../../tests/test_certificates_forged.py) write and check a real certificate for each
-statement rule, then change one field and require the checker to refuse it. The table gives those mutations
-and the motion rules checked against exact trajectories. Mutations of individual primitive proof steps are
-covered in part, including the `sum` for a return equality.
+The [forgery tests](../../tests/test_certificates_forged.py) first replay an accepted certificate. They
+then change a statement or a proof step and check why the checker refuses it. The tests compare their
+cases with the checker's lists of statement rules and primitive steps.
 
-| Rule | Forged-certificate tests | Exact simulation |
+| Statement rule | Forged-certificate test | Exact simulation |
 | --- | --- | --- |
 | `numbers` | Remove its proof | — |
 | `cases` | Change the split to leave out equality | — |
-| `each_n` | Remove the claim for large n | — |
+| `each_n` | Remove the claim for large n or change either polynomial construction | — |
 | `eventually` | Replace its distance and rate with zero | — |
 | `lasts` | Reverse the rate | Constant rate |
 | `happens` | Replace its count and rate with zero | — |
-| `returns` | Change the rate or the equality proof | Affine rate |
+| `returns` | Change the rate or equality proof, or [give a fixed coefficient a rate](../../tests/test_returns.py#L119) | Affine rate, and quadratic rate for the moving-coefficient counterexample |
 | `hits` | Reverse the rate | Constant rate |
 | `settles` | Reverse the rate | Reciprocal of an affine path |
-| `repeats` | Change the step from adding one to subtracting one | — |
+| `repeats` | Change the update from adding one to subtracting one | — |
 | `joined` | Remove its links | — |
 | `reaches` | Reverse the rate | Constant and affine rates |
 | `encloses` | Reverse the rate | Constant and affine rates |
@@ -178,12 +185,54 @@ covered in part, including the `sum` for a return equality.
 | `tells` | Remove the possible endings | — |
 | `root` | Change the lower bound | — |
 | `no_closed_orbit` | Replace the weight with zero | — |
+| `finite_states` | Claim an unreachable state is reachable | — |
+| `linear_program` | Change a coordinate of the proposed optimum to violate the constraints | — |
+| `there_is` | Move the witness onto the excluded boundary | — |
+| `refutes` | Move the witness outside the givens | — |
 
-The exact-cycle test samples rational durations, rates, and starting values. Since the return rate is affine in the
-cycle coordinate, midpoint integration computes its net change exactly. It also changes the written rate and asks
-the independent checker to refuse the forgery. The constant-rate tests solve the motion at exact rational
-times, compare it with the certified claim, then reverse the signed rate in the certificate. The tube
-tests also follow a coupled motion with a clock and a quadratic trajectory.
+The motion tests sample rational coefficients and initial states with fixed seeds. They solve the
+constant-rate paths directly and integrate affine rates exactly by the midpoint rule. The tube tests
+include a clock coupled to a second coordinate with a quadratic trajectory. The moving-coefficient
+counterexample has a quadratic rate and drifts by `2/3` over the cycle, computed exactly by Simpson's
+rule. These are sampled checks of the certified claims for systems with exact trajectories.
+
+| Primitive step | Forged-certificate test |
+| --- | --- |
+| `given` | Strengthen a nonnegative given to a strictly positive one |
+| `moving` | Remove the step that gives the rate's reciprocal a value |
+| `above` | Cite an unknown with no lower bound |
+| `below` | Cite an unknown with no upper bound |
+| `between_bound` | Cite the opposite end of the range |
+| `exists` | Use the radicand as the root atom |
+| `sum` | Flip the sign of the polynomial the parts must sum to |
+| `absurd` | Replace the contradiction with a positive constant |
+| `equal` | Double the formula that the two inequalities constrain |
+| `nonzero` | Change the multiplier |
+| `factors` | Drop the facts about the factors |
+| `square` | Use a nonnegativity fact where a nonzero fact is required |
+| `integral` | Use the running unknown as the integral atom |
+| `least` | Choose the other member |
+| `lower` | Use an unknown as the least atom |
+| `use` | Use a substitution that changes the exponent |
+| `kept` | Use the fact after an update where the proof needs it before the update |
+| `window` | Use the order of a different pair of ends |
+| `import` | Import the interval's length in place of the coefficient bound |
+| `increases` | Change the upper end and keep the old order proof |
+| `exp` | Use the exponent as the exponential atom |
+| `exp_zero` | Select an exponential with a nonzero power |
+| `exp_add` | Repeat one of the two factors |
+| `exp_log` | Use the log's argument as the log atom |
+| `log_exp` | Use the power as the exponential atom |
+| `exp_mono` | Repeat one exponential but keep the original comparison of powers |
+| `log_mono` | Repeat one logarithm but keep the original comparison of arguments |
+| `exp_bound` | Use the exponent as the exponential atom |
+| `log_bound` | Use the log's argument as the log atom |
+| `floor` | Swap which side of the floor is proved |
+| `whole` | Replace a whole number with half of it |
+| `multiple` | Change the quotient while keeping the divisor and multiple |
+
+The prover writes the starting certificates except for `floor`, `whole`, and `multiple`. The tests
+handwrite and replay the valid starting records for those three checker steps.
 
 ## Open statements
 
@@ -340,8 +389,8 @@ Python writes text, so that a line break in it shows as `\n`.
   plain rational and whole-number atoms. A witness formula that works for every value of other unknowns is not yet
   represented in the file.
 - Units are not in the file. The prover has checked them.
-- It covers comparisons with an unknown in them, `show`, `lasts`, `happens`, `hits`, `settles`, `repeats`,
-  `joined`, and `reaches`, where they are used in a theorem. What a theorem does with them in Python is not in the
+- It covers comparisons with an unknown in them, `show`, `lasts`, `happens`, `hits`, `settles`, `settles_at`,
+  `repeats`, `joined`, and `reaches`, where they are used in a theorem. What a theorem does with them in Python is not in the
   file. Nor are comparisons of numbers, measurements, and claims in an `assert`.
 - What Totum asks itself is not in the file as something shown. `sqrt(k)` is only made where `k` is shown not to be
   below zero, and `log(k)` where it is above zero. That is a step, which each claim with that root or log proves
@@ -353,6 +402,7 @@ Python writes text, so that a line break in it shows as `\n`.
 - An event's witness gives a state where its guard, the invariants and the assumptions of the flight hold.
   It gives no guarantee that a motion reaches the event or that a flight can follow it. For a motion
   without events, checking for a start that meets its `throughout` conditions is a prover check.
-- A `reaches` statement has only unknown atoms, roots, and one over something. It refuses a whole
-  number, an exact angle, or a wave, as its tubes are checked for those three only.
+- A `reaches` statement accepts unknown, root, reciprocal, exponential, and log atoms.
+  An `encloses` statement accepts unknown, reciprocal, exponential, and log atoms. Both
+  recompute the function bounds from rational data during replay.
 - A file says what follows from a law, and not that nature obeys it.

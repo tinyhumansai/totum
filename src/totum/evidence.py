@@ -337,13 +337,13 @@ def assume(what: list[str], caller: CodeType) -> None:
     if not _open:
         # A True that rests on it could be kept, and used later without its mark.
         raise ChemError(
-            "write `given`, `lasts`, `gronwall`, `happens`, `settles`, `repeats`, `joined`, and "
-            "`reaches` "
+            "write `given`, `lasts`, `gronwall`, `happens`, `settles`, `settles_at`, "
+            "`repeats`, `joined`, and `reaches` "
             "inside a theorem or an assert"
         )
     _refuse_helper(
-        "`given`, `lasts`, `gronwall`, `happens`, `settles`, `repeats`, `joined`, `reaches`, "
-        "and `encloses` say what one claim assumes",
+        "`given`, `lasts`, `gronwall`, `happens`, `settles`, `settles_at`, "
+        "`repeats`, `joined`, `reaches`, and `encloses` say what one claim assumes",
         caller,
     )
     _add(what, _open[-1].evidence.assumed)

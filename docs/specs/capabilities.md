@@ -57,7 +57,7 @@ These names are available to every program:
 
 `formula`, `geometric_sum`, `given`, `goes_by`, `goes_on`, `greatest`, `gronwall`, `happens`.
 
-`hits`, `increases`, `integer`, `integral`, `ion`, `joined`, `kept`, `lasts`.
+`hits`, `increases`, `integer`, `integral`, `integral_substitution`, `ion`, `joined`, `kept`, `lasts`.
 
 `law`, `least`, `lift_angle`, `log`, `main`, `mass`, `matrix`, `mean_value`.
 
@@ -69,7 +69,7 @@ These names are available to every program:
 
 `read_smiles`, `reasons`, `record`, `reduction`, `repeats`, `returns`, `ring`, `rising`, `root_between`.
 
-`rna`, `rule`, `same_bonds`, `sample`, `says`, `settles`, `show`, `simulate`.
+`rna`, `rule`, `same_bonds`, `sample`, `says`, `settles`, `settles_at`, `show`, `simulate`.
 
 `sin`, `single`, `site`, `sorry`, `sqrt`, `stated`, `taylor_bound`, `tells`.
 

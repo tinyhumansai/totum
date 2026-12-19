@@ -24,6 +24,16 @@ def _given_witness() -> _Case | None:
 
 
 @dataclass(frozen=True)
+class MatrixRank:
+    """Formula operands for the two bounds on a matrix rank."""
+
+    matrix: tuple[tuple[Unknown, ...], ...]
+    pivots: tuple[int, ...]
+    left_inverse: tuple[tuple[Unknown, ...], ...]
+    null_vectors: tuple[tuple[Unknown, ...], ...]
+
+
+@dataclass(frozen=True)
 class Shown:
     """One thing that a theorem showed, in full: what it took for true, and what follows.
 
@@ -44,10 +54,13 @@ class Shown:
     rule: str
     """The rule that shows it: "numbers" for `show`, or the word that the program used."""
     given: tuple[Claim, ...]
+    example_start: tuple[Claim, ...] = field(default=(), kw_only=True)
+    """Initial givens about moving unknowns, used only when checking an exact example."""
     finite_claim: tuple[dict[str, Any], list[Any]] | None = field(default=None, kw_only=True)
     """For a finite-state theorem, the graph and proposition checked on it."""
     linear_program: dict[str, object] | None = field(default=None, kw_only=True)
     """An independently checked primal/dual or Farkas witness."""
+    matrix_rank: MatrixRank | None = field(default=None, kw_only=True)
     always: tuple[Claim, ...] = ()
     rates: Mapping[int, Unknown] | None = None
     fixed: frozenset[int] = frozenset()
@@ -70,6 +83,7 @@ class Shown:
     limits: Mapping[int, Unknown] = field(default_factory=dict)
     """Each in terms of those before it."""
     settling: Settling | None = None
+    convergence: Convergence | None = None
     on: Claim | None = None
     """For "cases": the comparison that the first proof takes for true, and the second for false."""
     each: tuple[Claim, ...] = ()
@@ -144,6 +158,20 @@ class Settling:
 
 
 @dataclass(frozen=True)
+class Convergence:
+    """A compact orbit, its Lyapunov polynomial, and the state it approaches."""
+
+    invariant: Shown
+    box: Mapping[int, tuple[Unknown, Unknown]]
+    point: Mapping[int, Unknown]
+    formula: Unknown
+    margin: int
+    lyapunov: Unknown
+    order: int
+    at_limit: tuple[Claim, ...]
+
+
+@dataclass(frozen=True)
 class Jump:
     """An event that `lasts` was given: what it makes of the unknowns, and what holds before it.
 
@@ -192,11 +220,15 @@ def _about_motion(
     limits: Mapping[int, Unknown] | None = None,
     settling: Settling | None = None,
     clocked: tuple[Unknown, Unknown] | None = None,
+    *,
+    example_start: Iterable[Claim] = (),
+    convergence: Convergence | None = None,
 ) -> Shown:
     """Build the common record for a theorem about a motion."""
     return Shown(
         rule,
         given=tuple(given),
+        example_start=tuple(example_start),
         always=tuple(always),
         rates=dict(rates),
         fixed=frozenset(name.number for name in still),
@@ -211,4 +243,5 @@ def _about_motion(
         limits=dict(limits or {}),
         settling=settling,
         clocked=clocked,
+        convergence=convergence,
     )

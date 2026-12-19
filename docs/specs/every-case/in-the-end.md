@@ -28,6 +28,9 @@ def they_meet():
     )
 ```
 
+To run one exact start, give the theorem an [example and a duration](../language.md#examples-of-motion).
+The run checks the endpoint goal for `happens` or the bound and direction for `settles`.
+
 ## What `happens` needs
 
 `counts_down` is a formula of your choice. While the goal is not met, it has to be at least zero and to fall at a
@@ -156,3 +159,61 @@ shows that the puck passes every mark.
   above 0 and settles at 0. So `w > 0` does not follow from `v > 0`.
 - The motion may end. Then `w` is what the formula comes near to at the end.
 - `throughout` is assumed, and not shown, as in `happens`. `--evidence` says what settles at `w`.
+
+## Approach a named equilibrium
+
+`settles_at` proves that a polynomial motion continues forever and approaches a given
+equilibrium. In the logistic model, a population that starts above a positive lower bound
+and below carrying capacity stays between the two. Its squared gap to capacity decreases
+away from capacity:
+
+```python totum
+x = unknown("population")
+margin = unknown("margin", above=0)
+
+
+@theorem
+def approaches_capacity():
+    return settles_at(
+        x,
+        [(x, x * (2 - x))],
+        at=[(x, 2)],
+        within=margin,
+        lyapunov=(2 - x) ** 2,
+        box=[(x, 1, 2)],
+        always=[x > 0, x < 2],
+        never_falls=[x >= 1],
+    )
+```
+
+`always` and `never_falls` give the starting conditions to `lasts`. Here the proof covers
+every start from 1 inclusive to 2 exclusive. For each positive `margin`, there is a time
+after which `2 - margin < x < 2 + margin`. The time can depend on the start and the margin.
+See the [library-based example in the playground](https://tinyhumansai.github.io/totum/play/?program=logistic_growth).
+
+### What the checker proves
+
+- `box` gives the closed lower and upper bounds for every moving coordinate. Each endpoint
+  is a polynomial of fixed parameters. `lasts` proves the motion stays within these bounds.
+  A solution of a smooth autonomous field that stays in a compact set extends for all
+  forward time. All parameters without rates stay fixed.
+- `at` gives the fixed polynomial value of every coordinate at the equilibrium. The rates
+  vanish there. The Lyapunov polynomial is least there and its derivative is nonpositive
+  throughout the box.
+- With `order=0`, the derivative can vanish only at the equilibrium. When the derivative
+  also vanishes elsewhere, `order=1` through `order=4` checks whether its successive
+  derivatives along the rates rule out those other points. The common zero set inside the
+  box must contain only the equilibrium. The checker derives each derivative itself.
+- `at_limit` transfers a weak inequality or equality proved by `lasts` to the equilibrium.
+  For example, adding `at_limit=[x >= 1]` above also proves that the limiting population
+  satisfies the lower bound. The trajectory can come arbitrarily close, so a continuous
+  polynomial comparison with a closed range holds at the limit too.
+
+The accumulation points of a bounded solution all lie on trajectories along which the
+Lyapunov polynomial is constant. This is the part of LaSalle's invariance principle used
+here. The checker needs only the polynomial conditions above to show that the set of
+accumulation points is a singleton. [Khalil, *Nonlinear Systems*, §4.2](https://lewisgroup.uta.edu/Lectures/hassan%20Khalil%20Nonlinear%20Systems%20%283rd%20Edition%29.pdf#page=144)
+
+Use a fresh `unknown(..., above=0)` in the formula's units for `within`. The rule gives an
+eventual bound for every positive margin. It gives no arrival time, accepts no jumps or
+`throughout` assumptions, and requires polynomial rates and formulas.

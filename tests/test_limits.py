@@ -538,7 +538,7 @@ def test_refuses_a_join_whose_limit_is_of_something_else() -> None:
 def test_refuses_a_limit_that_no_theorem_shows() -> None:
     data = joined_with_a_limit()
     one = data["statements"][-1]
-    for word in ("links", "goal", "given"):
+    for word in ("links", "goal", "given", "witness"):
         one[word].clear()
     one["always"], one["proofs"] = [[">=", []]], [[["sum", ">=", [], []]]]
     assert "nothing shows that there is such a limit" in certificates.check(data).problems[0]

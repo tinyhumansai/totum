@@ -9,6 +9,9 @@ other pages, listed at the end, cover chemistry, numbers, claims, laws, and the 
 The [vocabulary](language/vocabulary.md) includes numeric `atan`, bounded-domain `erf` and `gamma`, and real
 `tan`, `sinh`, `cosh`, and `tanh` formulas made from the checked sine, cosine, and exponential operations.
 
+[Integrals](integrals.md) can change variables by a polynomial map, or extend to positive infinity
+when the antiderivative has a checked exponential tail.
+
 ## Programs
 
 A program is a Python file named `*.totum.py`. It is given every word of Totum, every element, and every
@@ -69,13 +72,47 @@ def x_is_positive():
         return show(x > 0)
 ```
 
-Write one equality for each unknown, in the same form as `given(..., example=[...])`. Totum checks
-that the values meet what the theorem assumes, then evaluates its stated goals there. An unproved
-theorem about unknowns needs at least one such checked instance. The proof still has to cover every
-value that the theorem claims to cover. For a motion, `encloses` checks a verified tube for its
-exact start and duration, so the example must name that same start. `reaches` checks a verified
-bounded path from its starting box, so the example must meet that box. Other motion claims cannot
-yet be checked by an exact example because they have no bounded path to follow.
+Write one equality for each unknown in the case, as in `given(..., example=[...])`. The
+checker reads each as an unknown and its exact value, the same assignment format as the
+rational witnesses in a [proof file](certificates.md). It checks the givens and then the goals.
+An unproved theorem about unknowns needs a checked example. Its proof still has to cover every
+value that the theorem claims to cover.
+
+### Examples of motion
+
+For `happens` and `settles`, give an exact positive `example_time` in the units of the
+motion. The checker starts at the example's values, checks the givens there, and follows
+the motion for that time in [verified boxes](flows.md).
+
+```python totum
+x = unknown("x")
+
+
+@theorem(example=[x == 0], example_time=2)
+def passes_one():
+    return happens(x > 1, [(x, 1)], counts_down=1 - x, by=1)
+```
+
+Here `x` is 2 at the end of the run, so the goal `x > 1` holds there. Pick a time at which the
+goal is true. The example tests the endpoint, so a goal that was true earlier and became
+false again can fail the example. The run also checks `throughout` over the whole interval.
+
+A `settles` example checks `throughout`, the floor or ceiling, and the direction of change
+over the interval. Supply the start and the fixed inputs of the motion. The `at` unknown names
+a limit and `within` names an arbitrary margin. Neither needs a value in the example. The
+finite run leaves later behavior and the value of the limit to the general proof.
+
+The run uses the rates supported by [`encloses`](flows.md), including division, exponential,
+and log, and checks polynomial bounds. If the checker cannot
+establish a comparison from its boxes, it refuses the example. For a theorem using `encloses`
+or `reaches` directly, the already verified path supplies the check and the example must meet
+its exact start or starting box. Other motion goals have no bounded example check.
+
+## Named limits of motions
+
+Use [`settles_at`](every-case/in-the-end.md#approach-a-named-equilibrium) to prove that a
+polynomial motion continues forever and approaches a chosen equilibrium. It checks a compact
+bound and a Lyapunov polynomial. See the [limits](language/limits.md#searches-and-worlds).
 
 ## Where a program starts
 
@@ -133,7 +170,8 @@ Each page below is a part of this reference. Start with the one that matches wha
   returns. Look here when you meet a word.
 - [Numbers](language/numbers.md): quantities with units, numbers with a bound on their error, and exact
   amplitudes made of turns, affine temperature points, and logarithmic readings.
-- [Vectors and matrices](vectors.md): fixed-size exact vectors and matrices, including replayable rational rank certificates.
+- [Vectors and matrices](vectors.md): fixed-size exact vectors and matrices, including ranks and kernels of formula matrices with replayable proof identities.
+- [Matrix exponentials and linear motions](linear-motions.md): exact state formulas for theorems and Taylor bounds at rational times.
 - [Tables](tables.md): read CSV columns as quantities, with their units, bounds, and sources.
 - [Claims](language/claims.md): unit tests with `assert`, and the seven things that a passing claim can rest on.
 - [Laws, searches, and worlds](language/laws.md): a law and its range, a reduction that replaces a simulation,

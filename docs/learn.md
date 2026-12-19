@@ -65,10 +65,7 @@ def the_oxygen_runs_out():
     return amount(oxygen, after) == 0 and amount(methane, after) == 2
 ```
 
-One of these is wrong, as ethanol is heavier than water. Turn its `<` around.
-
-An open theorem about unknowns needs one exact example. The example checks the givens and the goal
-at those values, but it is not a proof for every value:
+Ethanol is heavier than water. Turn the `<` around. An open theorem about unknowns needs an exact example.
 
 ```python totum
 x = unknown("x")
@@ -80,23 +77,26 @@ def x_is_positive():
         return show(x > 0)
 ```
 
-Numbers are exact. `18.015` would be rounded by the computer, so write `exact("18.015")`, and
-`1 / 10 + 2 / 10 == 3 / 10` is simply true.
+Write `exact("18.015")` for a decimal. Whole-number division is exact, so `1 / 10 + 2 / 10 == 3 / 10`.
+With `example_time=2`, the checker follows the motion for two time units and checks the endpoint goal.
 
-For a bounded motion, `encloses` checks a tube from one exact start, and `reaches` checks a path
-from its starting box. An exact example for either must meet that start; the verified path checks
-its goal within the stated interval.
+```python totum
+x = unknown("x")
 
-Give an unknown a role and a short description to make its place in a claim clear. `--evidence`
-shows the unknowns named by each theorem, grouped by role. A formula that only names an expression
-can be declared with `role="derived"` and `definition=formula`; the proof uses the formula directly.
+
+@theorem(example=[x == 0], example_time=2)
+def passes_one():
+    return happens(x > 1, [(x, 1)], counts_down=1 - x, by=1)
+```
+
+A `settles` example checks the bound and direction of change. See [motion examples](specs/language.md#examples-of-motion).
+Give unknowns a `role` and `description` to explain them in `--evidence`.
 
 ## Reuse a motion and derive its equilibrium
 
-With an inline rate and a separately named equilibrium coordinate, this simple one-state model has
-five unknowns. Put the rate in a `motion` once, then derive the equilibrium coordinate from where
-its rate is zero. There are four unknowns after the change: `limit` is a formula, not a fifth value
-that needs a separate equation.
+This model has five unknowns with an inline rate and a separate equilibrium coordinate. Put the rate
+in a `motion`, then derive the equilibrium coordinate from where the rate is zero. This leaves four
+unknowns because `limit` is a formula.
 
 ```python totum
 # Before: amount, total, forward, reverse, and a separately declared limit (5 unknowns).
@@ -122,9 +122,9 @@ def the_derived_equilibrium_stops_the_rate():
 
 `equilibrium` exactly solves affine rates in up to six changing states when the rate matrix is
 provably nonsingular. It refuses nonlinear rates or a matrix that may be singular. The same motion
-can be passed to `lasts`, `settles`, `happens`, or `reaches` in place of the inline rate pairs.
-The returned point is stationary; this does not show that the motion approaches it or is stable. The
-same exact solve handles coupled affine rates when the whole matrix is nonsingular:
+can be passed to `lasts`, `settles_at`, `happens`, or `reaches` in place of the inline rate pairs.
+The [logistic growth example](specs/every-case/in-the-end.md#approach-a-named-equilibrium) proves that
+a motion approaches its equilibrium. The exact solve also handles coupled nonsingular rates:
 
 ```python totum
 x, y = unknown("x"), unknown("y")

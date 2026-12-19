@@ -76,6 +76,10 @@ proof.
   nonsingular. It refuses nonlinear rates or a matrix that may be singular. A zero rate at the
   derived point does not show that the motion approaches it or is stable. See
   [laws and worlds](laws.md#reusing-a-motion-in-proofs).
+- [`settles_at`](../every-case/in-the-end.md#approach-a-named-equilibrium) takes autonomous
+  polynomial rates with a closed bound on each moving coordinate. It checks the first Lyapunov
+  derivative and up to four more derivatives. It gives no arrival time and takes no events or
+  assumptions about what holds throughout a motion.
 - A world knows no events, such as a collision, other than what its rules do at each tick. See
   [worlds](../worlds.md).
 
@@ -91,6 +95,13 @@ proof.
   cannot be given as equal to it. See [the log of a number](../exp-log/exact-log.md).
 
 ## Proofs for every case
+
+The [rank and kernels of a formula matrix](../vectors.md#rank-and-kernels-of-formula-matrices) need
+enough pivots that are provably nonzero and a kernel basis valid throughout the current givens.
+
+[Symbolic matrix exponentials](../linear-motions.md#use-a-state-in-a-theorem) use a dimensionless
+time formula and require the full rational spectrum of a rational matrix of size one to six.
+A nilpotent matrix uses rate zero by default.
 
 These limits are about what the prover can show for numbers that nobody has chosen. The prover also refuses a
 claim that it cannot show, with a case if it finds one.
@@ -116,8 +127,9 @@ claim that it cannot show, with a case if it finds one.
 - A theorem that speaks of unknowns has to show something about them on some path, or it is refused. An unproved
   theorem also needs `@theorem(example=[x == 2, ...])`; Totum checks the givens and goals at those exact values.
   This catches a false goal but does not prove it for every value. `encloses` also checks an exact start against
-  its verified tube, and `reaches` checks a verified path from its starting box. Other motion goals have no
-  bounded path for an example to follow yet. The check reads names
+  its verified tube, and `reaches` checks a verified path from its starting box. With `example_time`,
+  `happens` checks the endpoint goal and `settles` checks its bound and direction over a finite run.
+  These runs use the [enclosure checker](../flows.md), with polynomial bounds and rates that can include division, exponential, and log. The check reads names
   in the theorem and in functions it calls. An unknown reached only through an attribute, as in
   `state.x is not state.y`, is not seen. See [ADR 67](../../adr/0067-a-theorem-has-to-show-what-it-speaks-of.md)
   and [examples for unknowns](../language.md#examples-for-unknowns).
@@ -135,8 +147,10 @@ An `integral` is for a narrow set of formulas, and the page on integrals gives t
   only zero, fixed ordinary-angle, and whole-turn ends.
 - With a log, a division, or a root, an integral has its value only between ends in a known order, where each of
   them has a value, and it does not move in a motion.
-- Waves do not mix with logs, division, or roots; no end is at infinity, there is no generic substitution, and an
-  integral cannot be put in for another name. See [definite integrals](../integrals.md#what-it-does-not-do).
+- Waves do not mix with logs, division, or roots. Positive infinity needs an exponential tail
+  with negative rational slope. Substitution of the integration variable uses a polynomial map
+  with finite ends. Theorem placement uses the endpoint value of a total integral.
+  See [definite integrals](../integrals.md).
 - `abs_wave_integral` splits only at the half multiples of pi, takes no `t` in its factor, and gives a symbolic
   end a value only for an antiderivative that is zero where the wave is. See
   [the size of a wave](../integrals/waves.md#what-it-does-not-do).

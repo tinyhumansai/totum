@@ -54,6 +54,7 @@ A page that grows past about 250 lines becomes a short parent page with parts in
 - [`roots.md`](roots.md): how to show that a formula has exactly one root between two ends.
 - [`vectors.md`](vectors.md): how a vector or a small matrix is written out as scalar formulas, so that every
   claim about one is an ordinary claim.
+- [`linear-motions.md`](linear-motions.md) gives checked matrix exponentials and state formulas.
 - [`geometry.md`](geometry.md): exact points, squared distances, cosines, and the two-dimensional crystallographic trace restriction.
 - [`discovery.md`](discovery.md): how Totum looks for what a motion never changes, and for why something lasts.
 - [`orbits.md`](orbits.md): how every motion from a box is followed in steps, with a bound on each error.
@@ -61,3 +62,5 @@ A page that grows past about 250 lines becomes a short parent page with parts in
 - [`methods.md`](methods.md): how one method is shown to say how a motion ends, for every exact start, and to always stop.
 - [`certificates.md`](certificates.md): how a proof is written down and checked by a program that shares no code
   with the prover.
+- [Causal structure](../adr/0087-causal-structure.md) sets the scope of claims along light
+  rays and in spherical symmetry.

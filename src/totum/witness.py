@@ -29,6 +29,7 @@ from totum.certificates import (
     _made_of,
     _power,
     _times,
+    _total_integral,
     _vanishes,
     _window_parts,
 )
@@ -79,6 +80,7 @@ from totum.prover import (
     _put_in,
     _replaced,
     _shown,
+    _unknowns_in,
     _written_out,
 )
 from totum.prover import (
@@ -301,7 +303,8 @@ class _Table:
         if with_e or any(name.trig is not None for name in _names_in(one.antiderivative)):
             wide = Unknown(one.antiderivative, {}, _PLAIN)
             for ends in (one.at_from, one.at_to):
-                self.polynomial(_replaced(wide, ends, with_e).top)
+                if ends:
+                    self.polynomial(_replaced(wide, ends, with_e).top)
         for at_end in one.at_ends:
             # Each log, root, and division at an end, also where they cancel in the value.
             self.polynomial(at_end)
@@ -535,7 +538,11 @@ class _Table:
                     "antiderivative": _data(atom.antiderivative),
                     "rates": [[n, _data(of)] for n, of in sorted(atom.rates.items())],
                     "at_from": [[n, _data(of)] for n, of in sorted(atom.at_from.items())],
-                    "at_to": [[n, _data(of)] for n, of in sorted(atom.at_to.items())],
+                    "at_to": (
+                        [[n, _data(of)] for n, of in sorted(atom.at_to.items())]
+                        if atom.at_to
+                        else None
+                    ),
                 }
                 if atom.against is not None:
                     written["against"] = atom.against
@@ -1237,13 +1244,17 @@ class _Writer:
         given: Sequence[Claim],
     ) -> list[Any]:
         """For each atom there, what stands for it here."""
-        wanted, waiting = set(), [atom for one in needed for atom in _atoms_in(one)]
-        wanted |= {n for n, atom in enumerate(table.atoms) if atom.above is not None}
+        wanted: set[int] = set()
+        waiting = [atom for one in needed for atom in _atoms_in(one)]
+        waiting.extend(n for n, atom in enumerate(table.atoms) if atom.above is not None)
         while waiting:
             atom = waiting.pop()
-            if atom not in wanted or table.atoms[atom].of:
-                wanted.add(atom)
-                waiting += _atoms_in(table.atoms[atom].of)
+            if atom in wanted:
+                continue
+            wanted.add(atom)
+            one = table.atoms[atom]
+            parts = one.value if one.kind == "integral" and _total_integral(one) else one.of
+            waiting.extend(_atoms_in(parts))
         found: list[Any] = []
         for atom, made_of in enumerate(table.made_of):
             if atom not in wanted:
@@ -1570,7 +1581,34 @@ def _proofs(shown: Shown) -> list[Proof]:
 
 def _write_numbers(book: Book, table: _Table, shown: Shown) -> dict[str, Any]:
     whole = _one_of(shown.given)
-    return {"proofs": [_Writer(book, table, whole).end(proof) for proof in _proofs(shown)]}
+    proofs = _proofs(shown)
+    rank = shown.matrix_rank
+    if rank is None:
+        return {"proofs": [_Writer(book, table, whole).end(proof) for proof in proofs]}
+
+    needed: set[int] = set()
+
+    def matrix(rows: tuple[tuple[Unknown, ...], ...]) -> list[list[Any]]:
+        written = []
+        for row in rows:
+            formulas = [table.formula(entry) for entry in row]
+            needed.update(atom for formula in formulas for atom in _atoms_in(formula))
+            written.append([_data(formula) for formula in formulas])
+        return written
+
+    record = {
+        "matrix": matrix(rank.matrix),
+        "pivots": list(rank.pivots),
+        "left_inverse": matrix(rank.left_inverse),
+        "null_vectors": matrix(rank.null_vectors),
+    }
+    return {
+        "matrix_rank": record,
+        "proofs": [
+            _Writer(book, table, whole).end(proof, needed if i == 0 else None)
+            for i, proof in enumerate(proofs)
+        ],
+    }
 
 
 def _write_point(book: Book, table: _Table, shown: Shown) -> dict[str, Any]:
@@ -1860,6 +1898,35 @@ def _write_settles(book: Book, table: _Table, shown: Shown) -> dict[str, Any]:
     return {**data, "margin": margin, "bound": _data(bound), "falls": told.falls, "proofs": proofs}
 
 
+def _write_settles_at(book: Book, table: _Table, shown: Shown) -> dict[str, Any]:
+    """Write the closed-box invariant and the Lyapunov arguments in the same atom table."""
+    told = shown.convergence
+    assert told is not None
+    _, data = _motion(table, shown)
+    invariant = _write_lasts(book, table, told.invariant)
+    whole = _one_of(shown.given)
+    return {
+        **data,
+        "box": [
+            [table.name(_names[n]), _data(table.formula(low)), _data(table.formula(high))]
+            for n, (low, high) in told.box.items()
+        ],
+        "point": [
+            [table.name(_names[n]), _data(table.formula(value))] for n, value in told.point.items()
+        ],
+        "formula": _data(table.formula(told.formula)),
+        "margin": table.name(_names[told.margin]),
+        "lyapunov": _data(table.formula(told.lyapunov)),
+        "order": told.order,
+        "at_limit": [table.claim(claim) for claim in told.at_limit],
+        "invariant": invariant["proofs"],
+        "proofs": [
+            _Writer(book, table, whole, frozenset(shown.rates or {})).end(proof)
+            for proof in _proofs(shown)
+        ],
+    }
+
+
 def _write_repeats(book: Book, table: _Table, shown: Shown) -> dict[str, Any]:
     steps = shown.steps
     assert steps is not None
@@ -1994,6 +2061,34 @@ class Path:
     """What each root is of, and what each one over something is over."""
 
 
+def motion_denominators(formulas: Iterable[Unknown]) -> list[Polynomial]:
+    """Divisors whose domains are needed even if arithmetic removed their reciprocal."""
+    pending: list[object] = list(formulas)
+    seen: set[int] = set()
+    found: dict[tuple[tuple[Any, Fraction], ...], Polynomial] = {}
+    while pending:
+        part = pending.pop()
+        if isinstance(part, tuple):
+            pending.extend(part)
+        elif isinstance(part, Unknown) and id(part) not in seen:
+            seen.add(id(part))
+            for key in part.below:
+                found.setdefault(tuple(sorted(key.base.items())), dict(key.base))
+            construction = part._construction or part.shape
+            if construction is not None:
+                pending.extend(construction[1:])
+    return list(found.values())
+
+
+def motion_unknowns(formulas: Sequence[Unknown]) -> list[_Name]:
+    """The state variables of a motion including those in cancelled divisors."""
+    names = {name.number: name for name in _unknowns_in(formulas)}
+    for name in _all_names_in(*motion_denominators(formulas)):
+        if _is_unknown(name) and not name.whole:
+            names[name.number] = name
+    return list(names.values())
+
+
 def atoms_to_follow(
     shown: Shown, more: Sequence[Unknown] = (), table: _Table | None = None
 ) -> tuple[_Table, list[Polynomial]]:
@@ -2009,8 +2104,10 @@ def atoms_to_follow(
     made = [*(shown.rates or {}).values(), *(c.of for c in [*shown.start, *shown.goal]), *more]
     for one in made:
         for part in _forgotten(one):
-            if part.square is not None:  # `reaches` refuses a log before this.
+            if part.square is not None or part.log is not None:
                 table.name(part)
+    for of in motion_denominators(made):
+        table.inverse(of)
     changes: list[Polynomial] = []
     while len(changes) < len(table.atoms):  # The change of a root needs one over it.
         changes.append(_rate_of(table, _alone(len(changes)), rates)[0])
@@ -2054,10 +2151,28 @@ class Enclosure:
     steps: tuple[tuple[Fraction, Mapping[int, Interval], Mapping[int, Interval]], ...]
 
 
+def enclosure_rates(
+    shown: Shown, table: _Table | None = None
+) -> tuple[_Table, dict[int, Polynomial]]:
+    """Write enclosure rates with domain obligations and atoms needed by their derivatives."""
+    table = table or _Table()
+    rates, _ = _motion(table, shown)
+    for rate in (shown.rates or {}).values():
+        for part in _forgotten(rate):
+            if part.log is not None:
+                table.name(part)
+    for of in motion_denominators((shown.rates or {}).values()):
+        table.inverse(of)
+    for polynomial in rates.values():
+        _rate_of(table, polynomial, rates)
+    return table, rates
+
+
 def _write_encloses(book: Book, table: _Table, shown: Shown) -> dict[str, Any]:
     path = shown.path
     if not isinstance(path, Enclosure):
         raise NotWritten("an enclosure does not say in which boxes the motion is")
+    enclosure_rates(shown, table)
     data = _motion(table, shown)[1]
     atoms = {number: table.name(_names[number]) for number in shown.rates or {}}
     # The checker reads the box of each unknown that moves in the order of its atom.
@@ -2245,6 +2360,7 @@ _WRITE: dict[str, Callable[[Book, _Table, Shown], dict[str, Any]]] = {
     "hits": _write_hits,
     "root": _write_root,
     "settles": _write_settles,
+    "settles_at": _write_settles_at,
     "repeats": _write_repeats,
     "joined": _write_joined,
     "reaches": _write_reaches,

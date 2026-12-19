@@ -35,12 +35,21 @@ computed value, not the old one.
 
 For adjacent intervals with the same parameter, rates, and antiderivative, a claim that the whole
 integral equals the two pieces is checked by expanding all three atoms to their endpoint values.
-The shared middle value cancels in exact algebra. The checker does not add an axiom for additivity;
-each integral must first pass this section's own antiderivative and endpoint checks. The regression
-currently demonstrates the polynomial case.
+The shared middle value cancels in exact algebra. Each integral first passes the antiderivative and endpoint checks. Change of variables uses the
+same checks on the original and composed antiderivatives. Their checked derivatives give the two
+integrands, and once the ends are substituted their values agree by exact algebra.
 
 The value is a formula in the state. It moves with any name in that formula that moves in the surrounding motion,
-including by the wave chain rule. An integral cannot be put in for another atom, or used by another theorem, yet.
+including by the wave chain rule. For theorem placement, the checker substitutes into a total
+integral's recomputed value and compares it with the proposed replacement. An ordinary unknown may
+also be replaced by a formula containing a total integral.
+
+A declaration with `"at_to": null` has its upper end at positive infinity. The checker requires
+the entire exponential fragment, with or without waves. It splits the antiderivative into fixed
+terms and terms whose parameter-dependent exponential factors have a negative rational net
+slope. The exponential series and the unit bound on sine and cosine bound each of the latter
+terms in absolute value by a constant over the parameter for parameter values at least 1.
+The limit is the sum of the fixed terms. The certificate gives no limit or tail bound to trust.
 
 ## An integral with a log, a root, or one over something
 

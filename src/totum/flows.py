@@ -1,7 +1,7 @@
 """A motion followed in boxes from one exact start, for a stretch of time: `encloses`.
 
-A differential equation `x' = f(x)` with a polynomial `f` has a solution from every start, and
-exactly one, for as long as it lasts. This does not say how long that is, or where it goes.
+A differential equation `x' = f(x)` with a smooth rate `f` has a unique local solution
+from every start in its domain. This does not say how long that is, or where it goes.
 `encloses` says both, for one exact start and a time, with boxes that it checks by Picard and
 Lindelof: in a box, the map that takes a path to the start plus the integral of `f` along it
 stays in the box, and shrinks distances. So there is one path, and it never leaves the box.
@@ -12,22 +12,25 @@ that has passed. So an error here can lose a proof, but not make one.
 
 **Next to `reaches`.** That one follows every motion from a box, with Taylor polynomials, to a
 goal at one moment, and says nothing between. This one starts from one point, and says where the
-motion is at every moment of an interval, as boxes. Its boxes are wider, and it has no polynomials.
+motion is at every moment of an interval, as boxes. It keeps boxes between steps and uses a
+Taylor bound at each step's end.
 """
 
 import sys
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from fractions import Fraction
 from math import ceil, floor
 
 from totum.certificates import (
+    Atom,
     Interval,
     Polynomial,
-    _derivative,
+    Refused,
     _end_of_step,
+    _flow_box,
+    _flow_derivatives,
     _interval_of,
-    _second_changes,
     check,
 )
 from totum.errors import ChemError
@@ -37,21 +40,26 @@ from totum.prover import (
     Claim,
     Unknown,
     _about_motion,
+    _all_names_in,
     _as_claims,
     _choices_hold,
     _forgotten,
     _formula,
+    _is_unknown,
     _itself,
     _listed,
     _Name,
     _names,
+    _names_in,
     _rates,
     _said_of_fixed,
     _said_of_forgotten,
     _unknowns_in,
+    set_aside,
 )
+from totum.prover_motion import Shown
 from totum.units import Quantity
-from totum.witness import Book, Enclosure
+from totum.witness import Book, Enclosure, enclosure_rates, motion_denominators, motion_unknowns
 
 _MOST_STEPS = 4000
 _TOO_BIG = 2**60
@@ -72,9 +80,9 @@ def encloses(
         encloses([(x, v), (v, -x)], start=[x == 1, v == 0], time=1,
                  goal=[x > exact("0.5"), x < exact("0.6")], always=[x > 0, x <= 1])
 
-    `rates` is as for `lasts`, but each is a polynomial: sums and products of unknowns and exact
-    numbers, with no division and no root. `start` says where each unknown begins, as an exact
-    number: `x == 1`. An unknown without a rate never changes, and also needs its start.
+    `rates` is as for `lasts`, with sums, products, division, exp and log. Every step must
+    keep the arguments of logs positive and denominators away from zero. `start` gives each
+    unknown's exact starting number, as in `x == 1`, including those without rates.
 
     It shows that there is one motion from there, for the whole `time`, and that it meets each
     claim of `goal` at the end of the time, and each claim of `always` at every moment from 0 to
@@ -95,16 +103,24 @@ def encloses(
         [*(f"at the start: '{claim}'" for claim in motion.begins), *_said_of_fixed(still)],
         sys._getframe(1).f_code,
     )
+    keep_shown(_checked_enclosure(motion, still, claims["goal"], claims["always"]))
+    return True
+
+
+def _checked_enclosure(
+    motion: _Motion, still: Sequence[_Name], goal: Sequence[Claim], always: Sequence[Claim]
+) -> Shown:
+    """Follow the motion and have the certificate checker replay the enclosure."""
     shown = _about_motion(
         "encloses",
         motion.rates,
         still,
         [],
         start=motion.begins,
-        always=claims["always"],
-        goal=claims["goal"],
+        always=always,
+        goal=goal,
     )
-    shown = replace(shown, path=_follow(motion)[0])
+    shown = replace(shown, path=_follow(motion, shown)[0])
     book = Book()
     number = book.number(shown)
     book.theorems.append({"name": "it", "file": "", "shows": [number]})
@@ -114,8 +130,53 @@ def encloses(
             f"the motion was followed, but not closely enough to show this ({problems[0]}); "
             "ask for more digits, a shorter time, or claims that are less fine"
         )
-    keep_shown(shown)
-    return True
+    return shown
+
+
+def _check_motion_example(statement: Shown, case: Mapping[int, Fraction], time: object) -> None:
+    """Check a bounded run without adding its claims to the enclosing theorem's proof."""
+    assert statement.rates is not None
+    rates = [(_itself(_names[number]), rate) for number, rate in statement.rates.items()]
+    always = list(statement.throughout)
+    goal = list(statement.goal)
+    if statement.settling is not None:
+        # The limit is an output of the motion. Check the bound and the direction
+        # of change from which the rule derives existence of a limit.
+        [value] = statement.limits.values()
+        bound = statement.settling.bound
+        rate = value.change(statement.rates)
+        assert rate is not None
+        if statement.settling.falls:
+            always.extend((Claim(value - bound, ">="), Claim(-rate, ">=")))
+        else:
+            always.extend((Claim(bound - value, ">="), Claim(rate, ">=")))
+        goal = []
+    names = motion_unknowns(
+        [*(one for pair in rates for one in pair), *(c.of for c in (*goal, *always))]
+    )
+    start = []
+    for name in names:
+        if name.number not in case:
+            raise ChemError(f"the example gives no number for {name.text}")
+        start.append(Claim(_itself(name) - Quantity(case[name.number], name.dimension), "=="))
+    with set_aside():
+        motion = _read("motion example", rates, start, time, digits=12, steps=1)
+        end = _example_bounds(goal, "goal")
+        throughout = _example_bounds(always, "throughout")
+        _checked_enclosure(motion, motion.still(end, throughout), end, throughout)
+
+
+def _example_bounds(claims: Sequence[Claim], word: str) -> list[Claim]:
+    """Write equalities and disequalities as bounds for the enclosure checker."""
+    bounds: list[Claim] = []
+    for claim in claims:
+        if claim.kind == "==":
+            bounds.extend((Claim(claim.of, ">="), Claim(-claim.of, ">=")))
+        elif claim.kind == "!=":
+            bounds.append(Claim(claim.of**2, ">"))
+        else:
+            bounds.append(claim)
+    return _claims(bounds, word)
 
 
 def enclosure(
@@ -133,11 +194,12 @@ def enclosure(
     """
     motion = _read("enclosure", rates, start, time, digits, steps)
     asked = [_formula(one) for one in _listed(of, "of", "formulas")]
-    if any(one is None or one.below or not _plain(one) or _forgotten(one) for one in asked):
+    if any(one is None or not _plain(one) for one in asked):
         raise ChemError("`of` takes polynomials, with no division or root")
     formulas = [one for one in asked if one is not None] or motion.moving()
-    motion.still([], [Claim(one, ">=") for one in formulas])
-    _, place = _follow(motion)
+    still = motion.still([], [Claim(one, ">=") for one in formulas])
+    shown = _about_motion("encloses", motion.rates, still, [], start=motion.begins)
+    _, place = _follow(motion, shown)
     found = []
     grid = Fraction(1, 10**digits)
     for one in formulas:
@@ -171,7 +233,7 @@ class _Motion:
     def still(self, goal: Sequence[Claim], always: Sequence[Claim]) -> list[_Name]:
         """The unknowns without a rate. Each of them has to begin at a number."""
         formulas = [*self.rates.values(), *(c.of for c in (*self.begins, *goal, *always))]
-        found = [one for one in _unknowns_in(formulas) if one.number not in self.rates]
+        found = [one for one in motion_unknowns(formulas) if one.number not in self.rates]
         for one in found:
             if one.number not in self.value:
                 raise ChemError(f"say where {one.text} starts, as in {one.text} == 1")
@@ -180,26 +242,42 @@ class _Motion:
 
 def _plain(formula: Unknown) -> bool:
     """Whether a formula is a polynomial of plain unknowns, without other function atoms."""
-    return all(
-        _names[number].square is None
-        and _names[number].inverse is None
-        and _names[number].integral is None
-        and _names[number].trig is None
-        and _names[number].exp is None
-        and _names[number].log is None
-        and not _names[number].pi_symbol
-        and not _names[number].whole
-        and not _names[number].whole_turn
-        for monomial in formula.top
-        for number, _ in monomial
+    return (
+        not formula.below
+        and not _forgotten(formula)
+        and not motion_denominators([formula])
+        and all(_is_unknown(one) and not one.whole for one in _names_in(formula.top))
     )
+
+
+def _check_rate(rate: Unknown) -> None:
+    """Require smooth expressions of the forms supported by the enclosure checker."""
+    lost = _forgotten(rate)
+    for one in lost:
+        if one.square is not None:
+            raise ChemError(
+                "a rate cannot use a root. It was made with "
+                f"{_said_of_forgotten(one)}, so write it without that"
+            )
+    names = _all_names_in(rate.top, *motion_denominators([rate]), *(n.log or {} for n in lost))
+    if any(
+        one.whole
+        or not (
+            _is_unknown(one)
+            or one.exp is not None
+            or one.log is not None
+            or one.inverse is not None
+        )
+        for one in names
+    ):
+        raise ChemError("a rate takes polynomials, division, exp and log")
 
 
 def _claims(found: object, word: str) -> list[Claim]:
     claims = _as_claims(_listed(found, word, "claims"), word)
     if any(claim.kind not in (">", ">=") for claim in claims):
         raise ChemError(f"`{word}` takes claims with <, <=, >=, or >")
-    if any(claim.of.below or not _plain(claim.of) or _forgotten(claim.of) for claim in claims):
+    if any(not _plain(claim.of) for claim in claims):
         raise ChemError(f"`{word}` takes polynomials, with no division or root")
     return claims
 
@@ -216,25 +294,15 @@ def _read(
     if type(steps) is not int or not 1 <= steps <= _MOST_STEPS:
         raise ChemError(f"`steps` is a whole number from 1 to {_MOST_STEPS}")
     for number, rate in changing.items():
-        lost = _forgotten(rate)
-        if lost:
-            raise ChemError(
-                "a rate is a polynomial here, with no division or root or other function; one was "
-                "made with "
-                f"{_said_of_forgotten(lost[0])}, so write it without that"
-            )
-        if rate.below or not _plain(rate):
-            raise ChemError(
-                "a rate is a polynomial here, with no division or root or other function"
-            )
-        if any(one.above is not None for one in _unknowns_in([rate, _itself(_names[number])])):
+        _check_rate(rate)
+        if any(one.above is not None for one in motion_unknowns([rate, _itself(_names[number])])):
             raise ChemError("an unknown with a bound cannot be followed; say it in a claim")
     begins = _as_claims(_listed(start, "start", "claims"), "start")
     value: dict[int, Fraction] = {}
     for claim in begins:
         top = claim.of.top
         names = _unknowns_in([claim.of])
-        if claim.kind != "==" or claim.of.below or len(names) != 1:
+        if claim.kind != "==" or not _plain(claim.of) or len(names) != 1:
             raise ChemError(f"`start` says where each unknown begins, as in x == 1, not '{claim}'")
         alone = ((names[0].number, 1),)
         if alone not in top or not set(top) <= {alone, ()}:
@@ -254,38 +322,67 @@ def _read(
 # --- Guessing the steps. ---
 
 
-def _follow(motion: _Motion) -> tuple[Enclosure, _Box]:
+def _follow(motion: _Motion, shown: Shown) -> tuple[Enclosure, _Box]:
     """Steps of time with a box each, and the place that the last one ends in."""
-    rates: dict[int, Polynomial] = {n: dict(r.top) for n, r in motion.rates.items()}
+    table, rates = enclosure_rates(shown)
+    numbers = {table.name(_names[n]): n for n in motion.value}
+    place: _Box = {atom: (motion.value[n], motion.value[n]) for atom, n in numbers.items()}
+    atoms = table.atoms
+    slopes, second = _flow_derivatives(atoms, rates)
     bits = 4 * motion.digits
-    place: _Box = {n: (v, v) for n, v in motion.value.items()}
     steps: list[tuple[Fraction, _Box, _Box]] = []
     left, ceiling = motion.time, motion.time / motion.steps
+    try:
+        _flow_box(atoms, place)
+    except Refused as error:
+        raise ChemError(f"a formula in `rates` may have no value at the start: {error}") from None
     while left > 0:
-        h = min(left, ceiling)
-        found = _step(rates, place, h, bits)
-        while found is None:
+        # Keep every step on the same dyadic grid, even at the end. Halving the
+        # time left repeatedly near a pole would keep growing its denominator.
+        h = ceiling
+        while h > left:
             h /= 2
-            if h < motion.time / 2**40 or len(steps) > _MOST_STEPS:
+        while True:
+            domain = ""
+            try:
+                found = _step(atoms, rates, slopes, second, place, h, bits)
+            except Refused as error:
+                domain = f"{error}. "
+                found = None
+            if found is not None:
+                break
+            h /= 2
+            if h < motion.time / 2**40:
                 raise ChemError(
-                    "no step could be followed: the motion may leave every box, as a path that "
-                    "reaches infinity in a finite time. Ask for a shorter time"
+                    "no step could be followed: "
+                    + (
+                        domain
+                        or "the motion may leave every box, as a path that "
+                        "reaches infinity in a finite time. "
+                    )
+                    + "Ask for a shorter time"
                 )
-            found = _step(rates, place, h, bits)
         box, place = found
-        steps.append((h, {n: box[n] for n in rates}, {n: place[n] for n in rates}))
+        steps.append(
+            (h, {numbers[n]: box[n] for n in rates}, {numbers[n]: place[n] for n in rates})
+        )
         left -= h
         if len(steps) > _MOST_STEPS:
             raise ChemError("the motion took too many steps to follow")
-    return Enclosure(motion.time, tuple(steps)), place
+    return Enclosure(motion.time, tuple(steps)), {n: place[atom] for atom, n in numbers.items()}
 
 
 def _step(
-    rates: dict[int, Polynomial], place: _Box, h: Fraction, bits: int
+    atoms: Sequence[Atom],
+    rates: dict[int, Polynomial],
+    slopes: dict[int, dict[int, Polynomial]],
+    second: dict[int, Polynomial],
+    place: _Box,
+    h: Fraction,
+    bits: int,
 ) -> tuple[_Box, _Box] | None:
     """A box for one step and where it ends, or none if this step is too long."""
     unit = Fraction(1, 2**bits)
-    second = _second_changes(rates)
 
     def round_out(low: Fraction, high: Fraction) -> Interval:
         return (Fraction(floor(low / unit)) * unit, Fraction(ceil(high / unit)) * unit)
@@ -296,7 +393,8 @@ def _step(
 
     box = {n: wider(*place[n]) if n in rates else place[n] for n in place}
     for _ in range(20):
-        speed = {n: _interval_of(rates[n], box) for n in rates}
+        full_box = _flow_box(atoms, box)
+        speed = {n: _interval_of(rates[n], full_box) for n in rates}
         image = {
             n: (
                 place[n][0] + h * min(Fraction(0), speed[n][0]),
@@ -316,14 +414,13 @@ def _step(
         return None
     most = max(
         sum(
-            max(abs(end) for end in _interval_of(_derivative(rates[one], other), box))
-            for other in rates
+            max(abs(end) for end in _interval_of(slope, full_box)) for slope in slopes[one].values()
         )
         for one in rates
     )
     if h * most > Fraction(1, 8):
         return None  # The checker takes up to 1, but a box from a longer step is too wide.
-    end = _end_of_step(rates, second, place, box, speed, h)
+    end = _end_of_step(rates, second, place, box, speed, h, atoms=atoms)
     if end is None:
         return None
     end = {n: round_out(*end[n]) if n in rates else end[n] for n in end}

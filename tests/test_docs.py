@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 import totum
+from totum import certificates
 from totum.checker import check, run
 from totum.cli import main
 
@@ -399,3 +400,30 @@ def test_the_capability_page_names_every_public_language_word() -> None:
     names = reference.split("## Language names\n", 1)[1]
     named = set(re.findall(r"`([A-Za-z][A-Za-z_0-9]*)`", names))
     assert named == set(totum.__all__)
+
+
+def test_the_causal_structure_decision_shows_a_conditional_first_hit(
+    tmp_path: Path,
+) -> None:
+    index = (DOCS / "specs/README.md").read_text(encoding="utf-8")
+    links = re.findall(r"\]\((\.\./adr/\d+-causal-structure\.md)\)", index)
+    assert len(links) == 1, "link the causal structure decision from the specifications index"
+    page = (DOCS / "specs" / links[0]).read_text(encoding="utf-8")
+    (source,) = re.findall(r"^```python totum\n(.*?)^```", page, re.M | re.S)
+    program = tmp_path / "focusing.totum.py"
+    program.write_text(source, encoding="utf-8")
+
+    proof = tmp_path / "proofs.json"
+    assert main(["--no-sorry", "--proofs", str(proof), str(program)]) == 0
+    replay = certificates.check_file(proof)
+    assert not replay.problems
+    [(_, [lines])] = replay.theorems
+    assert lines[-1] == (
+        "so, at the start or later, unless the motion ends first: "
+        "q == 0 and -lam - 2 * q0 + lam0 >= 0"
+    )
+
+    without_convergence = check(source.replace(", ricci >= 0", ""))
+    assert [problem.message for problem in without_convergence.problems] == [
+        "'q' may rise more slowly than '1/2': its change is 1/2 + q^2 sigma2 + q^2 ricci"
+    ]

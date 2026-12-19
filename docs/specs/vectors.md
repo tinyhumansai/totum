@@ -8,9 +8,8 @@ A vector is a fixed list of numbers or formulas. A matrix is a fixed grid of the
 is worked out at once, entry by entry, with the scalar arithmetic that the language already has. The
 result is an ordinary formula, or a list of them.
 
-So the prover and the checker learn nothing new. A claim about
-vectors is a claim about formulas. It is proved as one, written in the certificate as one, and checked as
-one. See [ADR 42](../adr/0042-vectors-as-scalar-formulas.md).
+Most vector claims are ordinary claims about scalar formulas. For the rank of a formula matrix,
+the certificate also records which matrix products establish the rank. See [ADR 42](../adr/0042-vectors-as-scalar-formulas.md).
 
 ```python totum
 # Two vectors in space, made of six numbers that nobody has chosen.
@@ -42,7 +41,7 @@ All three hold for every `a` to `f`, and each was found by the same search as an
 | `transpose(m)` | rows as columns |
 | `det(m)` | the determinant of a square matrix, size 1 to 6, by cofactors along the first row |
 | `inverse(m)` | the inverse of a nonsingular matrix of exact rational numbers or formulas |
-| `rank(m)` | the rank of a matrix of exact rational numbers |
+| `rank(m)` | the rank of an exact matrix, as fixed by the current givens |
 | `rank_certificate(m)` | a standalone exact rational matrix rank record, with a nonzero minor and an independent kernel basis |
 | `null_space(m)` | a tuple of basis vectors for the solutions to `m @ v == 0` |
 | `left_kernel(m)` | a tuple of basis vectors `w` for which `transpose(m) @ w == 0` |
@@ -70,8 +69,7 @@ size, and `columns - rank` null vectors whose selected free coordinates form an 
 `check_rank_certificate` independently checks the minor, every null vector, and the identity
 coordinates. The minor proves rank is at least the recorded value; the independent null vectors
 prove it is at most that value. Certificates accept rational matrices up to 32 by 32, checking the
-minor with exact elimination independently of `det`'s cofactor size limit. This does not add symbolic rank: entries that
-are formulas can have different ranks under different assumptions.
+minor with exact elimination independently of `det`'s cofactor size limit.
 
 ```python totum
 a = matrix([2, 1], [1, 1])
@@ -100,10 +98,41 @@ def inverse_works_when_nonsingular():
         return show(reverse.rows[1][1] == 1)
 ```
 
-`null_space` and `left_kernel` return one vector for each free column in reduced row echelon form. An
-empty tuple means the only solution is zero. They refuse matrices with unknown entries: determining
-which unknown pivots vanish requires cases that these operations do not take. Symbolic `inverse`
-avoids this by using cofactors and requires a proven nonzero determinant before it divides.
+### Rank and kernels of formula matrices
+
+Use `given` to say which case the returned rank and basis describe.
+
+```python totum
+x = unknown("x")
+m = matrix([x, 2])
+
+
+@theorem
+def balance_with_a_nonzero_coefficient():
+    with given(x != 0):
+        assert rank(m) == 1
+        (balance_vector,) = null_space(m)
+        assert balance_vector[1] == 1
+        return m @ balance_vector == vector(0)
+```
+
+Each basis vector sets one free coordinate to one and the other free coordinates to zero.
+An empty tuple means the only solution is zero. `left_kernel(m)` applies the same method to
+`transpose(m)`, so its vectors give linear combinations of the rows that sum to zero.
+
+Row reduction uses rational numbers and dimensionless exact formulas. It divides by a pivot only
+when the prover can show that the pivot is nonzero throughout the current givens. It can skip a
+column and revisit it after a later pivot. The search can fail even for a fixed-rank matrix if it
+cannot establish enough pivots. For example, `rank(matrix([x], [1 - x]))` needs more information to
+choose a pivot, although the two entries never vanish together. Give conditions such as `x != 0`
+or `x == 0` in separate proof contexts. Calling `rank(matrix([x]))` with no givens also fails,
+because its rank is zero at `x == 0` and one elsewhere.
+
+The certificate records the source matrix, pivot column indices, a left inverse of those columns,
+and the normalized null vectors. The checker multiplies the left inverse by the pivot columns to
+get the identity. This gives the lower bound on rank. It also checks that the matrix kills every
+null vector and that their free coordinates form an identity matrix. This gives the upper bound
+and proves the vectors span the kernel. See [certificate records](certificates.md).
 
 `char_poly` accepts exact numbers and formulas in unknowns, but not quantities. It returns coefficients
 of `x**n + c[1]*x**(n-1) + ... + c[n]`; the indeterminate `x` is implicit. It does not compute
@@ -161,8 +190,9 @@ What the tests do about this independent library-code obligation:
 
 - It does not take a vector of a size that is not known. There is no `n`-vector for a size `n` that is an
   unknown. Each size is a separate, fixed list.
-- It does not find symbolic ranks or null spaces, or symbolic inverses without a given nonzero
-  determinant. It does not compute eigenvalues or a norm that is a root; write the root yourself.
+- A symbolic inverse needs a proven nonzero determinant. A formula rank or kernel needs enough
+  proven pivots and a provable null basis. Eigenvalues and square roots of squared norms are separate
+  calculations.
 - It does not take complex matrix entries or a complex `cross`. Exact algebraic complex entries are
   supported only in vectors, where `dot` supplies the conjugate on the left.
 - It does not prove a claim about vectors in a different way from claims about numbers. The search stops
@@ -175,7 +205,6 @@ What the tests do about this independent library-code obligation:
 
 `src/totum/vectors.py`. Vector claims use ordinary scalar certificates, with construction records
 where the operations above apply.
-Row reduction reuses the exact reduction used to balance reactions. No new certificate rule is
-added: identities involving formula coefficients or a returned inverse are scalar claims checked by
-the existing certificate checker. For points, squared distances, cosines, and an exact lattice
+Row reduction reuses the exact reduction used to balance reactions. Formula rank and kernel
+certificates include matrix operands so the checker can reconstruct the product identities. For points, squared distances, cosines, and an exact lattice
 rotation, see [Euclidean geometry](geometry.md); it uses this `Vector` type.

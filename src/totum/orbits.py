@@ -3,9 +3,10 @@
 Most motions have no formula. `reaches` shows what they come to all the same: it follows them in
 steps of time, and each number on the way has a bound on its error.
 
-**How.** Each number that changes, also a root or one over something, is a polynomial in the time
-within a step and in the places of the start within its box. Around it is a tube, which holds the
-number itself. The polynomials come from the law of motion, one power of time after the other, as
+**How.** Each number that changes, including roots, reciprocals, exponentials, and logs, gets
+a polynomial in the time within a step and in the places of the start within its box. A tube
+around it holds the number itself. The polynomials come from the rates, one power of time after
+the other, as
 Taylor did it. As they keep where in the box a motion began, a box that is stretched and turned does
 not have to grow for that, and only what is bent too much for the polynomials is an error.
 
@@ -24,7 +25,7 @@ from dataclasses import dataclass, field, replace
 from fractions import Fraction
 from math import isqrt
 
-from totum.certificates import Polynomial, Tube, _value, check
+from totum.certificates import Polynomial, Refused, Tube, _elementary_tube, _value, check
 from totum.errors import ChemError
 from totum.evidence import assume, keep_shown
 from totum.gaps import write_with_gaps
@@ -37,7 +38,6 @@ from totum.prover import (
     _as_claims,
     _ask_for_a_start,
     _choices_hold,
-    _forgotten,
     _formula,
     _is_met,
     _is_plain_zero,
@@ -49,14 +49,13 @@ from totum.prover import (
     _now,
     _rates,
     _said_of_fixed,
-    _said_of_forgotten,
     _unknowns_in,
 )
 from totum.prover import (
     _value as _value_of,
 )
 from totum.units import Quantity
-from totum.witness import Book, Path, Stride, atoms_to_follow
+from totum.witness import Book, Path, Stride, atoms_to_follow, motion_unknowns
 
 _Coefficient = dict[tuple[int, ...], int]
 """What stands before one power of time: a polynomial in the places within the box."""
@@ -82,9 +81,11 @@ def reaches(
         reaches([(x, v), (v, -x)], start=[x == 1, v == 0], goal=[x == 0, v < -exact("0.99")],
                 within=2)
 
-    `rates` is as for `lasts`. `start` says where each unknown with a rate begins: between two
-    numbers, as in `x >= 1, x <= 2`, or at a formula in unknowns that do not change, as in
-    `x == x0`. Those need two numbers as well, in a `with given(...):` block around this.
+    `rates` is as for `lasts`, with sums, products, division, roots, exp, and log. A log
+    argument must stay positive along the path. `start` says where each unknown with a rate
+    begins: between two numbers, as in `x >= 1, x <= 2`, or at a formula in unknowns that
+    do not change, as in `x == x0`. Those need two numbers as well, in a `with given(...):`
+    block around this.
 
     `goal` is one claim or several, which are all true at one moment. One of them can be an
     equality, and then that is the moment at which it comes true. To say when, add a clock:
@@ -180,7 +181,7 @@ class _Motion:
     def still(self, claims: Sequence[Claim]) -> list[_Name]:
         """The unknowns without a rate. All of them are followed, so none of them may change."""
         formulas = [*self.rates.values(), *(c.of for c in (*self.start, *self.given, *claims))]
-        return [one for one in _unknowns_in(formulas) if one.number not in self.rates]
+        return [one for one in motion_unknowns(formulas) if one.number not in self.rates]
 
     def shown(self, goal: Sequence[Claim], still: Sequence[_Name]) -> Shown:
         """What this is about to show, so far without its steps."""
@@ -200,13 +201,6 @@ def _read(
         raise ChemError("`bends` is a whole number from 1 to 10")
     if type(steps) is not int or not 1 <= steps <= _MOST_STEPS:
         raise ChemError(f"`steps` is a whole number from 1 to {_MOST_STEPS}")
-    for rate in changing.values():
-        logs = [one for one in _forgotten(rate) if one.log is not None]
-        if logs:
-            raise ChemError(
-                f"a rate was made with {_said_of_forgotten(logs[0])}. `reaches` cannot follow a "
-                "log, so write the rate without it"
-            )
     begins = _as_claims(_listed(start, "start", "claims"), "start")
     # What is given about something that moves may be true only at the start, so it goes there.
     fixed = [claim for claim in _now.given if not _mentions(claim.of, changing)]
@@ -664,11 +658,16 @@ def _between(
 
 
 def _solve(guess: _Guess, kind: str, of: Tube) -> Tube | None:
-    """The root of something, or one over it, for every place in the box, as Newton did it.
+    """A tube for a derived atom over the argument tube.
 
     It gives nothing if there may be no such number.
     """
     one, most = guess.one, guess.most
+    if kind in ("exp", "log"):
+        try:
+            return _elementary_tube(kind, of, most)
+        except Refused:
+            return None
     nothing = guess.nothing
     middle = of.terms.get(nothing, 0)
     unit, plain = Tube({nothing: one}, 0, one), Tube(of.terms, 0, one)
@@ -861,7 +860,13 @@ def _tried(
             not rate or need < more for rate, need, more in zip(rates, needed, grow, strict=True)
         )
         if fits:
-            return Stride(long, start, grow)
+            stride = Stride(long, start, grow)
+            logs = [guess.of[n] for n, (kind, _) in enumerate(guess.kinds) if kind == "log"]
+            if logs:
+                around = guess.beside(stride.tubes())
+                if any(_value(of, around, guess.most).least() <= 0 for of in logs):
+                    return None
+            return stride
         grow = [
             max(more, need + need // 8 + 2) if rate else 0
             for rate, need, more in zip(rates, needed, grow, strict=True)

@@ -69,7 +69,9 @@ other side of the `if` is its own claim. A claim of `large` with a constant `a` 
 - `for_each_n` does not take a margin to zero. For an ordinary number claim, theorem substitution can choose half
   the gap under the opposite case; see [from every positive margin to the limit](every-case.md#from-every-positive-margin-to-the-limit).
   This does not identify the limit of a motion: each margin may have its own end time, and the motion may stop first.
-  [ADR 29](../adr/0029-show-a-claim-for-each-n.md) explains why `for_each_n` is not that motion rule.
+  [ADR 29](../adr/0029-show-a-claim-for-each-n.md) explains this limit.
+  [`settles_at`](every-case/in-the-end.md#approach-a-named-equilibrium) can take the margin to
+  zero when it proves continuation and convergence of the motion itself.
 - It needs no `n` as a whole number, only that `count` passes every number.
 
 The rule is checked by `_check_each_n` in [`certificates.py`](../../src/totum/certificates.py).

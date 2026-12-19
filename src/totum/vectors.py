@@ -5,7 +5,8 @@ out at once, entry by entry, with scalar arithmetic. The dot product conjugates 
 a vector contains exact algebraic values. The cross product uses real entries, and the determinant
 uses a cofactor sum. The certificate records operands of symbolic cross products and determinants
 when it can record the arithmetic that formed their entries. The independent checker verifies a
-rational rank witness from a nonzero minor and a set of independent null vectors.
+rational rank witness from a nonzero minor and independent null vectors. Formula matrices use
+scalar claims for a left inverse of the pivot columns and for the normalized null vectors.
 
 The sizes are fixed when a vector is made, and a mismatch is an error. There is no
 broadcasting, and no float entry.
@@ -19,7 +20,9 @@ from typing import Any, overload
 from totum.certificates import _determinant as _rational_determinant
 from totum.certificates import check_rank_certificate
 from totum.errors import ChemError
-from totum.prover import Scaled, Unknown, _formula
+from totum.evidence import STATED_ONLY, keep_shown, stating
+from totum.prover import Proof, Scaled, Shown, Unknown, _formula
+from totum.prover_motion import MatrixRank
 from totum.solver import _reduce as _row_reduce
 from totum.turns import Algebraic
 from totum.units import Quantity
@@ -490,28 +493,112 @@ def inverse(m: Matrix) -> Matrix:
     return found
 
 
-def rank(m: Matrix) -> int:
-    """The rank of a matrix of exact rational numbers, found by exact row reduction."""
-    _, _, pivots = _rational_reduction(m, "rank")
-    return len(pivots)
-
-
-def null_space(m: Matrix) -> tuple[Vector, ...]:
-    """A basis for the null space of a matrix of exact rational numbers.
-
-    Each returned vector `v` has `m @ v == vector(0, ...)`. The vectors are the free-column basis
-    from exact reduced row echelon form.
-    """
-    _, rows, pivots = _rational_reduction(m, "null_space")
-    free = [column for column in range(len(rows[0])) if column not in pivots]
-    basis: list[Vector] = []
+def _null_vectors(
+    rows: list[list[Any]], pivots: list[int], free: list[int], columns: int
+) -> list[list[Any]]:
+    """Set one free coordinate to one and solve for the pivot coordinates."""
+    vectors = []
     for column in free:
-        values = [Fraction(0)] * len(rows[0])
+        values: list[Any] = [Fraction(0)] * columns
         values[column] = Fraction(1)
         for row, pivot in enumerate(pivots):
             values[pivot] = -rows[row][column]
-        basis.append(Vector(values))
-    return tuple(basis)
+        vectors.append(values)
+    return vectors
+
+
+def _known_nonzero(value: Any) -> bool:
+    """Choose a pivot only if it is nonzero throughout the current proof context."""
+    return (value != 0).holds() if isinstance(value, Unknown) else value != 0
+
+
+def _rank_and_basis(
+    m: Matrix, action: str, *, basis_needed: bool = True
+) -> tuple[int, tuple[Vector, ...]]:
+    """Find pivots and a normalized kernel, checking formula results by multiplication."""
+    rows = _exact_rows(m, action, formulas=True)
+    height, width = m.shape
+    symbolic = any(isinstance(x, Unknown) for row in rows for x in row)
+    if symbolic:
+        if stating():
+            raise ChemError(STATED_ONLY)
+        # The right block records the linear combinations that give the pivot rows.
+        reduced = [row + [Fraction(i == j) for j in range(height)] for i, row in enumerate(rows)]
+        pivots = _row_reduce(reduced, columns=width, nonzero=_known_nonzero)
+    else:
+        reduced = rows
+        pivots = _row_reduce(reduced)
+        if not basis_needed:
+            return len(pivots), ()
+
+    free = [column for column in range(width) if column not in pivots]
+    basis = tuple(Vector(values) for values in _null_vectors(reduced, pivots, free, width))
+    if symbolic:
+        _prove_rank(m, action, reduced, pivots, basis)
+    return len(pivots), basis
+
+
+def _rank_formula(value: object) -> Unknown:
+    """Put exact rational entries and formulas in the same scalar representation."""
+    result = _formula(value)
+    assert result is not None
+    return result
+
+
+def _prove_rank(
+    m: Matrix,
+    action: str,
+    reduced: list[list[Any]],
+    pivots: list[int],
+    basis: tuple[Vector, ...],
+) -> None:
+    """Prove the two product identities and keep their operands for independent replay."""
+    _, width = m.shape
+    inverse_rows = tuple(tuple(row[width:]) for row in reduced[: len(pivots)])
+    gaps: list[Unknown] = []
+    if pivots:
+        pivot_columns = Matrix([row[j] for j in pivots] for row in m.rows)
+        product = Matrix(inverse_rows) @ pivot_columns
+        gaps.extend(
+            _rank_formula(value) - int(i == j)
+            for i, row in enumerate(product.rows)
+            for j, value in enumerate(row)
+        )
+    gaps.extend(_rank_formula(entry) for v in basis for entry in m @ v)
+    proofs: list[Proof] = []
+    for gap in gaps:
+        claim = gap == 0
+        proof = claim.proof()
+        if proof is None:
+            raise ChemError(
+                f"{action} cannot certify a fixed rank and kernel basis here; "
+                "give conditions on the entries in a with given(...) block"
+            )
+        proofs.append(proof)
+    keep_shown(
+        Shown(
+            "numbers",
+            proofs[0].given,
+            tuple(proof.claim for proof in proofs),
+            proofs=tuple(proofs),
+            matrix_rank=MatrixRank(
+                tuple(tuple(map(_rank_formula, row)) for row in m.rows),
+                tuple(pivots),
+                tuple(tuple(map(_rank_formula, row)) for row in inverse_rows),
+                tuple(tuple(map(_rank_formula, v)) for v in basis),
+            ),
+        )
+    )
+
+
+def rank(m: Matrix) -> int:
+    """The rank of an exact matrix, if the current givens suffice to certify it."""
+    return _rank_and_basis(m, "rank", basis_needed=False)[0]
+
+
+def null_space(m: Matrix) -> tuple[Vector, ...]:
+    """A normalized null basis of an exact matrix, valid throughout the current givens."""
+    return _rank_and_basis(m, "null_space")[1]
 
 
 def rank_certificate(m: Matrix) -> dict[str, Any]:
@@ -527,13 +614,7 @@ def rank_certificate(m: Matrix) -> dict[str, Any]:
     original, reduced, pivots = _rational_reduction(m, "rank_certificate")
     rank = len(pivots)
     free_columns = [column for column in range(column_count) if column not in pivots]
-    null_vectors: list[list[Fraction]] = []
-    for column in free_columns:
-        values = [Fraction(0)] * column_count
-        values[column] = Fraction(1)
-        for row, pivot in enumerate(pivots):
-            values[pivot] = -reduced[row][column]
-        null_vectors.append(values)
+    null_vectors = _null_vectors(reduced, pivots, free_columns, column_count)
     if rank:
         rows_by_pivot_column = [
             [original[row][column] for row in range(row_count)] for column in pivots
@@ -561,9 +642,9 @@ def rank_certificate(m: Matrix) -> dict[str, Any]:
 
 
 def left_kernel(m: Matrix) -> tuple[Vector, ...]:
-    """A basis of vectors `w` with `transpose(m) @ w == 0`, for rational matrices."""
+    """A basis of vectors `w` with `transpose(m) @ w == 0` throughout the current givens."""
     _real_matrix(m, "left_kernel")
-    return null_space(transpose(m))
+    return _rank_and_basis(transpose(m), "left_kernel")[1]
 
 
 def char_poly(m: Matrix) -> tuple[Any, ...]:

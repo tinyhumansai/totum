@@ -8,6 +8,8 @@ See the [gap audit](docs/research/gaps/README.md) for the dated capability audit
 - reactions checked for balance, and a solver that finds coefficients
 - stoichiometric simulation
 - theorems and assertions checked by exact computation
+- [ranks and kernels of formula matrices](docs/specs/vectors.md#rank-and-kernels-of-formula-matrices) with replayable matrix identities
+- [exact state formulas for linear motions](docs/specs/linear-motions.md) with supplied rational eigenvalues, including repeated roots, and Taylor bounds at rational times
 - a [searchable graph of laws](https://tinyhumansai.github.io/totum/derivations/), including those still awaiting classification
 - classified laws with named premises and [checked derivations](docs/specs/language/laws.md#core-derived-and-empirical-laws)
 - quantities with checked dimensions and named kinds, and programs that build on other programs
@@ -19,16 +21,19 @@ See the [gap audit](docs/research/gaps/README.md) for the dated capability audit
   runs out, nor does a cup of coffee cool past the room, that the speed of a sliding puck settles at some
   number, how far two nearby motions drift apart (Gronwall's inequality), definite integrals from an
   exhibited antiderivative (also with e to a power, and with a log, a division, or a root between ends where
-  each has a value), e to a power and the log of an unknown (the log only where it is above zero), a half-life with the exact log of 2, a power that is not a whole number, long proofs whose steps are checked to fit
+  each has a value), [polynomial changes of variable and exponential tails to positive infinity](docs/specs/integrals.md), e to a power and the log of an unknown (the log only where it is above zero), a half-life with the exact log of 2, a power that is not a whole number, long proofs whose steps are checked to fit
   together, and proofs that [take cases](docs/specs/cases.md) at an `if`. The search for a proof [uses signs, what
   is given as equal or as not zero, and squares of sums](docs/specs/every-case.md#what-the-search-finds). Each
   proof can be written to a file that [a small checker](docs/specs/certificates.md) goes through without the prover
+- [convergence to a named equilibrium](docs/specs/every-case/in-the-end.md#approach-a-named-equilibrium)
+  for bounded polynomial motions, including logistic growth and a finite-derivative case of LaSalle's principle
 - a [search](docs/specs/discovery.md) for what a motion never changes, which finds the energy, the spin, and the
   momentum of three bodies from the law of gravity, and for the reason why something lasts for ever
 - [every motion from a box](docs/specs/orbits.md) followed to a goal, with a bound on each error, such as three bodies
-  through a whole period of the figure of eight
+  through a whole period of the figure of eight. Both tubes and exact-start boxes support exponential, logarithmic, and reciprocal rates
 - [one motion from an exact start](docs/specs/flows.md) shown to exist, to be the only one, and to stay in
-  boxes for a whole time, with every box checked again by the small checker
+  boxes for a whole time, with every box checked again by the small checker. A [theorem example](docs/specs/language.md#examples-of-motion)
+  can check a `happens` goal at the endpoint or check a `settles` bound and direction over the run
 - [a motion that goes round for ever](docs/specs/rounds.md), shown from one turn: a stiff spring that is back
   exactly where it began, as it keeps its energy
 - [one method for every start](docs/specs/methods.md) that says how a motion ends, always stops, and is never wrong: for

@@ -207,6 +207,99 @@ def test_null_space_and_rank_of_a_stoichiometric_matrix() -> None:
     assert transpose(dependent_rows) @ left[0] == vector(0, 0)
 
 
+def test_null_space_of_a_symbolic_stoichiometric_matrix() -> None:
+    certified(
+        """\
+m = matrix([a, b, -2], [2 * a, 2 * b, -4], [0, 2, -1])
+
+@theorem
+def stoichiometric_balance():
+    with given(a != 0):
+        assert rank(m) == 2
+        right, = null_space(m)
+        left, = left_kernel(m)
+        assert right[2] == 1
+        assert left[1] == 1
+        assert m @ right == vector(0, 0, 0)
+        assert transpose(m) @ left == vector(0, 0, 0)
+        return show(right[0] * a == 2 - b / 2)
+"""
+    )
+
+
+def test_symbolic_rank_and_kernel_skip_a_pivot_that_may_vanish() -> None:
+    x = unknown("x")
+    m = matrix([x, 1])
+    assert rank(m) == 1
+    assert null_space(m) == (vector(1, -x),)
+    assert left_kernel(m) == ()
+
+
+def test_later_symbolic_pivots_can_expose_previously_skipped_columns() -> None:
+    x = unknown("x")
+    m = matrix([x, 1], [x + 1, 1])
+    assert rank(m) == 2
+    assert null_space(m) == ()
+
+
+@pytest.mark.parametrize(
+    ("field", "row", "column", "replacement", "message"),
+    [
+        ("left_inverse", 0, 0, [], "another matrix product"),
+        ("null_vectors", 0, 0, [], "another matrix product"),
+        ("null_vectors", 0, 1, [], "identity coordinates"),
+        ("matrix", 0, 1, [["3", []]], "another matrix product"),
+    ],
+)
+def test_symbolic_rank_certificate_recomputes_the_products(
+    field: str, row: int, column: int, replacement: list[Any], message: str
+) -> None:
+    data = certified(
+        """\
+@theorem
+def rank_one():
+    with given(x != 0):
+        return rank(matrix([x, 2])) == 1
+"""
+    )
+    (statement,) = data["statements"]
+    statement["matrix_rank"][field][row][column] = replacement
+    assert any(message in problem for problem in certificates.check(data).problems)
+
+
+def test_symbolic_rank_certificate_requires_the_pivot_inverse_to_exist() -> None:
+    data = certified(
+        """\
+@theorem
+def rank_one():
+    with given(x != 0):
+        return rank(matrix([x, 2])) == 1
+"""
+    )
+    (statement,) = data["statements"]
+    [(_, [words])] = certificates.check(data).theorems
+    assert words == ["given: x != 0", "so, matrix([x, 2]) has rank 1"]
+    # The first simplified scalar claim is 0 == 0 even at x = 0.
+    statement["proofs"][0] = [["sum", "==", [], []]]
+    assert any(
+        "operand may have no value" in problem for problem in certificates.check(data).problems
+    )
+
+
+def test_symbolic_rank_can_be_zero_under_a_given() -> None:
+    certified(
+        """\
+@theorem
+def zero_map():
+    with given(x == 0):
+        m = matrix([x, 0])
+        assert rank(m) == 0
+        assert null_space(m) == (vector(1, 0), vector(0, 1))
+        return show(x == 0)
+"""
+    )
+
+
 def test_rank_and_null_space_handle_zero_rows_and_full_rank() -> None:
     assert rank(matrix([0, 0, 0], [1, 2, 3])) == 1
     assert null_space(matrix([1, 0], [0, 1])) == ()
@@ -286,8 +379,10 @@ def test_char_poly_matches_determinant_at_exact_inputs() -> None:
     ("operation", "value", "message"),
     [
         (inverse, matrix([1, 2], [2, 4]), "nonsingular"),
-        (rank, matrix([unknown("x")]), "exact rational"),
-        (null_space, matrix([unknown("x")]), "exact rational"),
+        (rank, matrix([unknown("x")]), "cannot certify a fixed rank"),
+        (null_space, matrix([unknown("x")]), "cannot certify a fixed rank"),
+        (left_kernel, matrix([unknown("x")]), "cannot certify a fixed rank"),
+        (rank, matrix([quantity("1 m")]), "exact numbers or formulas"),
         (char_poly, matrix([quantity("1 m")]), "exact numbers or formulas"),
     ],
 )

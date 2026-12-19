@@ -107,7 +107,7 @@ def it():
     assert not certificates.check(data).problems
 
 
-def test_integral_of_exp_times_sine_is_replayed_from_its_antiderivative() -> None:
+def test_integral_of_exp_times_sine() -> None:
     data = _written(
         """
 t, a = angle("t"), angle("a")
@@ -528,3 +528,18 @@ def it():
     statement, _, _ = _parts(data)
     # The cosine of the angle in the antiderivative, and the cosine at the ends.
     assert sum("cos" in atom for atom in statement["atoms"]) == 2
+
+
+def test_adjacent_integrals_of_exp_times_sine_add() -> None:
+    data = _written("""
+t, a, b = angle("t"), angle("a"), angle("b")
+F = -exp(-t) * (sin(t) + cos(t)) / 2
+whole = integral(F, [(t, 1)], by=t, start=0, end=b)
+left = integral(F, [(t, 1)], by=t, start=0, end=a)
+right = integral(F, [(t, 1)], by=t, start=a, end=b)
+
+@theorem
+def it():
+    return show(whole == left + right)
+""")
+    assert not certificates.check(data).problems

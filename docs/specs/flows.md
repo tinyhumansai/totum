@@ -35,11 +35,9 @@ know that. It follows the motion in boxes, and the checker works every box out a
 | `encloses(rates, start, time, goal=[...], always=[...], digits=12, steps=1)` | shows that the motion exists, is the only one from `start` for the whole `time`, meets `always` at every moment from 0, and meets `goal` at the end |
 | `enclosure(rates, start, time, of=[...], digits=12, steps=1)` | gives claims for `goal`, as bounds of each formula in `of` at the end. It shows nothing by itself |
 
-- `rates` is as for [`lasts`](every-case.md), and each is a polynomial: sums and products of unknowns and
-  exact numbers. No division, no root, no integral. Nor one that cancelled: with `given(x >= 0)`,
-  `0 * sqrt(x) - 1` has no value below zero, and is refused with "a rate is a polynomial here, with no division
-  or root; one was made with sqrt(x), which is not in it now, but has a value only where x is not below zero, so
-  write it without that".
+- `rates` is as for [`lasts`](every-case.md) and takes sums, products, divisions, `exp`, and `log`.
+  To write a division or log, establish its domain, for example with `given(x > 0)` around `log(x)`.
+  The checker establishes the domain again in every box, including for a log or denominator that cancels.
 - `start` has one claim `x == number` for each unknown. An unknown that has no rate never changes, and needs one too.
   It is not a box. For a box of starts, use [`reaches`](orbits.md). What is given, and what each unknown is
   `above`, has to be true there, or the theorem is about no motion.
@@ -80,7 +78,7 @@ moves.
    rate in each unknown, over `B`, the checker asks that `h L < 1`. The mean value theorem makes each rate change by at
    most `L` times the largest change of a place, so the map shrinks distances by `h L`. By Banach's fixed point
    theorem there is one fixed path, and it is a solution. It is in `B` for the whole step.
-4. No other solution starts there. A polynomial is smooth, so two solutions that meet are the same from there on.
+4. The rates are smooth where defined, so two solutions that meet are the same from there on.
    So the one solution through the start exists to the end of the steps, and the sum of the times has to be the
    `time` that the statement says.
 5. The end. At the end of a step the path is in `y + h F`, and also in `y + h (rate at y) + h^2 / 2 G`, where `G`
@@ -92,6 +90,11 @@ moves.
    than the true range, so a true claim that is finer than the boxes is refused.
 
 All numbers in the file are exact fractions, as strings. A float, `1e3`, or a fraction with a zero below is refused.
+
+For each step box, the checker encloses every reciprocal, exponential, and log in the rates and
+their arguments. Reciprocals use the interval endpoints, and monotonicity reduces the other two
+to rational series bounds at the endpoints. The checker uses the chain rule to bound the slopes
+for the Picard step and the change of each rate for the second-order endpoint.
 
 ## Limits
 
@@ -105,7 +108,11 @@ All numbers in the file are exact fractions, as strings. A float, `1e3`, or a fr
 - The boxes are not Taylor models. The end of a step is of the second order in `h`, and the boxes lose accuracy
   to the wrapping effect of intervals. The spring above needs 100 steps for four digits, and 1000 for six. For a box
   of starts, or for many digits, `reaches` is better.
-- Polynomial laws only. A root, a division, or a sine has to be written with more unknowns, as for `reaches`.
+- Rate boxes must keep every log argument positive and every denominator away from zero.
+  The checker can refuse a step if its box is too wide to establish these conditions.
+  It accepts exponential arguments up to 1024. Its scalar series bounds round outward on a grid
+  of size 2⁻⁹⁶, separately from the grid for state boxes. Roots with a restricted domain, waves,
+  and integrals are unsupported in rates. Bounds in `goal`, `always`, and `of` take polynomials.
 - No collision. A motion that goes off to infinity in the time, or that gets too wide to follow, is refused, with
   "no step could be followed".
 - Not in the time between. The claims of `always` are about boxes. They say where the motion is, and not when it

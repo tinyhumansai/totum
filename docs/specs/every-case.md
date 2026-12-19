@@ -62,6 +62,7 @@ bodies keep their energy, whatever they weigh and wherever they are.
 | `eventually(goal, rates, by=..., throughout=[...])` | [`happens` with the distance to the goal as what counts down](every-case/in-the-end.md#when-the-goal-itself-counts-down-eventually), which falls at a fixed rate `by` above zero while the goal is not met |
 | `hits(level, rates, rising_by=..., clock=..., deadline=...)` | [a first hit](first-hits.md): what starts below zero comes to zero, and by when |
 | `settles(formula, rates, at=w, within=e, never_below=...)` | [what never rises and has a floor](every-case/in-the-end.md#what-it-settles-at) comes as near as you like to one number `w` |
+| `settles_at(formula, rates, at=[...], within=e, lyapunov=V, box=[...], always=[...])` | [a bounded polynomial motion approaches a named equilibrium](every-case/in-the-end.md#approach-a-named-equilibrium) |
 | `joined([a, b], rates, start=[...], always=[...])` | [theorems about one motion, put together](every-case/joining.md), with each join checked |
 | `comes_back(theorem, rates, clock=t)` | [a motion that is back where it began](rounds.md) goes round for ever |
 | `tells(rates, start=[...], endings=[...], method=...)` | [one method](methods.md) says how a motion ends, for every exact start, and always stops |
@@ -93,14 +94,14 @@ x, y = unknown("x"), unknown("y")
 margin = unknown("margin", above=0)
 
 
-@theorem
+@theorem(example=[x == 1, y == 2, margin == 1])
 def every_positive_margin():
     with stated("x is at most y plus every positive margin"):
         with given(margin > 0):
             return show(x <= y + margin)
 
 
-@theorem
+@theorem(example=[x == 1, y == 2, margin == 1])
 def x_is_at_most_y():
     if x > y:
         half_gap = (x - y) / 2
@@ -109,8 +110,9 @@ def x_is_at_most_y():
 ```
 
 The first theorem is an open premise, not a proved fact. The second theorem is therefore checked conditionally: its
-certificate says that `x <= y` follows if the premise holds. This composition does not identify the limit of a
-motion proved by `settles`; each margin for a motion can have its own end time, and the motion may stop first.
+certificate says that `x <= y` follows if the premise holds. For motions,
+[`settles_at`](every-case/in-the-end.md#approach-a-named-equilibrium) first proves continuation and
+convergence. Its `at_limit` passes a closed polynomial comparison to the point approached.
 
 Checking the file writes the derivation, then runs the independent checker. It reports:
 

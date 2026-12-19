@@ -3,6 +3,8 @@
 - **Status:** Accepted
 - **Date:** 2026-12-14
 
+[ADR 88](0088-check-elementary-rates-in-motions.md) extends the rates to division, exponential, and log.
+
 ## Context
 
 Totum could not say, for a differential equation `x' = f(x)`, that a solution exists on an interval of times,

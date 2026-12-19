@@ -39,6 +39,7 @@ from totum.evidence import (
     use_theorem,
 )
 from totum.fitting import fit as fit
+from totum.flows import _check_motion_example
 from totum.flows import encloses as encloses
 from totum.flows import enclosure as enclosure
 from totum.functions import atan as atan
@@ -73,15 +74,18 @@ from totum.prover import (
     Unknown,
     Usable,
     _as_claims,
+    _case_for_example,
     _instance_counterexample,
     _unknown_evidence,
 )
 from totum.prover import Motion as Motion
 from totum.prover import greatest as greatest
 from totum.prover import integral as integral
+from totum.prover import integral_substitution as integral_substitution
 from totum.prover import least as least
 from totum.prover import motion as motion
 from totum.prover import show as show
+from totum.prover_motion import Shown
 from totum.roots import root_between as root_between
 from totum.sequences import dna as dna
 from totum.sequences import protein as protein
@@ -361,7 +365,7 @@ class Theorem(Usable):
     statement: str
     evidence: Evidence
     shown: tuple[object, ...] = field(default=(), compare=False, repr=False)
-    """What `show`, `lasts`, `gronwall`, `happens`, `settles`, `joined` showed in it."""
+    """The checked statements made by `show` and the rules for motions."""
     instance_checked: bool = field(default=False, compare=False, repr=False)
     """That an exact example checked a goal; this does not stand in for a proof."""
 
@@ -429,17 +433,22 @@ class stated:  # A word of the language, written in lower case as the others are
 
 
 @overload
-def theorem(claim: Callable[[], bool], *, example: Iterable[object] = ()) -> Theorem: ...
+def theorem(
+    claim: Callable[[], bool], *, example: Iterable[object] = (), example_time: object = None
+) -> Theorem: ...
 
 
 @overload
 def theorem(
-    claim: None = None, *, example: Iterable[object] = ()
+    claim: None = None, *, example: Iterable[object] = (), example_time: object = None
 ) -> Callable[[Callable[[], bool]], Theorem]: ...
 
 
 def theorem(
-    claim: Callable[[], bool] | None = None, *, example: Iterable[object] = ()
+    claim: Callable[[], bool] | None = None,
+    *,
+    example: Iterable[object] = (),
+    example_time: object = None,
 ) -> Theorem | Callable[[Callable[[], bool]], Theorem]:
     """Check a claim, raising `TheoremError` unless it returns `True`.
 
@@ -454,8 +463,14 @@ def theorem(
         def two_is_above_one():
             with stated("x is above 1"):
                 return show(x > 1)
+
+    For `happens` or `settles`, `example_time` gives the duration of a verified run from
+    the exact start. `happens` checks its goal at the end. `settles` checks the direction
+    of change and the floor or ceiling over the run.
     """
     examples = _as_claims(example, "example")
+    if example_time is not None and not examples:
+        raise ChemError("`example_time` needs an exact start in `example`")
 
     def check(function: Callable[[], bool]) -> Theorem:
         name, body = getattr(function, "__name__", repr(function)), body_of(function)
@@ -477,8 +492,24 @@ def theorem(
             function, shown, declarations, frozenset(evidence.fixed_unknowns)
         )
         checked = False
+        ran_motion = False
         if examples:
             for statement in shown:
+                if isinstance(statement, Shown) and statement.rule in {"happens", "settles"}:
+                    premises = (*statement.given, *statement.example_start, *statement.throughout)
+                    case = _case_for_example(examples, premises)
+                    if case is None:
+                        continue
+                    if example_time is None:
+                        raise ChemError(
+                            f"theorem '{name}' needs `example_time` for a {statement.rule} example"
+                        )
+                    try:
+                        _check_motion_example(statement, case, example_time)
+                    except ChemError as error:
+                        raise ChemError(f"theorem '{name}' motion example: {error}") from error
+                    ran_motion = checked = True
+                    continue
                 givens = getattr(statement, "given", ())
                 goals = (*getattr(statement, "always", ()), *getattr(statement, "goal", ()))
                 motion = getattr(statement, "rates", None) is not None
@@ -507,6 +538,8 @@ def theorem(
                 raise ChemError(
                     f"theorem example {examples!r} does not meet any path's givens in '{name}'"
                 )
+        if example_time is not None and not ran_motion:
+            raise ChemError("`example_time` is for an example of `happens` or `settles`")
         if not shown and _speaks_of_unknowns(function):
             raise ChemError(
                 f"theorem '{name}' speaks of unknowns, or of a word that proves, "
@@ -536,6 +569,7 @@ _PROVING = (
     "hits",
     "returns",
     "settles",
+    "settles_at",
     "reaches",
     "encloses",
     "eventually",

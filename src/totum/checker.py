@@ -88,6 +88,17 @@ class Result:
         return [*self.assertions, *(theorem.evidence for theorem in self.theorems)]
 
     @property
+    def checks_no_claim(self) -> bool:
+        """Whether theorems exist but none is finished and no instance or assertion passed."""
+        return (
+            bool(self.theorems)
+            and not self.assertions
+            and all(
+                theorem.evidence.sorry and not theorem.instance_checked for theorem in self.theorems
+            )
+        )
+
+    @property
     def unproved(self) -> list[Sorry]:
         """Every step missing here, or in a theorem from elsewhere that a claim here uses."""
         relied = (gap for evidence in self.evidence for gap in evidence.sorry)

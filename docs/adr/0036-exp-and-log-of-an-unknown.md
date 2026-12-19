@@ -77,8 +77,8 @@ the same by `exp_add`, and by nothing else.
 
 Where something is not covered, the checker refuses and does not guess:
 
-- An atom of the kind `exp` or `log` in a `reaches` statement is refused, as a tube holds only roots and
-  one over something.
+- [ADR 88](0088-check-elementary-rates-in-motions.md) adds bounds for these atoms in `reaches`
+  and `encloses`.
 - `use` with an `exp` or `log` atom in the other statement is refused, as such an atom is not put in for another
   value yet. The prover refuses to put one in for another name, and in `repeats` and `each_n`. In the checker,
   `kept`, `each_n`, and the unknowns of a motion read only unknowns, so they refuse an atom of these kinds.
@@ -116,7 +116,6 @@ They include a log of `x - 1` for which only `x > 0` is shown, a log with `x >= 
 
 - Putting an `exp` or `log` atom in for another name, and using it in another theorem. Both would carry
   its declaration through `use`, as the integral does.
-- `exp` and `log` in `reaches`, with a tube for each.
 - Laws that the search does not make names for: `exp(x + y)` from `exp(x)` and `exp(y)` where it is not in the claim.
   [ADR 59](0059-a-name-for-e-to-the-power-zero.md) makes the first of these names, e to the power 0, so that
   `exp(x) * exp(-x) == 1` is found. [ADR 55](0055-names-that-the-laws-of-e-and-log-need.md) makes the rest:

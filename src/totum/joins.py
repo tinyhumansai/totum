@@ -122,8 +122,8 @@ def joined(
     """Put theorems together to one about a motion, and check that each builds on those before it.
 
     `rates` says how the unknowns change, as in `lasts`. `theorems` are gone through in the order
-    given. Each may be one that used `show`, `lasts`, `happens`, `settles`, `joined`, or
-    `encloses`, and `theorem.where([(x, r - a)])` puts formulas in for its unknowns. For each,
+    given. Each uses `show`, `lasts`, `happens`, `settles`, `settles_at`, `joined`, or `encloses`.
+    Use `theorem.where([(x, r - a)])` to put formulas in for its unknowns. For each theorem,
     this shows that:
 
     - its unknowns change here as they do there, and what it takes as fixed is fixed here,
