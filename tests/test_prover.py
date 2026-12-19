@@ -860,13 +860,25 @@ def test_a_step_that_does_not_keep_the_invariant_is_refused() -> None:
         ),
         (
             "with given(top > 0):\n    return show(h >= 0, using=[floor])",
-            "holds after any number of steps, and not for every number. Use it in `repeats`",
+            "theorem 'floor' does not fit here: cannot show 'r >= 0' here, and it was given",
         ),
     ],
 )
 def test_an_earlier_invariant_has_to_fit(body: str, message: str) -> None:
     [problem] = invariant_problems(body)
     assert message in problem
+
+
+def test_an_invariant_gives_a_number_claim_only_at_the_first_step() -> None:
+    """`show` takes what `repeats` keeps with the starting formulas put in, and not for any h.
+
+    The invariant says h >= 0 after any number of steps, where h starts at r * top. So r * top >= 0
+    follows from it, and h >= 0 for an h that nothing ties to the steps does not.
+    """
+    given = "with given(top > 0, r >= 0, r < 1):\n    "
+    assert invariant_problems(given + "return show(r * top >= 0, using=[floor])") == []
+    [problem] = invariant_problems(given + "return show(h >= 0, using=[floor])")
+    assert "'h >= 0' does not hold in every case: it fails for h = -1000" in problem
 
 
 def test_an_earlier_invariant_has_to_be_plain() -> None:
