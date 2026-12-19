@@ -36,7 +36,7 @@ src/totum/
 ├── units.py        # quantities with units, and bounds on their error
 ├── fitting.py      # records the data an already fitted formula used
 ├── tables.py       # reads tabular measurements, their units, and their sources
-├── given.pyi       # editor types for the names supplied to every program
+├── prelude.pyi     # editor types for the names supplied to every program
 ├── evidence.py     # what each claim rests on: measurements, agreement, steps in time, ...
 ├── balls.py        # whole-number arithmetic on those bounds
 ├── amplitudes.py   # complex quantum amplitudes

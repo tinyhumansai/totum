@@ -162,9 +162,8 @@ An `integral` is for a narrow set of formulas, and the page on integrals gives t
 
 ## The checker and Python
 
-- A program is checked by `totum`, which gives it Totum's names. `python file.totum.py` does not, unless the
-  program starts with `from totum import *`. Ruff and editors cannot see the given names either, so a misspelt one
-  is found when the checker runs the program. See [the command](../command.md).
+- The `totum` command gives a program its names. For Python, Ruff, and editors, add
+  `from totum.prelude import *`. See [the command](../command.md#let-your-editor-know-the-names).
 - `--evidence` records imported modules while a program runs, including modules imported with
   `__import__` and modules reached through `use`. The allowed standard-library roots are `array`, `bisect`,
   `collections`, `copy`, `dataclasses`, `fractions`, `functools`, `itertools`, `operator`, `textwrap`, `types`,

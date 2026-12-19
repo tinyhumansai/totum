@@ -236,10 +236,10 @@ Totum gives every program its names automatically. Editors and type checkers can
 so add this import at the top when you want their help:
 
 ```py
-from totum.given import *
+from totum.prelude import *
 ```
 
-`totum.given` has a type stub for every name Totum gives to a program. Ruff can then report misspelled names
+`totum.prelude` has a type stub for every name Totum gives to a program. Ruff can then report misspelled names
 while allowing the intended star import:
 
 ```toml
