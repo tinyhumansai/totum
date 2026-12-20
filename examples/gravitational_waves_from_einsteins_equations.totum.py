@@ -53,12 +53,12 @@ def a_plus_ripple_is_a_vacuum_wave():
 #
 #     Lorenz-gauge vacuum ripples obey a wave equation at speed c.
 #     The two polarizations are plus and cross.
-#     For an isolated conserved source, mass monopole and dipole radiation vanish at this order.
+#     A conserved source balances its mass and dipole at each event; integrated over a box
+#     (not checked here), no monopole or dipole radiation follows at this order.
 @main
 def predict_gravitational_waves():
     """Report the vacuum wave and the first two source moments."""
     print("Lorenz-gauge vacuum ripples obey a wave equation at speed c.")
     print("The two polarizations are plus and cross.")
-    print(
-        "For an isolated conserved source, mass monopole and dipole radiation vanish at this order."
-    )
+    print("A conserved source balances its mass and dipole at each event; integrated over a box")
+    print("(not checked here), no monopole or dipole radiation follows at this order.")
