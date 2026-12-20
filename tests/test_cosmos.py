@@ -1950,7 +1950,7 @@ def test_exact_curvature_agrees_with_linear_gravity_for_every_ripple(
         linear_gravity_components(
             linear_gravity_proofs, "exact_riemann_has_the_linear_curvature_of_every_ripple"
         )
-        == 1 + 16 + 16 + 2 * 21
+        == 1 + 3 * 16 + 2 * 256 + 3 * 21
     )
     assert (
         linear_gravity_components(
