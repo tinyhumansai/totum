@@ -36,6 +36,7 @@ record what was tried, what worked, where it stopped, and why.
 | [`quantum-computing/`](quantum-computing/README.md) | States, operators, measurement: QASM, Silq, verified quantum, exact amplitudes |
 | [`biology/`](biology/README.md) | Sequence to cell to phenotype: SBOL, SBML, whole-cell models, disease maps |
 | [Classic black hole and gravitational wave papers](gravity/papers.md) | The checked theorems, their premises, and the remaining gaps |
+| [The tide of a far body on a close pair](gravity/far-body-tides.md) | A design note: the multipole laws of a far body's tide, its averaged form, what each is checked against, and where it stops |
 | [`coverage/`](coverage/README.md) | What the library says against what is known: an audit, with the gaps in order |
 | [`formal-science/`](formal-science/README.md) | Proving it: PhysLean, Lean and Isabelle physics, verified numerics |
 | [`competitors/`](competitors/README.md) | Programs that discover things, how often they are right, and where Totum could: with a catalogue of 348 programs |

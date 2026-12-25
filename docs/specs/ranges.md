@@ -49,6 +49,9 @@ Each reduction was compared with the raw physics it replaces and differed by at 
 | `lumped_lc_coefficient` | `guided_waves` | Evaluate a transfer coefficient of the distributed harmonic telegrapher solution. | 0.006 | Positive length, frequency, L, and C with electrical length at most 1/10 radian. The entry is a (row, column) pair of integers from 0 to 1. |
 | `midpoint_by_action` | `fixed_energy_paths` | Read x at the symmetry crossing y = 0 on the exact Newton arc. | 0.01 | The stated dimensionless harmonic or Kepler arc between z = -1/7 and z = 1/7. |
 | `two_body_period` | `orbits` | Let two bodies pull on each other, step by step, and time them from closest to furthest. | 0.0001 | The eccentricity is at most 0.9, and the orbit is over 1000 times larger than pull / c^2. |
+| `potential_to_fourth_order` | `far_body_tides` | Find both distances from their squares, and add up Newton's potential of each member. | 0.0005 | The share is between 0 and 1, along is no longer than the pair is wide, and the far body is at least four times as far from the pair's centre as the pair is wide. |
+| `averaged_energy` | `three_body_secular` | Put the inner body at 6 points of its orbit and the far body at 4 points of its circle, and average the quadrupole term of far_body_tides over all 24 pairs, each inner point weighted by the time spent there. | 1e-12 | The eccentricity is that of a closed orbit, from 0 below 1, and the tilt is a cosine, from -1 to 1. |
+| `one_orbit_mean` | `three_body_secular` | Put the inner body at 6 points of its orbit, even in its eccentric anomaly and weighted by the time spent there, and average the quadrupole term of far_body_tides about the axis. | 1e-12 | The eccentricity is that of a closed orbit, from 0 below 1, and the tilt is a cosine, from -1 to 1. |
 | `vibration_period` | `oscillations` | Join two bodies by a spring, stretch it by a tenth, let go, and time a quarter swing. | 1e-05 | Always. |
 | `pendulum_period` | `oscillations` | Let go of the bob and follow it along its arc, step by step, until it hangs straight down. | 1e-05 | The pendulum swings to each side, by less than half a turn. |
 | `spring_energy_at_turn` | `rubbing` | Let go of a mass on a spring, pulled out by `reach` and held back by drag, and follow it step by step until its speed has changed sign `turns` times, and give the energy of the spring. | 1e-06 | The damping is above zero and below the critical value, and the mass turns back between one and ten times. |
@@ -203,11 +206,7 @@ These laws compute their own ranges and refuse cases outside them. Tests check t
 
 See the [gravity ranges](ranges/gravity.md) for linearised curvature, [pure-gauge and Lorenz-gauge waves](ranges/gravity.md#linearised-gauge-and-waves), [vacuum plane waves and ring strain](ranges/gravity.md#vacuum-plane-waves), [source moments and quadrupole radiation](ranges/gravity.md#source-moments-and-quadrupole-radiation), metric pull-back, spherical trapping, null focusing, and the assumptions of the horizon area law. See the [plane-interface ranges](ranges/dielectrics.md) for evanescent waves, thin films, skin depth, and images.
 
-See the [astronomy ranges](ranges/astronomy.md) for stars and compact stars.
-
-See the [information ranges](ranges/information.md) for entanglement, circuits, and stabilizer tables.
-
-See the [particle ranges](ranges/particles.md) for quarks, neutrino flight, and lepton decay.
+See the [astronomy ranges](ranges/astronomy.md) for stars and compact stars. See the [information ranges](ranges/information.md) for entanglement, circuits, and stabilizer tables. See the [particle ranges](ranges/particles.md) for quarks, neutrino flight, and lepton decay.
 
 See the [chemistry ranges](ranges/chemistry.md) for acids, equilibrium, rates, molecules, spectra, and orbitals.
 

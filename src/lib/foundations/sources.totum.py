@@ -2041,3 +2041,11 @@ source(
     year=2005,
     doi="10.1016/j.physletb.2005.04.032",
 )
+
+source(
+    "espenak-moon-orbit",
+    "Espenak, Eclipses and the Moon's Orbit, NASA Goddard Space Flight Center: the sidereal "
+    "month of 27.32166 days, the anomalistic month of 27.55455 days, and 8.85 years for the line "
+    "of apsides to go round",
+    url="https://eclipse.gsfc.nasa.gov/SEhelp/moonorbit.html",
+)

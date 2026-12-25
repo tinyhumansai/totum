@@ -25,6 +25,7 @@ _curved = use("curved_spacetime")
 _moving = use("moving_bodies")
 _orbits = use("orbits")
 _em = use("electromagnetism")
+_secular = use("three_body_secular")
 
 # The Sun, a day, and a century of 36525 days, and a degree and an arcsecond as
 # angles.
@@ -328,6 +329,33 @@ def the_sun_pulls_harder_on_the_moon_than_the_earth_does():
     # The Sun's pull at 1 au, over the Earth's pull at the Moon's distance.
     by_sun = _sun.pull / quantity("1 au") ** 2
     return 2 < by_sun / (_orbits.earth.pull / moon.half_length**2) < exact("2.3")
+
+
+# The Moon's anomalistic month, from one closest approach to the next, as Espenak (NASA GSFC) gives
+# it, to its last digit.
+moon_anomalistic_month = measured("27.55455(1) day", "espenak-moon-orbit")
+
+
+@theorem
+def at_first_order_the_moons_perigee_turns_half_as_fast_as_it_does():
+    """The averaged tide of the Sun turns the Moon's perigee half as fast as it is seen to turn.
+
+    For a round orbit in the outer plane, eta = h = 1, the closest point turns at omega' + Omega' =
+    kappa (Phi_eta + Phi_h) = 6 kappa, with the slopes and the pace kappa of `three_body_secular`.
+    With the Sun far heavier than the Earth and the Moon, 8 kappa / n is (n_sun / n)^2 to a part in
+    300,000, so the turn per month is (3/4) m^2, with m the Moon's month over the sidereal year of
+    `orbits` (NASA Earth Fact Sheet): 0.0042 of a turn. The perigee is seen to turn 1 - (month /
+    anomalistic month) = 0.0084 of a turn each month, once in 8.85 years. The outer orbit is taken
+    as round; the Earth's eccentricity would add 0.04 per cent. Nature disagrees with the first
+    order by a factor of two, as Newton found and Clairaut explained in 1749: the Sun is not far
+    enough for it. The next orders of m, which the library does not have, make up the rest.
+    """
+    month, year = moon.month, _orbits.earth_sidereal_year
+    slopes = _secular.spin_slope(1, 1, 0) + _secular.node_slope(1, 1, 0)
+    first_order = (month / year) ** 2 * slopes / 8
+    seen = 1 - month / moon_anomalistic_month
+    share = first_order / seen
+    return slopes == 6 and exact("0.49") < share.least and share.most < exact("0.50")
 
 
 @theorem

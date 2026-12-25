@@ -2,7 +2,8 @@
 
 Nothing here knows about orbits, springs, or any other pattern. Each body feels a force from
 every other one, and Newton's second law says how its speed changes. Patterns come out of that,
-and the formulas of other programs are held against them.
+and the formulas of other programs are held against them. The energy gravity stores in a group,
+pair by pair, is added up here from `mechanics.pair_energy`.
 
 Time is cut into steps, so a path is an estimate. Its bounds cover only the arithmetic, and not
 the size of the steps. Halving the steps makes the path about four times better.
@@ -164,8 +165,30 @@ def follow_closely(bodies, push, pace):
 
 
 def energy_of_motion(bodies):
-    """The energy of motion of all the bodies together."""
-    return sum(one.mass * v**2 / 2 for one in bodies for v in one.velocity)
+    """The energy of motion of all the bodies together: `mechanics.motion_energy` of each."""
+    return sum(_mechanics.motion_energy(one.mass, one.velocity) for one in bodies)
+
+
+def energy_of_gravity(bodies, strength):
+    """The energy that gravity stores among all the bodies: `mechanics.pair_energy` of each pair.
+
+    The distance of each pair is the root of the sum of the squares of the differences of their
+    places, so no two bodies may be at the same place. A mass that is surely below zero is refused,
+    even for a body with no other to pair with, as `mechanics.motion_energy` refuses it.
+    """
+    for one in bodies:
+        if _mechanics.surely_negative(one.mass):
+            raise ChemError(f"the mass of a body is not below zero, not {one.mass}")
+    return sum(
+        _mechanics.pair_energy(
+            strength,
+            a.mass,
+            b.mass,
+            1 / sqrt(sum((x - y) ** 2 for x, y in zip(a.place, b.place, strict=True))),
+        )
+        for i, a in enumerate(bodies)
+        for b in bodies[i + 1 :]
+    )
 
 
 def _state(bodies, push, step, steps):
@@ -228,18 +251,8 @@ def smaller_steps_are_four_times_better_when_halved():
     push = gravity(_G)
 
     def energy(bodies):
-        """All the energy: of motion, less G m m / r for each pair, which
-        gravity stores.
-        """
-        stored = sum(
-            _G
-            * a.mass
-            * b.mass
-            / sqrt(sum((x - y) ** 2 for x, y in zip(a.place, b.place, strict=True)))
-            for i, a in enumerate(bodies)
-            for b in bodies[i + 1 :]
-        )
-        return energy_of_motion(bodies) - stored
+        """All the energy: of motion, and what gravity stores, -G m m / r for each pair."""
+        return energy_of_motion(bodies) + energy_of_gravity(bodies, _G)
 
     start = energy(_three)
 
@@ -249,6 +262,25 @@ def smaller_steps_are_four_times_better_when_halved():
         abs(energy(_state(_three, push, quantity("1 s") / n, n)) - start) for n in (50, 100)
     )
     return 3 < coarse / fine < 5
+
+
+@theorem
+def two_bodies_on_a_circle_store_minus_twice_their_energy_of_motion():
+    """Two equal bodies that circle their centre store -2 times their energy of motion (the virial).
+
+    For a pull that falls as the distance squared, a circular orbit has 2 K + U = 0. Here two bodies
+    of 1 kg, 1 m apart, each go round at the speed that their pull alone keeps on the circle, with
+    G of 1 m^3 kg^-1 s^-2: each needs m v^2 / (d / 2) = G m^2 / d^2, so v^2 = G m / (2 d).
+    """
+    mass_, speed = quantity("1 kg"), sqrt(_G * quantity("1 kg") / (2 * _metre))
+    pair = [
+        body(mass_, [0 * _metre, -_metre / 2], [speed, 0 * speed]),
+        body(mass_, [0 * _metre, _metre / 2], [-speed, 0 * speed]),
+    ]
+    motion_, stored = energy_of_motion(pair), energy_of_gravity(pair, _G)
+    return agrees(2 * motion_ + stored, 0 * stored) and agrees(
+        stored, _mechanics.pair_energy(_G, mass_, mass_, 1 / _metre)
+    )
 
 
 @theorem
