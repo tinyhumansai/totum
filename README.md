@@ -251,7 +251,7 @@ What follows from a law is checked, but the law itself is a statement of what pe
 `totum --evidence` shows which measurements and sources each theorem rests on.
 
 You need not trust the prover either. `totum --proofs proofs.json burn.totum.py` writes proofs down,
-and a [second, much simpler checker](https://github.com/tinyhumansai/totum/blob/main/docs/specs/certificates.md) that shares no code with the
+and a [second checker](https://github.com/tinyhumansai/totum/blob/main/docs/specs/certificates.md) that shares no code with the
 prover goes through them again. It covers claims for every case and other proofs with written steps,
 not every exact calculation.
 

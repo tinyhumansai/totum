@@ -25,10 +25,10 @@ function snippet(file, heading) {
 }
 
 // Keep one interpreter per runtime, as the worker does. The Bell example pays
-// for the first use of qubits; the README pays for quantum_algorithms and limits.
+// for the first use of qubits; the README pays for quantum_algorithms.
 // Learn links to quantum_algorithms; its runnable example in that section is the Bell pair.
 // Node 22 measured about 3 ms for turn, 670 ms for OpenQASM with cold qubits,
-// 2350 ms for the README with cold quantum_algorithms and limits, 20 ms for
+// 1150 ms for the README with cold quantum_algorithms, 20 ms for
 // the warm Learn example, and 180 ms for the full state. Allow about 3–4 times
 // the cost of the larger checks on shared runners, and 150 ms for the short ones.
 // The limits cover the driver call, including first-use library checks.
@@ -49,7 +49,7 @@ assert phase + turn(2 / 3) == -1
   ],
   [
     "README qubits and quantum_algorithms",
-    7500,
+    4500,
     snippet("README.md", "### Qubits"),
   ],
   ["Learn Bell pair", 150, snippet("docs/learn.md", "## Entangle two qubits")],
