@@ -95,7 +95,9 @@ If you work with a coding agent, `totum --llms` prints a guide to the whole lang
 
 ## What you can do with it
 
-Each program below runs as it is. Paste one into the [playground](https://tinyhumansai.github.io/totum/play/) and change it.
+Each program below runs as it is, so paste one into the
+[playground](https://tinyhumansai.github.io/totum/play/) and change it. The one about oxygen takes most of
+a minute on a laptop, so run that with the command.
 
 ### Calculate with units
 
@@ -125,8 +127,8 @@ light? This proves that it never does, at any pair of speeds:
 ```python totum
 spacetime = use("spacetime")
 c = use("constants").speed_of_light
-# The speed of the bullet on the train, and of the train on the ground. Nobody has chosen them.
-bullet, train = unknown("u", "m/s"), unknown("v", "m/s")
+bullet = unknown("u", "m/s", role="parameter", description="speed of the bullet on the train")
+train = unknown("v", "m/s", role="parameter", description="speed of the train on the ground")
 
 
 @theorem
@@ -159,7 +161,7 @@ assert later.before(quantity("2 s")) == start
 ```
 
 Totum can also prove things about a motion, such as that it
-[stays in a region for a whole time](https://github.com/tinyhumansai/totum/blob/main/docs/specs/orbits.md) or
+[stays in a region for a whole time](https://github.com/tinyhumansai/totum/blob/main/docs/specs/flows.md) or
 [goes round forever](https://github.com/tinyhumansai/totum/blob/main/docs/specs/rounds.md).
 
 ### Build molecules from nuclei and electrons
@@ -250,7 +252,7 @@ if it cannot decide a claim, the claim fails.
 What follows from a law is checked, but the law itself is a statement of what people have found.
 `totum --evidence` shows which measurements and sources each theorem rests on.
 
-You need not trust the prover either. `totum --proofs proofs.json burn.totum.py` writes proofs down,
+You need not trust the prover either. `totum --proofs proofs.json my_program.totum.py` writes proofs down,
 and a [second checker](https://github.com/tinyhumansai/totum/blob/main/docs/specs/certificates.md) that shares no code with the
 prover goes through them again. It covers claims for every case and other proofs with written steps,
 not every exact calculation.
