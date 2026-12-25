@@ -101,7 +101,7 @@ a minute on a laptop, so run that with the command.
 
 ### Calculate with units
 
-Units follow every step, and adding joules to kelvin is an error. Decimals and fractions are exact.
+Units follow every step, and adding joules to kelvin is an error. Division is exact, so `1 / 10` is one tenth.
 A measured number carries its error with it, and if that error is too large to decide a claim, the
 checker says so.
 
