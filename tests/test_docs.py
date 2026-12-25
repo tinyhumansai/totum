@@ -247,7 +247,7 @@ def test_the_readme_stays_an_introduction() -> None:
     prose = re.sub(r"^```.*?^```", "", README, flags=re.M | re.S)
     # What a reader sees: the words of a link, without its address.
     seen = re.sub(r"\]\([^)]*\)", "]", prose)
-    blocks = [block for block in re.split(r"\n\s*\n", seen) if block[0] not in "|<-"]
+    blocks = [block for block in re.split(r"\n\s*\n", seen) if block and block[0] not in "|<-"]
     long = [block[:60] for block in blocks if len(block) > 600]
     assert not long, f"these paragraphs of README.md are too long: {long}; {where}"
 
