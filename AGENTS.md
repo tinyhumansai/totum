@@ -240,7 +240,7 @@ someone who has never seen the code can read what it does, how to use it, and wh
 | an option of the command, what it prints, or the Python that a program may use | `docs/specs/command.md`; a test holds it to `totum --help` |
 | a program in `src/lib/` | its docstrings, which are its page on the site, its row on its layer's page in `docs/specs/world/`, and its ranges and reductions in `docs/specs/ranges.md` |
 | something a newcomer should meet early | a section with a program in `docs/learn.md` |
-| what the project can do | `README.md`, with a short example, and `ROADMAP.md` |
+| what the project can do | `ROADMAP.md`, and the page of the feature or library layer. Not `README.md`, unless the change makes something in it untrue: see [The README](#the-readme) |
 | a kind of claim, or what claims rest on | how the site shows it, in `site/src/`; look at its pages and its playground |
 | a page that an agent should read, or a library program or law | nothing by hand for a program or a law: `llms-full.txt` is never checked in, and the site build, the wheel build, and `totum --llms` make it from the pages. `llms.txt` lists documents only; if you change the title or description of one it links to, run `uv run python site/scripts/llms.py`, and a test fails if it is old |
 | a module, a command, or a way of working | this file, and the `README.md` of the package it is in |
@@ -258,10 +258,23 @@ someone who has never seen the code can read what it does, how to use it, and wh
 - When behavior changes, search for what used to be true: `git grep` the old name and the old
   claim. A page that is wrong is worse than one that is missing.
 
+### The README
+
+`README.md` is for someone who has never heard of Totum. It says what Totum is, shows a first program
+and a few examples, and links to the rest. It is not a list of features or library programs.
+
+- **Do not add a sentence, link, or example to it for a new feature, law, or program.** Those go on
+  the page of the feature, in the docstrings, and in `docs/specs/world/`, which the README links to.
+- Change it when something it says is no longer true, or when a newcomer would need to know the new
+  thing first. A new example replaces an old one.
+- One paragraph makes one point. A test keeps the file under 300 lines and its paragraphs short. If
+  it fails, move text to the page it belongs on. Do not raise the limits or join paragraphs.
+
 **Before you open the pull request,** read the pages you changed as a newcomer would. List them
 under Documentation in its description. If nothing needed documentation, say why there.
 
 Also:
 
 - Links in `README.md` are absolute, because PyPI shows that file too.
-- Keep every Markdown file at 500 lines or fewer.
+- Keep every Markdown file at 500 lines or fewer. If one is full, split it by topic. Never join lines or
+  paragraphs to fit.
