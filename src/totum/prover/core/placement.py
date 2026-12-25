@@ -146,6 +146,10 @@ def _refuse_wave_placement(by: Mapping[int, Unknown], angles: Container[int], wo
 class Help:
     """Facts that a word gives `show` by a rule of its own, such as `ends` (ADR 119)."""
 
+    unused = ""
+    """After `facts`: why something that it could say was left out, for the message of a claim that
+    is then not shown."""
+
     def facts(self, caller: CodeType) -> list[Claim]:
         """The facts, each with why it is so. They are given until the caller ends."""
         raise NotImplementedError

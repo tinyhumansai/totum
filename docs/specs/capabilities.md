@@ -67,7 +67,7 @@ These names are available to every program:
 
 `describe`, `det`, `digits`, `dna`, `dot`, `double`, `electron`, `emerges`, `encloses`.
 
-`enclosure`, `ending`, `ends`, `either`, `either_fixed`, `essential`, `event`, `eventually`, `everywhere`, `exact`, `exact_log`, `exchange`, `exp`, `field`, `first_order`, `follow`, `for_each_n`.
+`enclosure`, `ending`, `ends`, `either`, `either_fixed`, `essential`, `event`, `eventually`, `everywhere`, `exact`, `exact_log`, `exchange`, `exp`, `fails`, `fails_at`, `field`, `first_order`, `follow`, `for_each_n`.
 
 `formula`, `fresnel`, `geometric_sum`, `given`, `goes`, `goes_by`, `goes_on`, `greatest`, `gronwall`, `happens`.
 
@@ -75,7 +75,7 @@ These names are available to every program:
 
 `law`, `least`, `let`, `lift_angle`, `log`, `main`, `mass`, `matrix`, `mean_value`.
 
-`measured`, `measured_unknown`, `mechanism`, `medium`, `molecule`, `motion`, `moves_on`, `no_closed_orbit`, `norm_squared`, `partial`, `phase`, `pulled_back`.
+`measured`, `measured_unknown`, `mechanism`, `medium`, `molecule`, `moment`, `motion`, `moves_on`, `no_closed_orbit`, `norm_squared`, `other_side`, `partial`, `phase`, `pulled_back`.
 
 `pi`, `pi_angle`, `power_series_tail`.
 

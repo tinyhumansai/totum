@@ -265,6 +265,8 @@ from totum import exchange as exchange
 from totum import exp as exp
 from totum import expectation as expectation
 from totum import expm as expm
+from totum import fails as fails
+from totum import fails_at as fails_at
 from totum import field as field
 from totum import finite_state_projection_bound as finite_state_projection_bound
 from totum import finite_state_projection_certificate as finite_state_projection_certificate
@@ -332,6 +334,7 @@ from totum import medium as medium
 from totum import methane as methane
 from totum import methanol as methanol
 from totum import molecule as molecule
+from totum import moment as moment
 from totum import motion as motion
 from totum import moves_on as moves_on
 from totum import network as network
@@ -345,6 +348,7 @@ from totum import no_closed_orbit as no_closed_orbit
 from totum import norm_squared as norm_squared
 from totum import null_space as null_space
 from totum import optimum as optimum
+from totum import other_side as other_side
 from totum import oxygen as oxygen
 from totum import ozone as ozone
 from totum import partial as partial

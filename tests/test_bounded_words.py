@@ -24,9 +24,10 @@ from typing import Any
 import pytest
 
 from totum import ChemError, certificates
-from totum.certificates import folds, lets, words
+from totum.certificates import folds, lets, printing, words
 from totum.certificates.atoms import Atom
 from totum.certificates.core import Polynomial, Refused
+from totum.certificates.frees import _Frees
 from totum.certificates.polynomials import _atom, _number, _says, _times
 from totum.certificates.statements import Definition, Let, Statement
 from totum.certificates.work import _TOO_MUCH, _Budget, _opened, _spend, _TooMuchWork
@@ -69,11 +70,11 @@ def per_path(atoms: list[Atom], atom: int) -> str:
 
 def printed(atoms: list[Atom], *formulas: Polynomial, naming: Any = None) -> list[str]:
     """Some formulas in words, in one print, as `in_words` prints a statement's."""
-    token = words._PRINTING.set(words._Print(atoms))
+    token = printing._PRINTING.set(printing._Print(atoms))
     try:
-        return [words._formula_in_words(atoms, formula, naming) for formula in formulas]
+        return [printing._formula_in_words(atoms, formula, naming) for formula in formulas]
     finally:
-        words._PRINTING.reset(token)
+        printing._PRINTING.reset(token)
 
 
 def written(program: str) -> Data:
@@ -99,13 +100,13 @@ def test_each_atom_of_a_ladder_is_printed_once_however_many_paths_lead_to_it(
 ) -> None:
     atoms = ladder(20)
     made: list[int] = []
-    real = words._atom_in_words
+    real = printing._atom_in_words
 
     def counted(atoms: Any, atom: int, naming: Any) -> Any:
         made.append(atom)
         return real(atoms, atom, naming)
 
-    monkeypatch.setattr(words, "_atom_in_words", counted)
+    monkeypatch.setattr(printing, "_atom_in_words", counted)
     [text] = printed(atoms, one(len(atoms) - 1))
     assert text == per_path(atoms, len(atoms) - 1)
     assert sorted(made) == list(range(2, len(atoms)))
@@ -131,7 +132,7 @@ def test_a_print_kept_past_its_cap_says_the_same_words() -> None:
     with _opened(kept):
         first = printed(atoms, one(len(atoms) - 1), one(len(atoms) - 2))
     with pytest.MonkeyPatch.context() as patch, _opened(again):
-        patch.setattr(words, "_MOST_KEPT", 0)
+        patch.setattr(printing, "_MOST_KEPT", 0)
         second = printed(atoms, one(len(atoms) - 1), one(len(atoms) - 2))
     assert first == second
     assert again.spent() > 100 * kept.spent()
@@ -170,10 +171,10 @@ def test_the_words_of_atoms_kept_in_a_print_are_those_made_on_every_path() -> No
                 names.append(Let(f"N{j}", expansion))
         formulas = [_random_formula(rng, len(atoms), 4) for _ in range(rng.randint(1, 4))]
         results = []
-        for kept in (words._MOST_KEPT, 0):
+        for kept in (printing._MOST_KEPT, 0):
             with pytest.MonkeyPatch.context() as patch:
-                patch.setattr(words, "_MOST_KEPT", kept)
-                naming = words._Names(len(atoms), names) if names else None
+                patch.setattr(printing, "_MOST_KEPT", kept)
+                naming = printing._Names(len(atoms), names) if names else None
                 texts = printed(atoms, *formulas, naming=naming)
                 lines = naming.lines(atoms) if naming is not None else []
                 used = naming.used if naming is not None else set()
@@ -194,14 +195,14 @@ def test_atoms_in_any_order_name_what_they_name_in_order() -> None:
         Atom("sin", of=one(2)),
         Atom("unknown", "x"),
     ]
-    assert words._Frees(ordered).of(one(2)) == {0}
-    assert words._Frees(forward).of(one(0)) == {2}
+    assert _Frees(ordered).of(one(2)) == {0}
+    assert _Frees(forward).of(one(0)) == {2}
     # Each prints its terms in the order of its own atoms.
     assert printed(ordered, one(2)) == ["sin(x + sin(x))"]
     assert printed(forward, one(0)) == ["sin(sin(x) + x)"]
     circle = [Atom("sin", of=one(1)), Atom("sin", of=one(0))]
     with pytest.raises(AssertionError, match="made of each other"):
-        words._Frees(circle).of(one(0))
+        _Frees(circle).of(one(0))
 
 
 def test_an_unknown_and_pi_print_with_no_step_of_their_own(
@@ -209,13 +210,13 @@ def test_an_unknown_and_pi_print_with_no_step_of_their_own(
 ) -> None:
     atoms = [Atom("unknown", "x"), Atom("unknown", "y z"), Atom("pi"), Atom("whole", "n")]
     made: list[int] = []
-    real = words._atom_in_words
+    real = printing._atom_in_words
 
     def counted(atoms: Any, atom: int, naming: Any) -> Any:
         made.append(atom)
         return real(atoms, atom, naming)
 
-    monkeypatch.setattr(words, "_atom_in_words", counted)
+    monkeypatch.setattr(printing, "_atom_in_words", counted)
     formula = plus(one(0, 2), one(1), one(2, 1, 3), one(3))
     assert printed(atoms, formula) == ["x**2 + (y z) + 3 * pi + n"]
     assert made == []
@@ -238,13 +239,13 @@ def test_what_a_wave_integral_is_of_is_not_printed(monkeypatch: pytest.MonkeyPat
     )
     atoms = [t, k, sine, integral]
     asked: list[Polynomial] = []
-    real = words._formula_steps
+    real = printing._formula_steps
 
     def recorded(a: Any, naming: Any, atoms: Any) -> Any:
         asked.append(a)
         return real(a, naming, atoms)
 
-    monkeypatch.setattr(words, "_formula_steps", recorded)
+    monkeypatch.setattr(printing, "_formula_steps", recorded)
     assert printed(atoms, one(3)) == ["integral((k) * |sin(t)|, t, from 0 to 1)"]
     assert integral.of not in asked
 
@@ -255,7 +256,7 @@ def test_what_a_wave_integral_is_of_is_not_printed(monkeypatch: pytest.MonkeyPat
 def test_a_text_longer_than_the_words_of_a_statement_may_be_is_refused_before_it_is_made(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(words, "_MOST_WORDS", 50)
+    monkeypatch.setattr(printing, "_MOST_WORDS", 50)
     atoms = ladder(4)
     assert len(printed(atoms, one(3))[0]) == 41
     with pytest.raises(_TooMuchWork) as caught:
@@ -271,7 +272,7 @@ def test_formulas_printed_past_the_words_of_a_statement_in_all_are_refused(
 ) -> None:
     """Each formula is short enough, but together they are not: so the print stops at the one that
     passes the cap, before the lines are put together."""
-    monkeypatch.setattr(words, "_MOST_WORDS", 100)
+    monkeypatch.setattr(printing, "_MOST_WORDS", 100)
     atoms = ladder(4)
     with pytest.raises(_TooMuchWork, match="would be longer than"):
         printed(atoms, one(4), one(4), one(4))
@@ -279,6 +280,7 @@ def test_formulas_printed_past_the_words_of_a_statement_in_all_are_refused(
 
 def test_a_claim_said_twice_counts_once_among_the_words(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(words, "_MOST_WORDS", 100)
+    monkeypatch.setattr(printing, "_MOST_WORDS", 100)
     atoms = ladder(4)
     s = numbers_statement(atoms, one(4), one(4), one(4))
     assert words.in_words(s) == [f"so: {per_path(atoms, 4)} >= 0"]
@@ -295,6 +297,7 @@ def test_the_lines_of_a_statement_longer_in_all_than_its_words_may_be_are_refuse
     s = replace(numbers_statement(atoms, claim), rule="tells", fixed=set(range(8)))
     lines = words.in_words(s)
     monkeypatch.setattr(words, "_MOST_WORDS", sum(map(len, lines)) - 1)
+    monkeypatch.setattr(printing, "_MOST_WORDS", sum(map(len, lines)) - 1)
     with pytest.raises(_TooMuchWork, match="would be longer than"):
         words.in_words(s)
 
@@ -370,7 +373,7 @@ def test_names_that_run_out_of_the_statement_budget_say_so_with_their_own_words_
         _spend(10**9)
         return real(*arguments)
 
-    monkeypatch.setattr(words, "_fold", costly)
+    monkeypatch.setattr(printing, "_fold", costly)
     with _opened(_Budget(10**6, "too much")), pytest.raises(_TooMuchWork) as caught:
         words.in_words(s)
     assert str(caught.value) == (

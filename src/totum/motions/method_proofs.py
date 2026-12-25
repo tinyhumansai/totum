@@ -9,12 +9,18 @@ way through it. What has to be trusted is the prover, `joined`, and the rule in 
 import sys
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from types import CodeType
 
+from totum.certificates.endings import _SURE_IN_A_WAY
 from totum.checking.evidence import assume, keep_shown, stating, use_theorem
 from totum.errors import ChemError
-from totum.motions.joins import _by_the_deadline, _is_one_formula, _placed, put_together
+from totum.motions.joins import (
+    _by_the_deadline,
+    _is_one_formula,
+    _placed,
+    put_together,
+)
 from totum.motions.methods import (
     Answered,
     Answers,
@@ -32,7 +38,9 @@ from totum.motions.methods import (
     Stepped,
     Went,
     WentBy,
+    _ask_moments_in_all,
 )
+from totum.motions.moments import _checked_chain, _stretches, put_in_turn
 from totum.prover import (
     Claim,
     Placed,
@@ -364,6 +372,11 @@ class _Going:
                 named.append(Claim(_itself(_names[number]) - value, "=="))
         parts = node.ending.parts
         nested = [isinstance(one, list | tuple) for one in node.because]
+        # One part of moments one after another takes one list of theorems for each stretch, as
+        # `joined` does, also with one moment; or, with one moment, one list, all before it.
+        if len(parts) == 1 and parts[0].moments and len(nested) != 1:
+            nested = [True]
+            node = replace(node, because=(node.because,))
         if any(nested) and not (all(nested) and len(nested) == len(parts)):
             raise ChemError(
                 f"{what}, give `because` a list of theorems for each of its {len(parts)} parts"
@@ -381,14 +394,17 @@ class _Going:
         ]
         if not node.later:
             return Answered(tuple(known), which, node.some, tuple(named), tuple(shown))
-        # What it says from the start on is so before the method's moment by `so_far`.
+        # What it says from the start on is so before the method's moment by `so_far`. With
+        # moments, `always` is so from the last of them on, which is at the method's moment or
+        # later: it needs nothing for before then, as the second checker asks.
         before_known = [*known, *named, *self.so_far]
         before = []
         with _given(before_known):
             for part in parts:
                 why = f"{what}, it is so from the start on, so it has to follow from `so_far`"
+                from_the_start = not part.once and not part.moments
                 before.append(
-                    tuple(_need(claim, why) for claim in part.always) if not part.once else ()
+                    tuple(_need(claim, why) for claim in part.always) if from_the_start else ()
                 )
         return Answered(
             tuple(known),
@@ -418,31 +434,53 @@ class _Going:
         helps: Sequence[Help] = (),
     ) -> Shown:
         """Show one thing that an ending says, from the theorems for it."""
-        placed: list[Placed] = []
-        for one in _listed(because, "because", "theorems"):
+
+        def placing(one: object) -> Placed:
             if not isinstance(one, Usable | Placed):
                 raise ChemError(
                     f"{what}, `because` takes theorems by name, without calling them, and not "
                     f"{one!r}"
                 )
-            placed.append(_placed(one))
+            return _placed(one)
+
+        try:
+            chain = _checked_chain(part.moments, self.changing)
+            stretches = _stretches(because, chain, "because", placing)
+        except ChemError as error:
+            raise ChemError(f"{what}: {error}") from error
+        placed = [one for stretch in stretches for one in stretch]
         for one in placed:
             use_theorem(one.of.name, one.of.evidence, self.caller, assumed=False)
         with _given(facts):
             try:
-                shown, said = put_together(
-                    placed,
-                    self.changing,
-                    start,
-                    [],
-                    part.always,
-                    part.once,
-                    [],
-                    by=_by_the_deadline(part.by, self.changing),
-                    first=part.first,
-                    helps=helps,
-                    caller=self.caller,
-                )
+                if chain:
+                    shown, said = put_in_turn(
+                        stretches,
+                        self.changing,
+                        start,
+                        [],
+                        part.always,
+                        chain,
+                        [],
+                        helps=helps,
+                        caller=self.caller,
+                    )
+                else:
+                    shown, said = put_together(
+                        placed,
+                        self.changing,
+                        start,
+                        [],
+                        part.always,
+                        part.once,
+                        [],
+                        by=_by_the_deadline(part.by, self.changing),
+                        first=part.first,
+                        so=part.so,
+                        when=part.when,
+                        helps=helps,
+                        caller=self.caller,
+                    )
             except ChemError as error:
                 raise ChemError(f"{what}: {error}") from error
         taken = {_names[n].text for n in shown.limits if n in self.known}
@@ -490,12 +528,22 @@ def _is_one_motion(shown: Shown, changing: Mapping[int, Unknown], begun: Sequenc
 
 def _ask_from_later(node: Answers, what: str) -> None:
     """An answer from later says no first moment of something, so far: it would be the first after
-    the method's own moment, and one may have come before it, from the start."""
-    if node.later and any(part.first is not None for part in node.ending.parts):
+    the method's own moment, and one may have come before it, from the start. Nor anything at the
+    moments of `when` alone: it would be shown from the method's moment on, and no proof from
+    `so_far` is asked of it for the moments before."""
+    firsts = [part.first for part in node.ending.parts]
+    firsts += [one.first for part in node.ending.parts for one in part.moments]
+    if node.later and any(first is not None for first in firsts):
         raise ChemError(
             f"{what}, an answer from later says no first moment of something, so far: it would "
             "be the first after the method's moment, and one may have come before it. Show it "
             "from the start"
+        )
+    if node.later and any(part.so for part in node.ending.parts):
+        raise ChemError(
+            f"{what}, an answer from later says nothing at the moments of `when` alone, so far: "
+            "it would be shown from the method's moment on, and not of the moments before. Show "
+            "it from the start"
         )
 
 
@@ -516,6 +564,16 @@ def _is_one_ending(one: Ending, other: Ending) -> bool:
                 len(part.always),
                 part.by is None,
                 part.first is None,
+                tuple(
+                    (
+                        (len(one.once), len(one.up_to)),
+                        (one.first is None, one.after, one.comes, one.by is None),
+                    )
+                    for one in part.moments
+                ),
+                len(part.so),
+                len(part.when),
+                part.sure,
             )
             for part in ending.parts
         ]
@@ -629,6 +687,9 @@ def tells(
         raise ChemError("`endings` takes what `ending` makes, as in endings=[it_falls, it_leaves]")
     if len({one.name.lower() for one in ways}) != len(ways):
         raise ChemError("two endings have the same name")
+    _ask_moments_in_all(ways)
+    if any(part.sure for one in ways for part in one.parts):
+        raise ChemError(_SURE_IN_A_WAY)
     following = bool(place or so_far) or tau is not None
     if open_why:
         if (

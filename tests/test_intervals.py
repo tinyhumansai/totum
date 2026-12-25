@@ -935,8 +935,8 @@ def test_the_sine_lies_above_its_chord_on_a_quarter_turn() -> None:
         """)
 
 
-def test_refuses_the_sine_chord_without_the_bounds_on_pi() -> None:
-    """Without 3 < pi < 16/5, pi is any number that has its waves, and the claim is not shown."""
+def test_refuses_the_sine_chord_even_with_the_bounds_on_pi() -> None:
+    """It needs 3 < pi < 16/5 beside the waves, which no search puts together by itself."""
     refused_by_prover("""
         @theorem
         def it():

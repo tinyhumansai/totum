@@ -17,9 +17,9 @@ from itertools import pairwise
 from .core import Json, _ask, _read_number
 from .linear_programs import _check_linear_program_certificate
 from .names import _quoted
+from .printing import _number_text
 from .rational import _dot
 from .statements import Statement
-from .words import _number_text
 from .work import _add_numbers
 
 

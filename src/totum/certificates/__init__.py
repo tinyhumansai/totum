@@ -58,10 +58,11 @@ from .lyapunov import (
     check_stability_certificate,
 )
 from .network_certificates import check_network_certificate
+from .placed import Placed
 from .rank_certificates import check_partial_derivative_certificate, check_rank_certificate
 from .spectral_certificates import check_spectral_certificate
 from .statements import Emergence, Ending, Says, Statement
-from .steps import Key, Placed, Run
+from .steps import Key, Run
 from .stream import read
 from .tubes import Tube
 from .words import in_words

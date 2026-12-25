@@ -551,8 +551,8 @@ def test_every_function_word_that_a_formula_prints_is_a_reserved_field_name() ->
     from collections.abc import Callable
 
     sources: list[Callable[..., object]] = [
-        certificates.words._formula_in_words,
-        certificates.words._atom_in_words,
+        certificates.printing._formula_in_words,
+        certificates.printing._atom_in_words,
         certificates.rules_numbers._read_residual,
         certificates.rules_numbers._read_first_order,
     ]

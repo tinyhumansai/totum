@@ -10,8 +10,8 @@ as a file would, reads them with the checker's own readers, and runs `_check_in_
 from typing import Any
 
 from totum.certificates.core import Refused
+from totum.certificates.endings import _read_assumed, _read_endings
 from totum.certificates.polynomials import _polynomial
-from totum.certificates.statement_reader import _read_assumed, _read_endings
 from totum.certificates.statements import Premise, Statement
 from totum.certificates.tangents import _check_in_start, _read_in_start
 from totum.errors import ChemError

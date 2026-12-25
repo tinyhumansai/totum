@@ -20,6 +20,7 @@ from .box_roots import _read_box_polynomial
 from .core import Json, Polynomial, Refused, _ask
 from .intervals import _derivative, _exact, _exact_power, _fraction
 from .polynomials import _add
+from .printing import _formula_in_words
 from .rational import (
     _determinant,
     _dot,
@@ -34,7 +35,6 @@ from .rational import (
     _transpose_rational_matrix,
 )
 from .statements import Statement
-from .words import _formula_in_words
 from .work import _add_numbers, _divide_numbers, _multiply_numbers, bounded_by_size
 
 

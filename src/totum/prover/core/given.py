@@ -180,6 +180,7 @@ def set_aside() -> Iterator[list[_Choice]]:
     given_here, moving, cases, path = _now.given[:], _now.moving, _now.cases, _now.path
     chosen, watch, used, refused = _now.choices, _now.watch, _now.used, _now.refused
     given_case, _now.given_case = _now.given_case, None
+    pi_bounds, _now.pi_bounds = _now.pi_bounds, False
     _now.given[:], _now.moving, _now.cases, _now.path = [], frozenset(), None, []
     _now.choices, _now.watch, _now.used, _now.refused = [], None, [], []
     try:
@@ -189,6 +190,7 @@ def set_aside() -> Iterator[list[_Choice]]:
         _now.choices, _now.watch, _now.used = chosen, watch, used
         _now.refused = refused
         _now.given_case = given_case
+        _now.pi_bounds = pi_bounds
 
 
 def take_choices(chosen: Sequence[_Choice]) -> None:

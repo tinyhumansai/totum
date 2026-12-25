@@ -11,15 +11,21 @@ Trusts: the standard library, and the other modules of this folder. Nothing of t
 
 from collections.abc import Container, Iterable, Sequence
 from fractions import Fraction
-from functools import cache
 from math import factorial, isqrt
 
 from .atoms import Atom, _atoms_in
 from .core import Claim, Interval, Json, Polynomial, _ask
 from .formulas import _exact_square_root, _exact_wave, _reachable
-from .intervals import _exp_point, _interval_of, _rational_log_bounds, _times_interval
+from .intervals import (
+    _exp_point,
+    _interval_of,
+    _rational_log_bounds,
+    _times_interval,
+    _witness_pi,
+)
+from .placed import _total_integral
 from .statements import Statement
-from .steps import Run, _total_integral
+from .steps import Run
 from .work import _TERM, _current, _number_work, _one_term_power_work, _spend
 
 
@@ -144,25 +150,6 @@ def _check_witness(
         low, high = evaluate(formula)
         holds = {">": low > 0, ">=": low >= 0, "==": low == high == 0, "!=": low > 0 or high < 0}
         _ask(holds[kind], "the witness does not meet every given")
-
-
-@cache
-def _witness_pi() -> Interval:
-    """Enclose pi via Machin's identity and alternating arctangent tails.
-
-    It is the same interval each time, so it is worked out once: it takes about 0.2 ms, which a
-    witness with many angles once paid for each pi and each wave about a large angle.
-    """
-
-    def inverse_atan(n: int) -> Fraction:
-        return sum(
-            (Fraction((-1) ** k, (2 * k + 1) * n ** (2 * k + 1)) for k in range(24)), Fraction(0)
-        )
-
-    middle = 16 * inverse_atan(5) - 4 * inverse_atan(239)
-    # Both partial sums end with a negative term, so the tails are positive
-    # and bounded by the first omitted term.
-    return middle - Fraction(4, 49 * 239**49), middle + Fraction(16, 49 * 5**49)
 
 
 def _witness_wave(kind: str, low: Fraction, high: Fraction) -> Interval:

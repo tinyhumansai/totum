@@ -41,7 +41,7 @@ any monomial `m`, of either sign. That is written as a `sum` with two parts, `e 
 | `there_is` | one exact point that meets every given and the claim, evaluated directly |
 | `there_is_by` | polynomial terms for the bound unknowns, with proofs of the substituted givens, declared bounds, and claim |
 | `refutes` | one exact point that meets every given and makes its numerical claim false |
-| `whether` | a question: whether one claim holds in every case that meets what is given. It names the earlier statement of its side, with the same atoms, given and claim: for yes a `numbers` or `cases` statement whose bounds the question prints, for no a `there_is` of the other side of the claim, which the checker forms, or a `refutes` of the claim. The side is printed in a last line, `answer: ...` |
+| `whether` | a question: whether one claim holds in every case that meets what is given. It names the earlier statement of its side, with the same atoms, given and claim: for yes a `numbers` or `cases` statement whose bounds the question prints, for no a `there_is` of the other side of the claim, which the checker forms, or a `refutes` of the claim. The side is printed in a last line, `answer: ...`. A question about a motion holds what it asks in `asked`, an open `goes`: yes is a `goes` that says all of it, and no is an exact point, a `goes` from it whose one way the checker forms as the other side, and a `lasts_for` that says how long the motion goes on ([ADR 132](../../adr/0132-questions-about-how-a-motion-goes.md)) |
 | `numbers` | each claim, from what is given |
 | `partials` | each claim as for `numbers`, with the derivative sources, axes, domains, evaluation at zero, and residual operations independently checked |
 | `gene_reaction` | the checker redoes translation and evaluates the Boolean alternatives. The code, public coding sequences, and cited protein-to-reaction assignments are premises, and the words print each of them in full. Names, the organism, the reaction, and citations are quoted, and text that is not printable is refused. |
@@ -67,13 +67,13 @@ any monomial `m`, of either sign. That is written as a `sum` with two parts, `e 
 | `settles_at` | replay the `lasts` proofs that supply a closed box and every comparison in `at_limit`. Check the equilibrium and Lyapunov minimum, differentiate the Lyapunov polynomial along the field, and check that the common zero set of the selected derivatives isolates the equilibrium. Derive the two margin inequalities and evaluate the closed comparisons at the limit. |
 | [`each_n`](../each-n.md) | each claim of `always` from `given`, `each`, and `large`, with no unknown of `varies` in `given` or `always`. Each claim of `large` is `grows * a + b >= 0`, with `a` and `b` of unknowns outside `varies`, and `a > 0` among `given`, or a constant above 0 |
 | `repeats` | each claim for what the unknowns start at, and for what one step makes of them |
-| `joined` | that each theorem speaks of this motion, and that what it needs is true at that moment. With `by`, that each that waits does so by a deadline not after this one, and with `first`, the sign at the start and that no link waits. See [a moment by a deadline, and the first one](#a-moment-by-a-deadline-and-the-first-one) |
+| `joined` | that each theorem speaks of this motion, and that what it needs is true at that moment. With `by`, that each that waits does so by a deadline not after this one, and with `first`, the sign at the start and that no link waits. See [a moment by a deadline, and the first one](#a-moment-by-a-deadline-and-the-first-one). With `moments`, each moment in its stretch of links, and `always` from the last one on: see [moments one after another](#moments-one-after-another) |
 | `reaches` | that no motion from the box can leave a tube, step by step, and that the goal is true at the end. Replay checks the starting Taylor models of exp and log, reciprocal residuals, and log domains |
 | `periodic_orbit` | a positive-time transverse return with a checked Krawczyk inclusion on a planar section |
 | `hopf` | zero trace, positive determinant, nonzero trace derivative along the equilibrium branch, and the first Lyapunov coefficient sign at an exact planar equilibrium |
 | `handover` | that two statements before it, of `reaches` and then of `reaches` or `handover`, are both sure of their goals and have no `throughout`; that their claims are those of this one when put into its atoms, which are plain unknowns of one name and one bound in both; and that each claim of the second's `start` and `given` follows from one fact at the hand-over (a claim of the first's `goal`, or of its `given` or `start` about what does not move in it) as a positive multiple and a number more, or is a `given` about unknowns the first never mentions, and then is in this one's `given`. It reads no proof. See [rates that change](../orbits.md#rates-that-change) |
 | `comes_back` | that a statement before it, about the same motion, says that each unknown but a clock is at a later moment what it was at the start. It reads no proof. See [going round](../rounds.md) |
-| `lasts_for` | that the time `until` is above zero, that each face of the closed `box` follows from `given` and `start` without the motion (`inside`), the `lasts` in `invariant` (and `values`) with `until - clock >= 0` at every moment, which keeps the state in the box, that `smooth` gives each atom of the rates a value from the box alone, without the motion, with each root or log of what is above zero, and each claim of `goal` when the clock is `until`. The clock has the rate the number 1, starts at 0, and is in no other rate. See [a method that follows the motion](../methods.md#a-method-that-follows-the-motion) |
+| `lasts_for` | that the time `until` is above zero, that each face of the closed `box` follows from `given` and `start` without the motion (`inside`), the `lasts` in `invariant` (and `values`) with `until - clock >= 0` at every moment, which keeps the state in the box, that `smooth` gives each atom of the rates a value from the box, and from each claim of what lasts that is a polynomial in unknowns, read with `>=`, without the motion, with each root or log of what is above zero, and each claim of `goal` when the clock is `until`. The clock has the rate the number 1, starts at 0, and is in no other rate. See [a method that follows the motion](../methods.md#a-method-that-follows-the-motion) |
 | `tells` | that a method divides by nothing that may be zero, keeps what it has to, and counts down where it goes on, each without a motion, and that what each answer says is true of the motion, as for `joined`. See [a method](#a-method) |
 | `goes` | for one way, what `tells` asks at an answer, with no method; or, for a split, that its two sides are earlier statements of `goes` about the same motion, of which the checker makes the side itself. See [how a motion goes](#how-a-motion-goes) |
 | `encloses` | that from an exact start there is one motion, for the `time`, that is in each step's box, and that `goal` is true at the end and `always` throughout. Replay bounds exp, log, and reciprocal atoms over each step box. See [boxes](../flows.md) |
@@ -222,6 +222,46 @@ so, if at some moment, at the start or later, g >= 0, then at the first such mom
 
 [ADR 109](../../adr/0109-moments-by-a-deadline-and-the-first-one.md) says why that is enough.
 
+## Moments one after another
+
+A `joined` may have `moments` in place of a `goal`, `by` and `first` of its own, as [the
+file](format.md#moments-one-after-another) writes them ([ADR 130](../../adr/0130-moments-one-after-another.md)). When it
+is read, each moment by a deadline is asked what `by` is asked above: its clock is one unknown of rate 1, its deadline
+has no unknown that moves, and the last claim of its `goal` is that the clock is not past it. Each first moment is
+`[kind, g]` with `>=` or `==`, and no integral in g whose value is not known may move. Besides, `after`, `comes` and
+`up_to` are only for a first moment; `after` and `comes` take `>=` alone; and with `after` no field is in g, as in the
+level of an event ([ADR 117](../../adr/0117-clocks-that-restart-at-events.md)). Nothing builds on such a statement, as a
+later moment may not come: no link is one. It has no limit and is not `at_once`, and no link of it waits for what is
+assumed.
+
+Its links are gone through in order, in stretches, each up to the marker of its moment. Each link of a stretch begins at
+the moment reached: the start, or the moment of the marker before it. Each moment is marked once, in order.
+
+- **A first moment of g.** No link of the stretch waits but the one marked `comes`. A link with `first: true` is one
+  whose one claim of `throughout`, put in, is exactly `-g >= 0`, as above; what it says from its start on is so up to
+  the moment and at it, and of no later moment. The marker shows `sign`, that `-g >= 0` at the moment reached, from what
+  is so at every moment and what was known there, and from no link of the stretch (not with `after`); `value`, that
+  `g * g >= 0` from what is given and `throughout` alone, with each atom of g, and with `after` of its change, valued;
+  `comes`, that `g > 0` (with `after`) or `g >= 0` (without), from the goal of the link marked `comes`, what is so at
+  every moment and what holds from the moment reached on; `leaves`, with `after` and `comes`, that at the moment reached
+  `-g > 0`, or `-g >= 0` and minus its change `> 0`, from what was known there; each claim of `up_to`, from what is so
+  at every moment, `-g >= 0`, what holds from the moment reached on and what the links that hold up to the moment say;
+  and each claim of `goal` from the same, with `g == 0` (and with `after` its change `>= 0`) and `up_to` in place of
+  `-g >= 0`, and not from what was so at the moment reached alone. Each unknown of g, and of its change, has a rate or
+  is fixed.
+- **A moment that a link waits for, or one by a deadline,** as a `joined` with a goal, or with `by`: a link of the
+  stretch waits, and each claim of `goal` is shown at the moment that the last of them reaches.
+- **After the last marker** no link waits, and `proofs` shows each claim of `always` from what is so at every moment and
+  what holds from the last moment on.
+
+The checker prints a line for each moment, the first after "so, " and each later one after "then, ". The ball of
+[joining motions](../every-case/joining.md#moments-one-after-another) that lands prints, last:
+
+```text
+so, the first moment, at the start or later, at which -b >= 0 comes, unless the motion ends first, and at it: b == 0
+then, the first moment after that one at which -y >= 0 comes, unless the motion ends first; at every moment from that one up to it: y >= 0, and at it: b + s == 0
+```
+
 ## Derivatives in the start
 
 A `joined` statement may have `tangent`: a list of `[x, vx, d]`, an unknown that moves, a new unknown, and the
@@ -316,10 +356,15 @@ interaction, and a site potential. The proof of the density claim is in the prog
 ## A method
 
 A `tells` statement has `endings`, and a `method`. `fixed` are the exact numbers of the start. Each ending has its `name`, the
-unknowns in `some`, and what it `says`: a list of parts with `each`, `goal`, and `always`, and perhaps `by` as
+unknowns in `some`, and what it `says`: a list of parts with `each`, `goal`, and `always`, and perhaps `moments`, or `by` as
 `[clock, deadline]` or `first` as `[kind, g]`, as a `joined` has them. With `by`, the last claim of `goal` is that the
-clock is not past the deadline. The words are made of these. The checker reads them also without a `method`, so a
-question can be put in words before it is answered. The `joined` that shows a part has its `by` or `first`.
+clock is not past the deadline. A part may also have `so` and `when`, two lists of claims, together and neither empty,
+and never with `first`. The words are made of these. The checker reads them also without a `method`, so a
+question can be put in words before it is answered. The `joined` that shows a part has its `by` or `first`, and its
+`so` and `when`: its `proofs` end with one for each claim of `so`, which may take for true what is given, what holds at
+every moment, what the links say from the moment reached on, and the claims of `when`, and nothing that is so only at
+the start or at that moment. An answer with `later` has no part with `so`
+([ADR 131](../../adr/0131-claims-at-the-moments-at-which-something-is-so.md)).
 
 The `method` is in no words. `starts` has what each number that it keeps in mind is at first, `value` that this has a value,
 `keeps` the claims that it keeps, and `first` that they are so at first. `count` is what counts down and by how much, and
@@ -343,6 +388,8 @@ shown from the place, and each part of it without a goal has `before`: a proof f
 ## How a motion goes
 
 A `goes` statement has `ways`, endings as `tells` has them, and `assuming`, each with `some` and `says` and no name.
+A part of `assuming` with a `goal` may have `"sure": true`: the motion gets to that moment. A way may not, and no step
+of a proof reads it. The field is absent when it is false: written false, or as anything but true, it is refused.
 `exact` says that it speaks only of fractions for what is `fixed`. `by` is one of these:
 
 | Field | What the rest of it has |

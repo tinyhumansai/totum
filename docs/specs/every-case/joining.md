@@ -167,10 +167,126 @@ time, so it is refused, and so is `by` with no theorem that waits.
 `lasts`, or a `joined` that waits for nothing, whose `throughout` is exactly `g <= 0` holds up to the first moment
 and at it, so that is not shown: `x >= 0` above, as `g` is `-x`. The claims of `once` are shown from what is true at
 every moment and from `g == 0`, and not from `start`, as the moment may be a later one. `>` is refused, as the
-moments at which `g > 0` may have no first one, and so is `always`. The words say "if", as nothing shows that the
-moment comes, and nothing builds on such a theorem. A theorem about numbers is used at every moment or at the
+moments at which `g > 0` may have no first one. What is so from that moment on is said with [moments one after
+another](#moments-one-after-another). The words say "if", as nothing shows that the moment comes, and nothing builds
+on such a theorem. A theorem about numbers is used at every moment or at the
 start, and not at the first moment: claims in `using` help there. [ADR 109](../../adr/0109-moments-by-a-deadline-and-the-first-one.md)
 says why each check is needed.
+
+## Moments one after another
+
+`after=True`, with `first`, says the first moment *after* the start at which `g >= 0`, and not at it: for a start on
+the level, the next time the motion comes to it. `then=[moment(...), ...]` says later moments, each from the one
+before, and `always` is so from the last one on, as it is also after one first moment. `comes=theorem` says that a
+first moment comes, unless the motion ends first, and `up_to=[...]` what is so at every moment up to it. With
+`then`, `theorems` holds one list for each stretch: the theorems up to the first moment, up to each later one, and
+those that begin at the last one, for `always`. A swing from the bottom is back at the bottom twice, and a ball
+thrown up gets to the top and then lands:
+
+```python totum
+x, v, w = unknown("x"), unknown("v"), unknown("w", above=0)
+swings = [(x, v), (v, -x)]
+
+
+@theorem
+def it_keeps_its_energy():
+    return lasts(swings, always=[], never_falls=[x**2 + v**2 - w**2 >= 0, w**2 - x**2 - v**2 >= 0])
+
+
+@theorem
+def it_swings_back():
+    return joined(
+        [[it_keeps_its_energy], [], []],
+        swings,
+        once=[v + w == 0],
+        start=[x == 0, v == w],
+        first=-x >= 0,
+        after=True,
+        then=[moment(once=[v - w == 0], first=x >= 0, after=True)],
+        always=[x**2 + v**2 - w**2 == 0],
+    )
+
+
+# Thrown up at u from h > 0, it lands at s, where s^2 is u^2 + 2 h.
+y, b = unknown("y"), unknown("b")
+u, h, s = unknown("u", above=0), unknown("h", above=0), unknown("s", above=0)
+falls = [(y, b), (b, -1)]
+
+
+@theorem
+def it_keeps_its_height_and_speed():
+    return lasts(
+        falls,
+        always=[],
+        never_falls=[u**2 + 2 * h - b**2 - 2 * y >= 0, b**2 + 2 * y - u**2 - 2 * h >= 0],
+    )
+
+
+@theorem
+def it_gets_to_the_top():
+    return hits(-b, falls, rising_by=1)
+
+
+@theorem
+def it_gets_past_its_landing_speed():
+    return hits(-b - s - 1, falls, rising_by=1)
+
+
+@theorem
+def it_lands():
+    with given(s**2 == u**2 + 2 * h):
+        return joined(
+            [[it_keeps_its_height_and_speed], [], []],
+            falls,
+            once=[b == 0],
+            start=[y == h, b == u],
+            first=-b >= 0,
+            comes=it_gets_to_the_top,
+            then=[
+                moment(
+                    once=[b + s == 0],
+                    up_to=[y >= 0],
+                    first=-y >= 0,
+                    after=True,
+                    comes=it_gets_past_its_landing_speed,
+                )
+            ],
+            example=[y == 4, b == 1, u == 1, h == 4, s == 3],
+        )
+```
+
+The second checker prints, last for each of the two joins:
+
+```text
+so, if there is a first moment after the start at which -x >= 0, then at it: v + w == 0
+then, if there is a first moment after that one at which x >= 0, then at it: v - w == 0
+so, from that moment on: x**2 + v**2 - w**2 == 0
+so, the first moment, at the start or later, at which -b >= 0 comes, unless the motion ends first, and at it: b == 0
+then, the first moment after that one at which -y >= 0 comes, unless the motion ends first; at every moment from that one up to it: y >= 0, and at it: b + s == 0
+```
+
+The lines are one claim, read in order: a later line speaks of a moment that is there only where the one before has
+its own. With `after`, no sign is shown: if `g > 0` at the moment before, there is no first moment after it, and the
+line says "if". The claims at the moment may take for true that the change of `g` is not below zero there, as `g` came
+up to 0 from below: so `v + w == 0` follows from the energy and `-v >= 0`. Its formula has `>=`, and no field.
+
+**`comes`.** The theorem waits, from the moment before, for a moment at which `g` is not below zero, or above it with
+`after`, and is put last in the stretch: it is the one theorem there that waits, and one that does not wait is
+refused. Only its goal is used, to show that: what it says is of a moment that may be
+later than the first one. The theorems after it begin where it began. With `after`, `g` is shown to leave zero first:
+below it at the moment before, or at most zero and falling. In a way of `goes` or an answer of `tells`, `says` takes
+`comes=True`, and the one theorem of the stretch that waits is the one. `comes` with `==` is refused.
+
+**`up_to`.** Each claim is shown from what is so at every moment and from the moment before on, what the theorems
+that hold up to the moment say, and `-g >= 0`; not from what was so at the moment before alone, nor from `g == 0`,
+which is so at the moment alone. A moment may say something only up to it.
+
+A theorem that holds up to a first moment says what is so up to it and at it, and of no later moment: no theorem of a
+later stretch builds on it, and neither does `always`. A moment with `by`, or with neither `by` nor `first`, is one that
+a theorem of its stretch waits for, as for `by` and a goal. No theorem waits after the last moment. A statement holds
+at most 16 moments. `says` takes `after`, `then`, `comes` and `up_to` too, for an ending of `tells` or a way of
+`goes`, whose joined gives one list of theorems for each stretch; an answer from `later` takes no first moment.
+Nothing builds on such a theorem. [ADR 130](../../adr/0130-moments-one-after-another.md) says why each check is needed.
 
 ## Formulas for unknowns
 

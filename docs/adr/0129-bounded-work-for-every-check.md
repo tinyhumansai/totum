@@ -254,7 +254,7 @@ before it does it, so that no rule is bounded only by the formulas that it happe
   `_carried` makes again, and what a rule holds across its proofs or links: the shares of `lasts`, what `joined`
   follows and knows, the goals of a matrix rank, what a construction makes for one claim, the values of the example
   and witness fields, the products of tubes that one step of `reaches` makes, and what a table of what atoms name
-  holds (`words._Table`).
+  holds (`frees._Table`).
 - **Laws.** `laws._check_law` checks one law. It may nest no deeper than a statement, also through `check`, and it
   spends from a budget of its own, sized by its bytes, as a part of the current one; what it spent is recorded. The
   prover's book checks each law that it writes so, after the laws before it, through the checker's session, and
@@ -296,7 +296,7 @@ charges, and with them:
 The first three were refused before only once they were made, for another reason. A chain of 26 squarings in a
 construction, which took 78 s on 4b658945, is refused at once by the charge of a product of polynomials; a test holds
 it, and the files above. What each atom names, freely or as a field, is worked out once for the check of a statement,
-in one table that every claim of `same_for_all` asks (`words._Frees`, `words._Fields`), and each step of that walk is
+in one table that every claim of `same_for_all` asks (`frees._Frees`, `frees._Fields`), and each step of that walk is
 spent: 100 claims taken for true of a motion over e of e of ... of k, 2,000 atoms deep, 61 KB, took 5.1 s and 78
 million units with 8ad67c17, as each claim walked the chain again with a table of its own, and take 0.5 s and 7.5
 million. What such a table holds counts against what the statement may keep, one for each atom and each name: a chain
@@ -325,7 +325,7 @@ than 4,300 digits, which the folds of names can compute, failed on the interpret
 The folds of names did their arithmetic outside any budget, and a name's formula was read with `Fraction`, with no
 cap on its powers: names A0 = 2 x and Ai = A(i-1)^64, 509 bytes, ran for a minute and took 1.8 GB.
 
-**Each atom once in a print.** `in_words` makes one print (`words._Print`): the words of each atom are made once for
+**Each atom once in a print.** `in_words` makes one print (`printing._Print`): the words of each atom are made once for
 each set of names that may be used in them, and given again wherever the atom is reached, with its names marked
 used as printing it again would. So the words, the names that they use, and what is spent of the names' own cap
 are as before, and a print costs what it prints. A print keeps at most 16,000,000 characters of the words of its

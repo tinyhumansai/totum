@@ -891,6 +891,30 @@ def test_show_says_one_claim_of_the_numbers(says: str, message: str) -> None:
     assert refused(program) == message
 
 
+JUMP = """
+x, v, C = unknown("x"), unknown("v"), unknown("C")
+
+
+@theorem
+def it_jumps_to_the_number():
+    return same_for_all(
+        [(C, 1)],
+        of=[],
+        show=lambda: lasts([(x, 0), (v, 0)], [], never_falls=[x >= 0], events=[event([(v, C)])]),
+    )
+"""
+
+
+def test_what_an_event_makes_of_an_unknown_names_the_number() -> None:
+    """The words of an event say what it makes of each unknown, "v becomes C", and nothing else
+    names C. The prover reads each step as the second checker does, which refuses C once the step
+    names it no more."""
+    data = written(JUMP)
+    assert said(data)["it_jumps_to_the_number"][3] == "at each event: v becomes C"
+    numbers_of(data, "it_jumps_to_the_number")["inner"]["events"][0]["steps"][0][1] = [["1", []]]
+    assert why(data) == "it_jumps_to_the_number: a number that the statement never names"
+
+
 def test_cases_are_taken_around_same_for_all_and_not_inside() -> None:
     program = NUMBERS + (
         "\n@theorem\ndef it():\n    def says():\n        if y > 0:\n            return "

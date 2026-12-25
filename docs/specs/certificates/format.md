@@ -179,6 +179,8 @@ and fails if the checker accepts the change with the same words. The decision is
 ## Steps
 
 A proof is a list of steps. Each adds one fact, apart from `moving`, and can use the facts before it by number.
+A step with more or fewer parts after its word than its kind takes is refused, in words such as "a step pi_between
+takes 2 parts after its word, not 3".
 Motion statements keep the same JSON shape: their `steps` are still a list. When the file checker reads one, it
 spools those step objects as it parses the file, then checks them in order, so the full path need not stay in memory.
 The Python `read()` function and `check(data)` still return and check ordinary in-memory JSON values.
@@ -215,6 +217,7 @@ The Python `read()` function and `check(data)` still return and check ordinary i
 | `log_bound`, atom | that a log is not above what it is the log of, less 1 |
 | `log_enclosure`, atom, side, endpoint | that a rational log argument gives a log at or above a `lower` endpoint or at or below an `upper` endpoint, checked by its series |
 | `pi_positive`, atom | that the exact angle pi is positive |
+| `pi_between`, atom, side | that the exact angle pi is above a rational lower end, or below an upper end, which the checker works out from Machin's formula. `side` is `lower` or `upper` |
 | `gamma_positive`, atom | that Gamma is positive wherever its positive argument gives it a value |
 | `gamma_prime_sign`, atom, fact, increasing | that Gamma’s derivative is positive when `increasing` and the argument is at least 2, or negative when the argument is at most 1 |
 | `least`, atom, which | with `which` below the number of members, that the member is not below the least. With `which` equal to it, that the product of each member less the least is 0, so that the least is one of them |
@@ -257,12 +260,58 @@ those values, with each power, product and sum held to 131,072 bits a part, as f
 the claim to hold; `refutes` requires it to fail. Both check the declared bounds and whole-number domains. A
 refutation names the earlier statement in `of`.
 
+## Moments one after another
+
+A `joined`, and a part of an ending of `tells`, of a way of `goes` or of a way that a question asks, may have `moments`:
+a list of 1 to 16 moments, in order, each from the one before ([ADR 130](../../adr/0130-moments-one-after-another.md)).
+The first is the moment that the program writes with `once`, `first=`, `by=`, `after=`, `comes=` and `up_to=`, and the
+rest are those of `then=`. Then its own `goal` is empty and it has no `by` or `first`, and a `joined` is not `at_once`
+and has no `limits`. A statement has at most 16 moments in all, in its own list and its parts, counted as they are
+written. An assumption has none.
+
+Each moment has `goal`, what is so at it, and at most one of `by`, as `[clock, deadline]`, and `first`, as `[kind, g]`.
+One with neither is a moment that a link waits for. A first moment may also have `"after": true`, the first moment after
+the one before and not at it; `"comes": true`, it comes unless the motion ends first; and `up_to`, the claims at every
+moment from the one before up to it, and at it. Its `goal` may be empty only beside `up_to`. `after` and `comes` take
+`>=` alone. `by`, `first`, `after`, `comes` and `up_to` are there only when they say something: `false`, `null` and `[]`
+are refused. One moment without `after`, `comes` or `up_to` is written as before, with `goal`, and `by` or `first` if it
+has one, and not as `moments`, unless it is a first moment with `always` after it. The ball of [joining
+motions](../every-case/joining.md#moments-one-after-another) that lands, with the atoms y, b, u, h and s in that order,
+has:
+
+```json
+"moments": [
+  {"goal": [["==", [["1", [[1, 1]]]]]], "first": [">=", [["-1", [[1, 1]]]]], "comes": true},
+  {"goal": [["==", [["1", [[1, 1]]], ["1", [[4, 1]]]]]], "first": [">=", [["-1", [[0, 1]]]]], "after": true,
+   "comes": true, "up_to": [[">=", [["1", [[0, 1]]]]]]}
+]
+```
+
+The links of a `joined` with moments are in stretches. A marker `{"moment": k, ...}` ends the stretch of moment k, in
+order, with the proofs of what is so at it: for a first moment `sign` (not with `after`), `value`, `comes` with `comes`,
+`leaves` with `after` and `comes` (one proof or two), `up_to` with `up_to` and `goal` (one for each claim); for any
+other moment, `goal`. A link with `"first": true` holds up to the first moment of its stretch, and the one link with
+`"comes": true` shows that the moment of its stretch comes. The links after the last marker begin at the last moment,
+and `proofs` shows `always`. [The rules](rules.md#moments-one-after-another) say what each proof may take for true.
+
 ## Questions
 
 A `whether` statement has one claim in `always`, and `answer`: `{"side": "yes" | "no", "statement": n}`, where `n`
 is an earlier statement that shows the side. That statement's atoms begin with all of the question's. An open
 question (`stated`) has `open` and no `answer`. A question has no `rates`, `fixed`, `start`, `throughout`, or `goal`,
 and no atom with a bound below or a range.
+
+A question about a motion ([ADR 132](../../adr/0132-questions-about-how-a-motion-goes.md)) has no claims of its own and
+`asked`: a `goes` in the question's atoms, without `atoms`, `let`, `open` or `by`. Its `answer` is `{"side": "yes",
+"statement": n}`, a `goes` that says all that is asked, or `{"side": "no", "point": [[atom, value], ...], "clock": c,
+"fails": [...], "statement": f, "lasting": h}`: the value of each fixed and moving unknown; the clock, an atom of the
+`goes` f from the point; for each way in order `{"part", "form", "claim"}`, with `then`, `each` (`[[atom,
+polynomial], ...]`), `deadline` (a polynomial) or `after` (an atom of f) where its form takes them; and h, a
+`lasts_for` with f's rates and clock. A part with moments one after another fails at one of them, `moment`, counted
+from 0, after each before it has come; without `moment`, what fails is its `always`, from the last moment on, in the
+form `moment`. A part without them has no `moment`. A side no of a question whose assumptions say that a moment comes
+(`sure`) may have `"sure": [{"assumption": i, "part": j, "deadline": polynomial}, ...]`, at most one for each part, in
+any order. The field is absent when it has no entry: empty or null, it is refused.
 
 ## Witness terms
 

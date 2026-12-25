@@ -18,6 +18,28 @@ from .core import Claim, Polynomial, _ask
 
 
 @dataclass
+class Moment:
+    """One of the moments of a chain, each from the one before it (ADR 130). See `Says.moments`.
+
+    With `first`, `g >= 0` or `g == 0`, it is the first moment, at the one before or later, at
+    which that is so, if there is one; with `after`, the first after the one before, and not at it.
+    With `comes`, a first moment comes, unless the motion ends first: a link of its stretch shows
+    that. With `up_to`, its claims are so at every moment from the one before up to a first
+    moment, and at it. With `by`, the clock and the deadline, it comes by then if the motion is
+    still going on at it, and the last claim of `goal` is that the clock is not past it. With
+    neither, it is the moment that a link waits for, at the one before or later. All of `goal` is
+    so at it.
+    """
+
+    goal: list[Claim]
+    first: Claim | None = None
+    after: bool = False
+    by: tuple[Polynomial, Polynomial] | None = None
+    comes: bool = False
+    up_to: list[Claim] = field(default_factory=list)
+
+
+@dataclass
 class Says:
     """One thing that an ending says of the motion from its start on. See `Ending`."""
 
@@ -34,6 +56,19 @@ class Says:
     first: Claim | None = None
     """With `first`, `g >= 0` or `g == 0`: `goal` is so at the first moment at which it is, if
     there is one, as for a "joined" with `first`. There is no `always`."""
+    moments: list[Moment] = field(default_factory=list)
+    """Moments one after another, the first from the start, each later one from the one before
+    (ADR 130). Then `goal` is empty, there is no `by` or `first`, and `always` is true from the
+    last moment on, as for a "joined" with `moments`. Never with `so`."""
+    so: list[Claim] = field(default_factory=list)
+    """True at each moment at which all of `when` is, from the moment of `goal` on, or from the
+    start on if there is no `goal`. Never with `first` or `moments`. A file writes `so` and `when`
+    together, or neither, and neither empty."""
+    when: list[Claim] = field(default_factory=list)
+    """The moments at which `so` is said."""
+    sure: bool = False
+    """Only in what "goes" assumes: the motion gets to the moment of `goal`, so one that ends first
+    is not spoken of (ADR 133). No step of a proof reads it."""
 
 
 @dataclass(frozen=True)
@@ -298,7 +333,13 @@ class Statement:
     below zero at the start. The event happens at the first moment at which the level is not below
     zero, after the start and after each event, and at no other moment."""
     so_when: list[Claim] = field(default_factory=list)
-    """For "lasts": the claims of `always` after `start` are said only where all of these are."""
+    """For "lasts": the claims of `always` after `start` are said only where all of these are. For
+    the "joined" that shows one part of an ending or a way: the `when` of that part, where `so` is
+    said."""
+    so: list[Claim] = field(default_factory=list)
+    """For the "joined" that shows one part of an ending or a way (`_Method._say`): its `so`, true
+    at each moment at which all of `so_when` is, from the moment reached on. No file writes it for
+    a "joined": it is no link of any other."""
     limits: dict[int, Polynomial] = field(default_factory=dict)
     """For "settles" and "joined": what settles at each of these unknowns."""
     each: list[Claim] = field(default_factory=list)
@@ -364,6 +405,11 @@ class Statement:
     first: Claim | None = None
     """For "joined" with `first`: `g >= 0` or `g == 0`. `goal` is about the first moment at which
     it is true, if there is one. Nothing builds on that, as the moment may never come."""
+    moments: list[Moment] = field(default_factory=list)
+    """For "joined": moments one after another, the first from the start, each later one from the
+    one before, each with what is so at it (ADR 130). It then has no `goal`, `by`, `first` or
+    `at_once` of its own, and `always` is true from the last moment on. Nothing builds on it, as
+    a moment of it may never come. See `_check_chain`."""
     in_start: InStart | None = None
     """For "joined", "tells" and "goes": derivatives of any order in the start. At each moment each
     unknown of a block is a derivative at h = 0 of its tracked unknown at the same time after a
@@ -391,6 +437,9 @@ class Statement:
     answer: str = ""
     """For "whether": the side that the statement it names shows, in words. It is the last line
     that the question prints, and the only one that depends on the side. Empty while it is open."""
+    asked: Statement | None = None
+    """For "whether" about a motion: what it asks, an open "goes" with the same atoms, which no
+    rule takes for true (ADR 132). The question's own claims are then empty."""
     follows: list[Definition] = field(default_factory=list)
     """The motions that define the numbers that its claims, or its rates, speak of: for "numbers"
     (ADR 119), and for the rates of lasts, happens, hits, eventually and joined (ADR 120)."""

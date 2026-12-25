@@ -5,7 +5,7 @@
 
 ## Context
 
-A proof may build on another statement, with formulas in for its atoms. That is `Placed` in `certificates/steps.py`. It
+A proof may build on another statement, with formulas in for its atoms. That is `Placed` in `certificates/placed.py`. It
 had a rule for an unknown, for a root, for one over something, and for the atoms that may stand only for
 themselves. For e to a power and for a log it had none, and refused with "e to a power, or a log, is not put in for
 another value yet". That was a rule never written. It was not a law of mathematics.

@@ -493,8 +493,10 @@ class Unknown(OwnArithmetic):
     def _log_where_above_zero(self) -> Unknown | None:
         """The natural log of what has no unit, or `None` if it is not shown to be above zero."""
         self._without_partial("take the logarithm of")
-        if not _is_shown(self > 0):
-            return None
+        return self._log() if _is_shown(self > 0) else None
+
+    def _log(self) -> Unknown:
+        """The natural log of what is above zero, which the caller has shown."""
         number = _in_parts(self)
         if number == constant(1):
             found = Unknown({}, {}, _PLAIN, True, None, True, self.needs)

@@ -100,11 +100,19 @@ def _set_outside(body: CodeType) -> str | None:
     return search(body, frozenset())
 
 
+_Made = dict[tuple[int, str, Dimension, Fraction | None], _Name]
+"""The unknowns that the runs of a claim made, by the place in a run where each was made, so that
+a run made again makes the same ones (`_Walk.name`)."""
+
+
 class _Walk:
     """One claim, run once for each path, and what each run asked."""
 
-    def __init__(self, what: str, body: CodeType, evidence: Evidence, reaches: _Reaches) -> None:
-        """Begin with the path that takes the first side of all that it asks."""
+    def __init__(
+        self, what: str, body: CodeType, evidence: Evidence, reaches: _Reaches, made: _Made
+    ) -> None:
+        """Begin with the path that takes the first side of all that it asks. `made` holds the
+        unknowns that runs before made, which this one makes again in the same places."""
         self.what, self.body, self.evidence = what, body, evidence
         self.reaches = reaches
         """The names of the program, and what else the claim can reach outside itself."""
@@ -116,7 +124,7 @@ class _Walk:
         self.described: list[str] = []
         self.refused: ChemError | None = None
         """Why the claim cannot take cases. It stays so, even if the claim catches the error."""
-        self._names: dict[tuple[int, str, Dimension, Fraction | None], _Name] = {}
+        self._names = made
         self._made = 0
         self._began = self._since = 0
         self._printed: StringIO | None = None
@@ -363,14 +371,16 @@ def every_path(
     claim: Callable[[], object],
     judge: Callable[[object], str | None],
     reaches: _Reaches,
+    made: _Made,
 ) -> None:
     """Run a claim that is being checked, once for each path that it takes, and note the paths.
 
     `judge` says what is wrong with what a run gave back, if it is not true. `what` names the claim
     in messages, such as "theorem 'it'". `reaches` says what the claim can reach outside itself:
-    it must not change that once it chose by what ends with it.
+    it must not change that once it chose by what ends with it. `made` holds the unknowns that an
+    earlier run of the whole claim made, and gets those that this one makes (`second_run.py`).
     """
-    walk = _Walk(what, body, evidence, reaches)
+    walk = _Walk(what, body, evidence, reaches, made)
     cases, path = _now.cases, _now.path
     _now.cases = walk
     try:

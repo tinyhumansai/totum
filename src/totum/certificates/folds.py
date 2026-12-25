@@ -1,4 +1,4 @@
-"""Folding a formula into the names of its statement's words (ADR 124), for `words._Names`.
+"""Folding a formula into the names of its statement's words (ADR 124), for `printing._Names`.
 
 A name stands for a formula. `_fold` writes a formula with the names that divide it, largest
 first, by dividing each name's formula into it (`_divided`) and putting the names that it uses

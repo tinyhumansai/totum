@@ -13,18 +13,16 @@ from fractions import Fraction
 from typing import TYPE_CHECKING, Any
 
 from totum.certificates.atoms import _COMPLEX_GAMMA, _atoms_in, _jet_dependencies
-from totum.certificates.core import Refused
-from totum.certificates.follows import _VALUE_KINDS, _carried, _values_needed
-from totum.certificates.formulas import _change, _vanishes, _window_parts
-from totum.certificates.polynomials import _add, _made_of, _power, _times
-from totum.certificates.steps import _total_integral
+from totum.certificates.formulas import _change, _reachable, _window_parts
+from totum.certificates.placed import _total_integral
+from totum.certificates.polynomials import _made_of, _power, _times
 from totum.prover.core.arithmetic import _written_out
 from totum.prover.core.claims import Claim
 from totum.prover.core.placement import _itself, _number_conclusions, _number_premises
 from totum.prover.core.search import _not_zero, _shown
 from totum.prover.core.state import _Name, _names, _now
 from totum.prover.core.substitution import _one_put_in, _put_in
-from totum.prover.core.unknowns import Unknown, _all_names_in, _is_unknown, _mentions
+from totum.prover.core.unknowns import Unknown, _all_names_in, _is_unknown, _key, _mentions
 from totum.prover.integrals.records import _between_given, _ends_gap, _ordered_ends
 from totum.prover.intervals import Increase
 from totum.prover.motion import Shown
@@ -49,6 +47,7 @@ from totum.prover.proofs import (
     _Fact,
     _Part,
 )
+from totum.prover.witness.at_the_end import _end_as_made, _jet_as_made, _start_values
 from totum.prover.witness.table import (
     _ONE,
     NotWritten,
@@ -56,7 +55,6 @@ from totum.prover.witness.table import (
     Step,
     _alone,
     _data,
-    _definition_of,
     _digits_of,
     _Table,
 )
@@ -172,7 +170,7 @@ class _Writer:
             self.exist |= self._closed(self.moves)
             return True
         if why is None:
-            return False
+            return self.had_a_value(atom, given)
         fact = self.add("exists", atom, why)
         self.exist.add(atom)
         if one.kind == "root":
@@ -180,6 +178,20 @@ class _Writer:
         if one.kind == "log":
             self.signs[atom, "log"] = fact
         return True
+
+    def had_a_value(self, atom: int, given: Sequence[Claim]) -> bool:
+        """Take the fact of `ends`, `at_end` or a derivative that gives a root, a log, or one over
+        something its value, if one of those given does (ADR 134)."""
+        for claim in given:
+            step = claim.shown_by
+            if (
+                isinstance(step, Ended)
+                and step.defined
+                and atom in self._closed(_atoms_in(self.table.formula(claim.of)))
+            ):
+                self.claim(claim, given)
+                return atom in self.exist
+        return False
 
     def complex_gamma_reasons(self, atom: int, given: Sequence[Claim]) -> list[int]:
         """Write the domain proof for each argument of a complex Gamma rule."""
@@ -254,8 +266,8 @@ class _Writer:
     def positive(self, atom: int, given: Sequence[Claim]) -> int | None:
         """That what an atom is one over is above zero."""
         if (atom, "base") not in self.signs:
-            given = self.without(atom, given)
             base, squared = self.table.made_of[atom]
+            everything, given = given, self.without(atom, given)
             with self.within(given):
                 found = _shown(base, True)
                 why = _not_zero(squared) if not found and squared is not None else None
@@ -264,9 +276,22 @@ class _Writer:
             elif why:
                 fact = self.add("square", self.not_zero(why, given))
             else:
-                return None
+                ended = self.sign_at_the_end(base, everything)
+                if ended is None:
+                    return None
+                fact = ended
             self.signs[atom, "base"] = fact
         return self.signs[atom, "base"]
+
+    def sign_at_the_end(self, base: Polynomial, given: Sequence[Claim]) -> int | None:
+        """That a divisor of a fact of `ends`, `at_end` or a derivative is above zero, by the proof
+        that the step keeps for it, if one of them has it (ADR 134)."""
+        for claim in given:
+            if isinstance(claim.shown_by, Ended):
+                proof = claim.shown_by.signs.get(_key(base))
+                if proof is not None:
+                    return self.polynomial_proof(proof, given)
+        return None
 
     def above_zero(self, atom: int, power: int, given: Sequence[Claim]) -> list[int]:
         """Facts whose product is a power of one over something, and that are all above zero."""
@@ -402,13 +427,19 @@ class _Writer:
 
         step = why.step
         if id(step) not in self.proofs:
+            # What the step rests on was given before its first fact, and does not lean on it.
+            place = next((n for n, one in enumerate(given) if _of_step(one, step)), len(given))
+            given = given[:place]
             if isinstance(step, JetStep):
                 for one in step.after:
                     self.claim(one, given)
                 first = self.add("jet", self.table.name(step.name))
                 for claim in step.facts:
                     self.table.formula(claim.of)
-                self.exist.add(self.table.name(step.name))
+                # The derivative has a value, and so has each atom of its fact as the checker
+                # makes it, as for `ends`: a log there may have one by nothing else (ADR 134).
+                made = _jet_as_made(step.name, self.table)
+                self.exist |= _reachable(self.table.atoms, made) | {self.table.name(step.name)}
             else:
                 assert isinstance(step, EndsStep | AtEndStep)
                 first = self.end_step(step, given)
@@ -438,7 +469,7 @@ class _Writer:
             goes_given = [self.proof(one) for one in step.goes_given]
             begins = [self.proof(one) for one in step.begins]
             below = self.proof(step.below)
-            values = self.start_values(step, index, at)
+            values = [self.proof(step.values[n][1]) for n in _start_values(step, self.table)]
         # Every number at the end is an atom here, and so is each atom of what is said of them.
         for k in range(len(d.unknowns)):
             self.table.formula(d._entry(k, None, step.at))
@@ -464,46 +495,12 @@ class _Writer:
         self.count += len(step.facts)
         for k in range(len(d.unknowns)):
             self.exist.add(self.table.name(_names[_alone_number(d._entry(k, None, step.at))]))
-        for claim in step.facts:
-            self.exist |= self._closed(_atoms_in(self.table.formula(claim.of)))
+        made = _end_as_made(
+            step, self.table, lambda shown: self.book.tables[self.book.number(shown)]
+        )
+        for formula in made.facts:
+            self.exist |= _reachable(self.table.atoms, formula)
         return start
-
-    def start_values(self, step: Any, index: int, at: Sequence[Polynomial]) -> list[int]:
-        """`values` of `ends`: a fact for each atom that the second checker lists (ADR 126).
-
-        The list is the checker's own (`_values_needed`), of the definition as it is written here.
-        Each fact is one that the prover showed (`EndsStep.values`), about what the atom is of, with
-        the arguments put in.
-        """
-        record = self.table.follows()[index]
-        n = len(self.table.atoms)
-        written = _definition_of(record, n)
-        needed = _values_needed(self.table.atoms, written)
-        if not needed:
-            return []
-        put = dict(zip(written.arguments, at, strict=True))
-        shown = [(claim, self.table.formula(claim.of)) for claim, _ in step.values]
-        facts = []
-        for atom in needed:
-            one = self.table.atoms[atom]
-            try:
-                wanted = _carried(self.table.atoms, self.table.atoms, one.of, put)
-            except Refused as error:
-                raise NotWritten(f"the start has no value at these arguments: {error}") from error
-            kinds = _VALUE_KINDS[one.kind]
-            found = next(
-                (
-                    k
-                    for k, (claim, formula) in enumerate(shown)
-                    if claim.kind in kinds
-                    and _vanishes(self.table.atoms, _add(formula, wanted, -1))
-                ),
-                None,
-            )
-            if found is None:
-                raise NotWritten("no proof was found that the start has a value at these arguments")
-            facts.append(self.proof(step.values[found][1]))
-        return facts
 
     def at_point(self, at: AtPoint, given: Sequence[Claim], claim: Claim) -> int:
         """A premise at every point, at one point: with formulas for its points, all at once.
@@ -680,6 +677,11 @@ class _Writer:
             return self.add("exp_bound", atom)
         if why.says == "pi sign":
             return self.add("pi_positive", atom)
+        if why.says in ("pi lower", "pi upper"):
+            if (atom, why.says) not in self.signs:
+                side = why.says.removeprefix("pi ")
+                self.signs[atom, why.says] = self.add("pi_between", atom, side)
+            return self.signs[atom, why.says]
         if why.says == "gamma sign":
             return self.add("gamma_positive", atom)
         if why.name.log is not None:
@@ -1097,6 +1099,11 @@ def _write_witness(
             raise NotWritten(f"the exact witness has no value for {name.text}")
         result.append([table.name(name), _digits_of(witness[name.number])])
     return result
+
+
+def _of_step(claim: Claim, step: object) -> bool:
+    """Whether a claim is a fact of this step of `ends`, `at_end` or a derivative."""
+    return isinstance(claim.shown_by, Ended) and claim.shown_by.step is step
 
 
 def _runner_number(variable: object) -> int:

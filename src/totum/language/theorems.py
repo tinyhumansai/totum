@@ -16,7 +16,7 @@ from types import CodeType, FunctionType
 from typing import overload
 
 from totum.certificates.names import _LONGEST_NAME, _TOO_LONG
-from totum.certificates.same_for_all import _losing_a_value
+from totum.certificates.same_for_all import _choosing_a_moment, _losing_a_value
 from totum.checking.evidence import (
     Evidence,
     begin_stating,
@@ -44,7 +44,7 @@ from totum.prover import (
     _mentions,
     _unknown_evidence,
 )
-from totum.prover.branches import every_path, reached_by
+from totum.prover.branches import _Made, every_path, reached_by
 from totum.prover.core.cases import _a_case
 from totum.prover.core.domains import _is_defined
 from totum.prover.core.given import _listed
@@ -69,6 +69,7 @@ from totum.prover.motion import FIELDS_IN_MOTION, Shown
 from totum.prover.motions.follows import meeting
 from totum.prover.polynomials import Polynomial
 from totum.prover.proofs import Proof
+from totum.prover.second_run import with_pi_bounds_if_needed
 
 
 @dataclass(frozen=True)
@@ -575,12 +576,33 @@ def _ask_no_defined_numbers(
     taken = [*(inner.rates or {}).values()]
     taken += [claim.of for claim in (*inner.start, *inner.throughout)]
     taken += [c.of for one in inner.assuming for p in one.parts for c in p.claims()]
+    # And the `when` of a part of an ending or a way, which its `so` takes for true.
+    taken += [c.of for one in inner.endings for p in one.parts for c in p.when]
     table = _Table()
     table.premises = inner.everywhere
     written = [table.formula(one) for one in taken]
     chosen = {table._names[number] for number in numbered if number in table._names}
     named = {table._fields[one] for one in fields if one in table._fields}
     why = _losing_a_value(table.atoms, written, chosen, named)
+    if why is not None:
+        raise ChemError(why)
+
+
+def _ask_no_chosen_moment(inner: Shown, numbered: set[int], fields: Sequence[Field]) -> None:
+    """What is so at a moment that "goes" assumes to come is made of nothing chosen (ADR 133).
+
+    It is asked as `_ask_no_defined_numbers` asks, of a table and with the checker's own function,
+    by `_ask_said` after what is taken for true and before what `first` says, as the checker does.
+    """
+    from totum.prover.witness.table import _Table
+
+    says = [part for one in inner.assuming for part in one.parts]
+    table = _Table()
+    table.premises = inner.everywhere
+    come = [table.formula(claim.of) for part in says if part.sure for claim in part.once]
+    chosen = {table._names[number] for number in numbered if number in table._names}
+    named = {table._fields[one] for one in fields if one in table._fields}
+    why = _choosing_a_moment(table.atoms, come, chosen, named)
     if why is not None:
         raise ChemError(why)
 
@@ -612,10 +634,12 @@ def _ask_said(
     """What `show` said speaks of the numbers as `certificates/` asks. Each is one number for all
     of it: none moves or is where something settles, and in a motion each is fixed. Each number is
     named by more than its formula, and each field by more than its witness. And what is taken for
-    true of the motion and names a number or a chosen field names what moves too, and so does
-    what `first` says the moment is of."""
+    true of the motion and names a number or a chosen field names what moves too; a moment that
+    `goes` assumes to come names neither; and what `first` says the moment is of names what moves,
+    in the checker's order."""
+    said = _said_inside(inner, [claim for _, claim in choice], [p for _, p in field_choice])
     if fields:
-        _ask_fields_said(inner, fields, field_choice)
+        _ask_fields_said(inner, fields, field_choice, said)
     moving = set(inner.rates or ())
     top = numbered | listed
     wrong = sorted((top & (moving | set(inner.limits))) | (top - inner.fixed if moving else set()))
@@ -636,30 +660,6 @@ def _ask_said(
     for _, claim in choice:
         if not any(claim is given for given in inner.given):
             raise ChemError(f"what `show` says does not take '{claim}' as given")
-    witnessed = {id(claim) for _, claim in choice}
-    said = [
-        *(inner.rates or {}).values(),
-        *(one.of for one in inner.given if id(one) not in witnessed),
-    ]
-    said += [one.of for one in (*inner.always, *inner.start, *inner.throughout, *inner.goal)]
-    said += [one.of for ending in inner.endings for part in ending.parts for one in part.always]
-    said += [one.of for ending in inner.endings for part in ending.parts for one in part.once]
-    said += [one.of for ending in inner.endings for part in ending.parts for one in part.claims()]
-    assumed = [one for ending in inner.assuming for part in ending.parts for one in part.always]
-    assumed += [one for ending in inner.assuming for part in ending.parts for one in part.once]
-    said += [one.of for one in assumed]
-    said += [one.of for jump in inner.events for one in jump.when]
-    said += [one.of for one in inner.so_when]
-    # The words of a moment by a deadline, and of the first moment of something, name these too.
-    said += [*(inner.by or ()), *([inner.first[0].of] if inner.first is not None else [])]
-    # And what is claimed at every point, which is printed with the numbers (ADR 121).
-    witnessed_premises = [premise for _, premise in field_choice]
-    said += [
-        one
-        for premise in inner.everywhere
-        if not any(premise is other for other in witnessed_premises)
-        for one in premise.formulas()
-    ]
     named = set().union(*(_named(one) for one in said))
     unnamed = sorted(numbered - named)
     if unnamed:
@@ -670,22 +670,33 @@ def _ask_said(
     # And the moments of `so` in `lasts`, and each flight before an event that has to happen.
     taken += [*inner.so_when, *(j.below for j in inner.events if j.below is not None)]
     # And what `goes` assumes of each motion, which is taken for true of it as `throughout` is.
-    taken += assumed
-    for claim in taken:
+    taken += [one for ending in inner.assuming for part in ending.parts for one in part.always]
+    taken += [one for ending in inner.assuming for part in ending.parts for one in part.once]
+    any_moment = "is taken for true at every moment, at first, or at an event"
+    # And the `when` of a part of an ending or a way, which its `so` takes for true at its moments.
+    its_own = "is a `when`, which is taken for true at its own moments"
+    whens = [one for ending in inner.endings for part in ending.parts for one in part.when]
+    taking = [*((claim, any_moment) for claim in taken), *((claim, its_own) for claim in whens)]
+    for claim, how in taking:
         if _fields_in(claim.of, fields) and not _named(claim.of) & (moving | numbered):
             raise ChemError(
-                f"'{claim}' is taken for true at every moment, at first, or at an event, and names "
-                "a field that `same_for_all` chooses and nothing that moves: claim it with "
-                "`claimed_everywhere`, where it is shown"
+                f"'{claim}' {how}, and names a field that `same_for_all` chooses and nothing that "
+                "moves: claim it with `claimed_everywhere`, where it is shown"
             )
         if _named(claim.of) & numbered and not _named(claim.of) & moving:
             raise ChemError(
-                f"'{claim}' is taken for true at every moment, at first, or at an event, and names "
-                "a number and nothing that moves: say it in a `given` around `same_for_all`, "
-                "where it is claimed and shown"
+                f"'{claim}' {how}, and names a number and nothing that moves: say it in a `given` "
+                "around `same_for_all`, where it is claimed and shown"
             )
+    _ask_no_chosen_moment(inner, numbered, fields)
     firsts = [inner.first[0]] if inner.first is not None else []
     firsts += [part.first for one in inner.endings for part in one.parts if part.first is not None]
+    # And the first moment of each of moments one after another (ADR 130).
+    chains = [
+        *inner.moments,
+        *(at for one in inner.endings for part in one.parts for at in part.moments),
+    ]
+    firsts += [at.first for at in chains if at.first is not None]
     for first in firsts:
         if not (_named(first.of) & numbered or _fields_in(first.of, fields)) or (
             _named(first.of) & moving
@@ -711,11 +722,49 @@ def _fields_in_premise(premise: Premise, fields: Sequence[Field]) -> bool:
     return any(_fields_in(formula, fields) for formula in premise.formulas())
 
 
+def _said_inside(
+    inner: Shown, witnessed: Sequence[Claim], witnesses: Sequence[Premise]
+) -> list[Unknown]:
+    """The formulas of what `show` said that name its numbers and fields, each of which
+    `certificates/` reads as naming them too (`words._said`): but the givens that are formulas of
+    numbers (`witnessed`) and the premises that are witnesses of fields (`witnesses`), which name
+    what they are of alone. `_ask_said` and `_ask_fields_said` read these same formulas.
+
+    That is the rates, and what is given, always, at first, at every moment and at the end; all
+    that each part of an ending, a way or an assumption says, also of its moment and of each of
+    its moments one after another (`Says.claims`); the moments one after another of the statement
+    itself (ADR 130); what each event makes of the unknowns, and its `when`; the `when` of `so`;
+    the deadline of `by` and the comparison of `first`; and what is claimed at every point, which
+    is printed with the numbers (ADR 121).
+    """
+    said = [*(inner.rates or {}).values()]
+    said += [one.of for one in inner.given if not any(one is other for other in witnessed)]
+    said += [one.of for one in (*inner.always, *inner.start, *inner.throughout, *inner.goal)]
+    parts = [part for one in (*inner.endings, *inner.assuming) for part in one.parts]
+    said += [claim.of for part in parts for claim in part.claims()]
+    said += [claim.of for at in inner.moments for claim in at.claims()]
+    said += [of for jump in inner.events for of in jump.steps.values()]
+    said += [one.of for jump in inner.events for one in jump.when]
+    said += [one.of for one in inner.so_when]
+    said += [*(inner.by or ()), *([inner.first[0].of] if inner.first is not None else [])]
+    said += [
+        one
+        for premise in inner.everywhere
+        if not any(premise is other for other in witnesses)
+        for one in premise.formulas()
+    ]
+    return said
+
+
 def _ask_fields_said(
-    inner: Shown, fields: Sequence[Field], field_choice: Sequence[tuple[Unknown, Premise]]
+    inner: Shown,
+    fields: Sequence[Field],
+    field_choice: Sequence[tuple[Unknown, Premise]],
+    said: Sequence[Unknown],
 ) -> None:
-    """A field is chosen for a motion, is named by more than its witness, and a premise that is
-    claimed of what is chosen names a chosen field or number (ADR 121)."""
+    """A field is chosen for a motion, is named by more than its witness in what is `said`
+    (`_said_inside`), and a premise that is claimed of what is chosen names a chosen field or
+    number (ADR 121)."""
     if inner.rates is None or inner.rule not in FIELDS_IN_MOTION:
         raise ChemError(
             "a field is said to be there only for a motion of "
@@ -734,19 +783,6 @@ def _ask_fields_said(
                 "a premise at every point that is taken for true names a field that "
                 "`same_for_all` chooses: claim it with `claimed_everywhere`"
             )
-    said = [*(inner.rates or {}).values()]
-    said += [c.of for c in (*inner.given, *inner.always, *inner.start, *inner.throughout)]
-    said += [c.of for c in inner.goal]
-    said += [c.of for e in inner.endings for part in e.parts for c in (*part.always, *part.once)]
-    said += [c.of for jump in inner.events for c in jump.when]
-    said += [c.of for c in inner.so_when]
-    said += [*(inner.by or ()), *([inner.first[0].of] if inner.first is not None else [])]
-    said += [
-        one
-        for premise in inner.everywhere
-        if not any(premise is other for other in witnessed)
-        for one in premise.formulas()
-    ]
     for one in fields:
         if not any(_fields_in(formula, [one]) for formula in said):
             raise ChemError(f"what `show` says never names field {one._name}, beside its witness")
@@ -1140,14 +1176,20 @@ def theorem(
             raise ChemError(
                 f"a theorem is a plain function, so take the other decorator away from '{name}'"
             )
+        return with_pi_bounds_if_needed(
+            lambda made: check_once(function, name, body, made), body, reached_by(function)
+        )
 
+    def check_once(function: Callable[[], bool], name: str, body: CodeType, made: _Made) -> Theorem:
         def wrong(result: object) -> str | None:
             if not isinstance(result, bool):
                 return f"theorem '{name}' must return True or False, not {result!r}"
             return None if result else f"theorem '{name}' is false"
 
         with gather(f"theorem '{name}'", body) as evidence:
-            every_path(f"theorem '{name}'", body, evidence, function, wrong, reached_by(function))
+            every_path(
+                f"theorem '{name}'", body, evidence, function, wrong, reached_by(function), made
+            )
             shown = shown_here()
             declarations = declarations_here()
         evidence.unknowns = _unknown_evidence(
@@ -1178,10 +1220,11 @@ def theorem(
                 if (
                     isinstance(statement, Shown)
                     and statement.rule == "whether"
-                    and statement.side != "yes"
+                    and (statement.side != "yes" or statement.asked is not None)
                 ):
                     # A question answered no, or still open, says nothing of each case: only that
                     # one case fails, or nothing yet. So an example has no goal to check there.
+                    # Nor has a question about a motion, which no exact instance follows in time.
                     continue
                 givens = getattr(statement, "given", ())
                 goals = (*getattr(statement, "always", ()), *getattr(statement, "goal", ()))
@@ -1240,7 +1283,8 @@ def theorem(
         only_methods = bool(shown) and all(
             isinstance(one, Shown)
             and (
-                (one.inner or one).rule in ("tells", "goes") or (one.rule == "whether" and one.open)
+                (one.inner or one).rule in ("tells", "goes")
+                or (one.rule == "whether" and (one.open or one.asked is not None))
             )
             for one in shown
         )

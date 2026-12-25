@@ -132,8 +132,12 @@ class Shown:
     the proofs of `goal` take for true. `goal` is about the first moment at which the comparison
     is true, if there is one. Its last two proofs are that `-g >= 0` at the start, and that `g`
     has a value at every moment."""
+    moments: tuple[Moment, ...] = ()
+    """For "joined": moments one after another, each from the one before, with what is so at
+    each (ADR 130). It has no `goal`, `by` or `first` then, and `always` is so from the last one
+    on. Its links hold a `Reached` at the end of the stretch of each moment."""
     steps: Steps | None = None
-    links: tuple[Link | Assumption, ...] = ()
+    links: tuple[Link | Assumption | Reached, ...] = ()
     initial: tuple[Claim, ...] = ()
     """For "repeats": the claims proved at step zero, with the initial formulas substituted."""
     path: object = None
@@ -143,7 +147,11 @@ class Shown:
     events: tuple[Jump, ...] = ()
     """For `lasts`: the events that the motion may have, between its flights."""
     so_when: tuple[Claim, ...] = ()
-    """For `lasts`: the claims of `always` after `start` are said only where all of these are."""
+    """For `lasts`: the claims of `always` after `start` are said only where all of these are. For
+    the `joined` that shows a part of an ending or a way: that part's `when`."""
+    so: tuple[Claim, ...] = ()
+    """For the `joined` that shows a part of an ending or a way: its `so`, said at each moment at
+    which all of `so_when` is, from the moment reached on. Its last proofs are of these."""
     limits: Mapping[int, Unknown] = field(default_factory=dict)
     """Each in terms of those before it."""
     settling: Settling | None = None
@@ -164,7 +172,7 @@ class Shown:
     """For "comes_back": what says that the motion is where it began, at a later moment."""
     parts: tuple[Shown, ...] = ()
     """For "handover": the motion that is followed first, and the one that goes on from its goal.
-    For "whether": the statement that shows the side of the question."""
+    For "whether": the statement that shows the side of the question, or the two of `asked`."""
     endings: tuple[Any, ...] = ()
     """For "tells": the answers that the method may give, each an `Ending` of `methods.py`. For
     "goes": the ways that the motion may go."""
@@ -216,6 +224,12 @@ class Shown:
     side: str = ""
     """For "whether": "yes" or "no", the side of the question that the one statement in `parts`
     shows. Empty for a question that is stated and open."""
+    asked: Shown | None = None
+    """For "whether" about a motion: the `goes` that it asks, stated (ADR 132). `parts` is the side
+    yes then, or, for no, the `goes` from the point and the `lasts_for` that says how long."""
+    failing: object = None
+    """For "whether" about a motion answered no: the `FailsAt` of `motions/questions.py`, with the
+    point, the clock and how each way fails."""
     lets: tuple[Unknown, ...] = field(default_factory=_lets_now, compare=False, kw_only=True)
     """The formulas that `let` named in the code of the claim that made this, before it was made
     (ADR 124). Its words may print those names, beside the names of what it says. No proof reads
@@ -239,6 +253,7 @@ class Shown:
         self._ask_defined_numbers()
         if self.rule not in FIELDS_IN_MOTION and (self.rates is not None or self.rule == "repeats"):
             said = [*self.given, *self.always, *self.start, *self.throughout, *self.goal]
+            said += [claim for at in self.moments for claim in at.claims()]
             # The ways of `goes`, and what it assumes, are what it says too.
             said += [
                 claim
@@ -287,7 +302,19 @@ class Shown:
                 for one in (*(part.by or ()), *([part.first] if part.first is not None else []))
             ),
         ]
+        # And the deadline and the first moment of each of moments one after another (ADR 130).
+        chains = [
+            *self.moments,
+            *(one for ending in self.endings for part in ending.parts for one in part.moments),
+        ]
+        moments += [
+            one
+            for at in chains
+            for one in (*(at.by or ()), *([at.first] if at.first is not None else []))
+        ]
         said = [*self.given, *self.always, *self.start, *self.throughout, *self.goal, *parts]
+        # What is so at each moment of a chain and up to it, as for a part's (`Says.claims`).
+        said += [claim for at in self.moments for claim in (*at.goal(), *at.up_to)]
         rates = list((self.rates or {}).values())
         names = names_in(*rates, *said, *moments)
         defined = [name for name in names if name.follow is not None]
@@ -310,7 +337,9 @@ class Shown:
             for jump in self.events
             for one in (*jump.steps.values(), *(c.of for c in jump.when))
         ]
-        _refuse_numbers_said([*rest, *moments, *jumps, *(c.of for c in self.so_when)])
+        # And the `when` of a part of an ending or a way, as that of `lasts`.
+        whens = [c.of for ending in self.endings for part in ending.parts for c in part.when]
+        _refuse_numbers_said([*rest, *moments, *jumps, *(c.of for c in self.so_when), *whens])
         if self.rule == "lasts" and self.events:
             _refuse_numbers_said([*self.start, *self.throughout])
         if rates and any(name.follow is not None for name in names_in(*rates)):
@@ -569,6 +598,79 @@ class Link:
     not above zero, which is so up to the first moment. So that is not shown."""
     deadline: Proof | None = None
     """In a join with `by`, for a theorem that waits: that its deadline is not after that one."""
+    comes: bool = False
+    """In a join of moments one after another: that it is the theorem that waits for a moment at
+    which the first moment of its stretch has come, and shows that it comes."""
+
+
+@dataclass(frozen=True, eq=False)
+class Moment:
+    """One of moments one after another, each from the one before (ADR 130). `moment` makes it.
+
+    With `first`, the first moment at which that comparison is so, at the one before or later, or
+    after it with `after`, if there is one. With `by`, the clock and the deadline, the moment comes
+    by then, if the motion is still going on then. With neither, it is the moment that a theorem
+    waits for. All of `once` is so at it.
+    """
+
+    once: tuple[Claim, ...]
+    first: Claim | None = None
+    after: bool = False
+    by: tuple[Unknown, Unknown] | None = None
+    comes: bool = False
+    """With `first`: the moment comes, unless the motion ends first. The one theorem of its
+    stretch that waits shows it."""
+    theorem: object = None
+    """In `joined`, as it is written: the theorem of `comes`, which `joined` puts last in the
+    stretch of the moment, and takes out of what is kept."""
+    up_to: tuple[Claim, ...] = ()
+    """With `first`: what is so at every moment from the moment before up to it, and at it."""
+
+    def goal(self) -> tuple[Claim, ...]:
+        """What is so at it, as written: with `by`, also that the clock is not past the
+        deadline."""
+        from totum.prover.core.claims import Claim
+
+        if self.by is None:
+            return self.once
+        clock, late = self.by
+        return (*self.once, Claim(late - clock, ">="))
+
+    def claims(self) -> tuple[Claim, ...]:
+        """All that it says: what is so at it and up to it, its deadline, and what it is the
+        first moment of."""
+        return (*self.goal(), *self.up_to, *([self.first] if self.first is not None else []))
+
+
+@dataclass(frozen=True, eq=False)
+class Reached:
+    """In a join of moments one after another: the end of the stretch of one, and its proofs.
+
+    `goal` shows what is so at the moment. For the first moment of something, `sign` shows that
+    `-g >= 0` at the moment before (not with `after`), and `value` that `g` has a value at every
+    moment; `then` is what is taken for true at the moment, `g == 0` and, with `after`, that its
+    change is not below zero.
+    """
+
+    number: int
+    moment: Moment
+    goal: tuple[Proof, ...]
+    sign: Proof | None = None
+    value: Proof | None = None
+    comes: Proof | None = None
+    """With `comes`: that the formula is above zero (with `after`), or not below it, at the
+    moment that the theorem marked `comes` waits for."""
+    leaves: tuple[Proof, ...] = ()
+    """With `after` and `comes`: that `-g > 0`, or `-g >= 0` and minus its change `> 0`, at the
+    moment before."""
+    up_to: tuple[Proof, ...] = ()
+    """With `up_to`: each of its claims, from what is so from the moment before on, what holds up
+    to the moment, and `below`."""
+    below: tuple[Claim, ...] = ()
+    """With `up_to`: `-g >= 0`, which is so at every moment up to the moment."""
+    then: tuple[Claim, ...] = ()
+    start: bool = False
+    """Whether it is the first moment, whose sign may take the start for true."""
 
 
 @dataclass(frozen=True, eq=False)
@@ -596,7 +698,7 @@ def _about_motion(
     goal: Iterable[Claim] = (),
     proofs: Iterable[Proof | InProportion] = (),
     counts: tuple[Unknown, Unknown] | None = None,
-    links: Iterable[Link | Assumption] = (),
+    links: Iterable[Link | Assumption | Reached] = (),
     at_once: bool = False,
     events: Iterable[Jump] = (),
     limits: Mapping[int, Unknown] | None = None,
@@ -608,6 +710,8 @@ def _about_motion(
     by: tuple[Unknown, Unknown] | None = None,
     first: tuple[Claim, Claim] | None = None,
     so_when: Iterable[Claim] = (),
+    moments: Iterable[Moment] = (),
+    so: Iterable[Claim] = (),
 ) -> Shown:
     """Build the common record for a theorem about a motion."""
     return Shown(
@@ -632,4 +736,6 @@ def _about_motion(
         first=first,
         convergence=convergence,
         so_when=tuple(so_when),
+        moments=tuple(moments),
+        so=tuple(so),
     )

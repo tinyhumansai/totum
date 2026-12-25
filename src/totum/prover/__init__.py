@@ -202,6 +202,8 @@ from totum.prover.motion import Convergence as Convergence
 from totum.prover.motion import Indexed as Indexed
 from totum.prover.motion import Jump as Jump
 from totum.prover.motion import Link as Link
+from totum.prover.motion import Moment as Moment
+from totum.prover.motion import Reached as Reached
 from totum.prover.motion import Rooted as Rooted
 from totum.prover.motion import Settling as Settling
 from totum.prover.motion import Shown as Shown

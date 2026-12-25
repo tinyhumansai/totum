@@ -511,7 +511,11 @@ def test_the_causal_structure_decision_shows_a_conditional_first_hit(
 def test_field_and_first_order_decision_is_linked_from_the_reference_and_index() -> None:
     decision = "0105-fields-of-unknown-shape-and-first-order-parts.md"
     reference = (DOCS / "specs/language.md").read_text(encoding="utf-8")
-    limits = (DOCS / "specs/language/limits.md").read_text(encoding="utf-8")
+    # The limits are on two pages, and the limits of proofs for every case hold the decision.
+    limits = "".join(
+        (DOCS / "specs/language" / page).read_text(encoding="utf-8")
+        for page in ("limits.md", "proof-limits.md")
+    )
     index = (DOCS / "adr/README.md").read_text(encoding="utf-8")
     assert f"](../adr/{decision})" in reference.split("- [Limits]", 1)[1]
     assert f"](../../adr/{decision})" in limits

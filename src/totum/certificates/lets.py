@@ -2,15 +2,16 @@
 
 A statement may carry `let`, a list of names, each with a formula in atoms and earlier names. No
 rule reads a name: every rule, and every proof, sees the statement as it is without them. Only the
-words print them (`words._Names`): a line `A stands for ...` for each name that is used, and the
+words print them (`printing._Names`): a line `A stands for ...` for each name that is used, and the
 name wherever its formula is found. So a name cannot make a proof pass, and the question is only
 whether the words still say what was checked. Each refusal here is one way in which they might not:
 
 - A name is one plain word, `[A-Za-z][A-Za-z0-9_]*`. It is no word of the name of an atom, a
   field or a definition, no word of a formula (`_FUNCTION_WORDS`), no word that the lines are made
-  of (`_LINE_WORDS`, which a test holds to the strings of `words.py`), and no `d` before the name
-  of the parameter of an integral. So within one text a name is one thing, no line can be taken
-  for a line of a name but those, and no name is the n of "for each n" or the du of an integral.
+  of (`_LINE_WORDS`, which a test holds to the strings of `words.py` and `printing.py`), and no `d`
+  before the name of the parameter of an integral. So within one text a name is one thing, no line
+  can be taken for a line of a name but those, and no name is the n of "for each n" or the du of an
+  integral.
 - A name stands for more than a number or one unknown, and for no formula that another name
   stands for. Its formula refers only to atoms and to earlier names, with powers of at most 1,000
   as in every formula, and is worked out within caps on its weight, its terms and their factors
@@ -28,8 +29,8 @@ The work of working out the names is charged to the statement's budget too (ADR 
 statement that runs out of it there is refused with the words of the cap on that work first.
 
 This module also keeps the words of the refusals of printing (`_PRINT_TOO_MUCH`, `_WORDS_TOO_LONG`,
-`_NUMBER_TOO_LARGE`): a test holds every other string of `words.py` to be a word that its lines may
-print, which no name may be.
+`_NUMBER_TOO_LARGE`): a test holds every other string of `words.py` and `printing.py` to be a word
+that its lines may print, which no name may be.
 
 Trusts: the standard library, and the other modules of this folder. Nothing of the prover.
 """
@@ -93,9 +94,9 @@ _LINE_WORDS = frozenset(
 )
 """Every word that the lines of a statement are made of, which a name may not be, so that a name
 never reads as a part of a sentence, nor as the n of "for each n" or the d of an integral. A test
-holds it to every word of every string that `words.py` prints, but the "s" that it puts after a
-word to make a plural; the words of a formula are `_FUNCTION_WORDS`. `stands` and `for` are among
-them, so no name makes a line read as the line of another name."""
+holds it to every word of every string that `words.py` and `printing.py` print, but the "s" that
+they put after a word to make a plural; the words of a formula are `_FUNCTION_WORDS`. `stands` and
+`for` are among them, so no name makes a line read as the line of another name."""
 
 
 _SIZE = 20_000
@@ -145,7 +146,7 @@ _ONE_WORD = "the name {!r} stands for one unknown, or pi, which prints as one wo
 _PRINT_TOO_MUCH = (
     "the names of this statement take too much work to print; name fewer or smaller formulas"
 )
-"""What is said of names whose folds and checks would take more than `words._WORK` to print, or
+"""What is said of names whose folds and checks would take more than `folds._WORK` to print, or
 whose print runs out of the statement's budget (ADR 124, ADR 129)."""
 
 

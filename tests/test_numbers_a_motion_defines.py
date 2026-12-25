@@ -440,9 +440,11 @@ def test_refuses_a_time_that_may_not_be_above_zero() -> None:
 def test_the_page_shows_what_the_checker_prints() -> None:
     page = Path(__file__).parents[1] / "docs/specs/every-case/numbers-a-motion-defines.md"
     text = page.read_text(encoding="utf-8")
-    [program] = re.findall(r"^```python totum\n(.*?)^```", text, re.M | re.S)
+    [program, that_divides] = re.findall(r"^```python totum\n(.*?)^```", text, re.M | re.S)
     printed = re.findall(r"^```text\n(.*?)^```", text, re.M | re.S)[0]
     assert said(written(program))["the_flight_time"] == printed.splitlines()
+    # The other program of the page is shown and checked too.
+    assert said(written(that_divides)).keys() == {"it_grows", "where_it_has_doubled"}
 
 
 def test_the_definition_is_printed_whole_and_once(ball: Data) -> None:
@@ -1105,7 +1107,8 @@ def test_refuses_the_motion_s_own_unknowns_in_a_claim() -> None:
         (
             "follow('f', [(y, v), (v, -1), (s, 1)], of=[unknown('b', above=0)], start=[(y, 0), "
             "(v, 1), (s, 0)], clock=s, until=-y >= 0)",
-            "b has a bound",
+            "an unknown or an argument of a motion that defines numbers has no bound: say it in "
+            "what is given",
         ),
         (
             "follow('f', [(y, v), (v, -1), (s, 1)], of=[u1], start=[(y, 0), (v, u1), (s, 0)], "
@@ -1120,7 +1123,7 @@ def test_refuses_the_motion_s_own_unknowns_in_a_claim() -> None:
         (
             "follow('f.g', [(y, v), (v, -1), (s, 1)], of=[u1], start=[(y, 0), (v, u1), (s, 0)], "
             "clock=s, until=-y >= 0)",
-            "give the motion a plain name",
+            "a motion that defines numbers has a plain name of letters, digits and _",
         ),
     ],
 )

@@ -213,14 +213,16 @@ sides.
   its proofs take the goal's other side only once it has a value, and waits for a prover path.
 - `sqrt(1 + C^2)` and `1 / (1 + C^2)` of a chosen number in a hypothesis have a value for every C, and are still
   refused (Decision 1, rule 2).
-- In the prover: a root of an argument with no sign at module level needs `where=`, for a start or a time (not
-  for a rate); a rate of a definition that divides by its unknowns, or takes a root of them, cannot be built at
-  module level yet (`division by x^2 + v^2, which could be zero`), though the second checker takes it; the strict
-  claims of `lasts` with such a number have no `ends` in their search yet (a written proof checks); the prover's
-  mirror of ADR 116's tangent check still refuses a root written as a square in a tangent rate that the motion's
-  rates lack, which the second checker now takes (the safe side); `either` with such a claim has no prover path, so
-  it is tested only by its refusal; `go_on`, `move_on` and a cited `stays` or `arrives` are refused by name with no
-  test of their own, as forging a method that moves on is not cheap.
+- In the prover: a root of an argument with no sign at module level needs `where=`, for a start or a time; a rate
+  of a definition that divides by its unknowns, or takes a root of them, cannot be built at module level
+  (`division by x^2 + v^2, which could be zero`), and is given as a function, built under `where`, since
+  [ADR 134](0134-definitions-whose-rates-divide.md); the strict claims of `lasts` with such a number have no `ends`
+  in their search yet (a written proof checks); the prover's mirror of ADR 116's tangent check refused a root
+  written as a square in a tangent rate that the motion's rates lack, which the second checker now takes: since
+  ADR 134, `follow` asks the checker's own rule of a definition instead, and the mirror is asked only of a
+  derivative in the start (the safe side); `either` with such a claim has no prover path, so it is tested only by
+  its refusal; `go_on`, `move_on` and a cited `stays` or `arrives` are refused by name with no test of their own,
+  as forging a method that moves on is not cheap.
 
 ## What can now be said
 
@@ -235,8 +237,8 @@ None of these is shown by this record; it lets them be said, and checked once a 
 - **A mean over one period, or a change over one turn, of a motion through the state.** The mean kinetic energy over
   one period of an oscillator through the state, as `K / s` of one definition whose clock s and quadrature
   `K' = v^2 / 2` run from 0. The second checker also takes rates that divide by the state, such as those of a
-  Kepler motion, or the rate of the angle of an anharmonic orbit; a program cannot build those yet ("What is not
-  done").
+  Kepler motion, or the rate of the angle of an anharmonic orbit; a program builds those since
+  [ADR 134](0134-definitions-whose-rates-divide.md).
 - **What a way of `goes` or an ending of `tells` says of such a number.** A ball with air stays below its no-air
   top for the rest of its life; a method tells that the time to the top of a free ball from the start is its speed
   there.

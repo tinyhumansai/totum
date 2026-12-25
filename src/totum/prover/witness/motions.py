@@ -19,7 +19,7 @@ from totum.prover.core.placement import _itself
 from totum.prover.core.state import _Name, _names
 from totum.prover.core.unknowns import Unknown
 from totum.prover.core.unknowns import _alone as _alone_in
-from totum.prover.motion import Assumption, Jump, Shown
+from totum.prover.motion import Assumption, Jump, Moment, Reached, Shown
 from totum.prover.motions.eventually import InProportion
 from totum.prover.proofs import ByRates
 from totum.prover.witness.table import _ONE, NotWritten, Polynomial, Step, _alone, _data, _Table
@@ -562,12 +562,64 @@ def _write_no_closed_orbit(book: Book, table: _Table, shown: Shown) -> dict[str,
     return {**data, "weight": _data(weight), "proofs": [writer.end(proof, needed)]}
 
 
+def _moment_data(table: _Table, one: Moment) -> dict[str, Any]:
+    """One of moments one after another, as `json` can write it: each field only when it says
+    something (ADR 130)."""
+    data: dict[str, Any] = {"goal": [table.claim(claim) for claim in one.goal()]}
+    if one.first is not None:
+        data["first"] = [one.first.kind, _data(table.formula(one.first.of))]
+    if one.after:
+        data["after"] = True
+    if one.comes:
+        data["comes"] = True
+    if one.up_to:
+        data["up_to"] = [table.claim(claim) for claim in one.up_to]
+    if one.by is not None:
+        data["by"] = [_data(table.formula(formula)) for formula in one.by]
+    return data
+
+
+def _marker(
+    table: _Table,
+    link: Reached,
+    rates: dict[int, Polynomial],
+    writer: Any,
+) -> dict[str, Any]:
+    """The end of the stretch of a moment, with its proofs, each taking for true only what the
+    second checker lets it: what is so at the moment reached for the sign, what is given and at
+    every moment for the value, and `then` with those for what is so at the moment."""
+    one = link.moment
+    written: dict[str, Any] = {"moment": link.number}
+    if one.first is None:
+        written["goal"] = [writer(False).end(proof) for proof in link.goal]
+        return written
+    level = table.formula(one.first.of)
+    if link.sign is not None:
+        written["sign"] = writer(link.start).end(link.sign)
+    valued = _atoms_in(level)
+    if one.after:
+        change, needed = _rate_of(table, level, rates)
+        valued |= _atoms_in(change) | needed
+    assert link.value is not None
+    written["value"] = writer(False).end(link.value, valued)
+    if link.comes is not None:
+        written["comes"] = writer(False).end(link.comes)
+    if link.leaves:
+        written["leaves"] = [writer(link.start).end(proof) for proof in link.leaves]
+    if link.up_to:
+        written["up_to"] = [writer(False, *link.below).end(proof) for proof in link.up_to]
+    written["goal"] = [writer(False, *link.then, *one.up_to).end(proof) for proof in link.goal]
+    return written
+
+
 def _write_joined(book: Book, table: _Table, shown: Shown) -> dict[str, Any]:
     """Each link, with why it fits, and the proofs of what is shown.
 
     With `first`, the proofs of `goal` take `g == 0` for true, and not `start`, and the last two
     are that `-g >= 0` at the start and that `g` has a value. With `by`, each link that waits has
-    the proof that its deadline is not after that of the join, from what is given alone.
+    the proof that its deadline is not after that of the join, from what is given alone. With `so`,
+    for a part of an ending or a way, the last proofs are of its claims, which take `so_when` for
+    true, and not `start`.
     """
     rates, data = _motion(table, shown)
     moving = frozenset(shown.rates or {})
@@ -579,6 +631,9 @@ def _write_joined(book: Book, table: _Table, shown: Shown) -> dict[str, Any]:
 
     links: list[dict[str, Any]] = []
     for link in shown.links:
+        if isinstance(link, Reached):
+            links.append(_marker(table, link, rates, writer))
+            continue
         if isinstance(link, Assumption):
             # A part of what "goes" assumes, with what each number of its `for_each` is.
             one = writer(False)
@@ -636,12 +691,19 @@ def _write_joined(book: Book, table: _Table, shown: Shown) -> dict[str, Any]:
         }
         if link.first:
             written["first"] = True
+        if link.comes:
+            written["comes"] = True
         if link.deadline is not None:
             alone = _Writer(book, table, _one_of(shown.given), moving, moves)
             written["deadline"] = alone.end(link.deadline)
         links.append(written)
     many, proofs = len(shown.always), _proofs(shown)
+    # The last are of `so`, at the moments of `so_when`, from what is so at every moment then.
+    at_some = len(proofs) - len(shown.so)
+    proofs, at_some_moments = proofs[:at_some], proofs[at_some:]
     more: dict[str, Any] = {}
+    if shown.moments:
+        more["moments"] = [_moment_data(table, one) for one in shown.moments]
     if shown.by is not None:
         more["by"] = [_data(table.formula(one)) for one in shown.by]
     if shown.first is None:
@@ -655,4 +717,5 @@ def _write_joined(book: Book, table: _Table, shown: Shown) -> dict[str, Any]:
         level = table.formula(comparison.of)
         proofs_of.append(writer(False).end(exists, _atoms_in(level)))
         more["first"] = [comparison.kind, _data(level)]
+    proofs_of += [writer(False, *shown.so_when).end(proof) for proof in at_some_moments]
     return {**data, "at_once": shown.at_once, "links": links, "proofs": proofs_of, **more}

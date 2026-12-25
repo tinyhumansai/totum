@@ -17,6 +17,7 @@ from .atoms import Atom, _atoms_in
 from .core import _SAME_FOR_ALL, Claim, Json, Polynomial, _ask
 from .fields_chosen import _ask_premises_claimed, _check_claimed_premises, _check_field_choice
 from .formulas import _has_a_value, _reachable, _unknowns, _vanishes
+from .frees import _fields_named, _free, _Frees
 from .polynomials import _add, _atom, _polynomial, _put_atoms
 from .premises import _check_premises
 from .shapes import _waited
@@ -25,9 +26,6 @@ from .steps import Run
 from .witnesses import _allow, _check_open, _check_witness, _shows
 from .words import (
     _all_listed,
-    _fields_named,
-    _free,
-    _Frees,
     _numbers_givens,
     _premises_split,
     _said,
@@ -93,7 +91,7 @@ def _ask_numbers(s: Statement, frees: _Frees) -> None:
     """What the numbers and their lists may be, and what the statement inside says of them.
 
     It is asked of one that is stated, too, as it is about what is said and not about why.
-    `frees` is the statement's one table of what each atom names (`words._Frees`), which every
+    `frees` is the statement's one table of what each atom names (`frees._Frees`), which every
     claim asked of here shares, so that an atom that many claims reach is walked once.
 
     - Each number, and each unknown of a list, is one number for all of the statement: a plain
@@ -101,9 +99,10 @@ def _ask_numbers(s: Statement, frees: _Frees) -> None:
       settles, nor a name that runs inside an integral or is an axis of a field. In a claim about
       numbers there is no motion, and none has a rate.
     - Each number is named by what the statement says, beside its formula.
-    - What is taken for true at every moment, or at first, and names a number, also names
-      something that moves. Otherwise it is said of the numbers and their lists alone, and with a
-      bad choice of number it could make the statement say nothing.
+    - What is taken for true at every moment, or at first, or at the moments of a part's `when`,
+      and names a number, also names something that moves. Otherwise it is said of the numbers
+      and their lists alone, and with a bad choice of number it could make the statement say
+      nothing.
     - What is claimed of the numbers has each of them as a plain factor, so that its formula can
       be put in for it.
     """
@@ -177,8 +176,22 @@ def _ask_numbers(s: Statement, frees: _Frees) -> None:
     assumed += [of for one in inner.assumed for part in one.says for _, of in part.always]
     for of in [*(of for _, of in [*inner.throughout, *inner.start]), *assumed]:
         _ask_moves(s, of, frees)
+    # So is the `when` of a part, which says at which moments its `so` is: of the numbers alone it
+    # is so at every moment or at none, and a bad choice of number would make it so at none.
+    for _, of in _whens(inner):
+        _ask_moves(s, of, frees, _AT_ITS_MOMENTS)
+    parts = [part for one in inner.assumed for part in one.says]
+    come = [of for part in parts if part.sure for _, of in part.goal]
+    why = _choosing_a_moment(inner.atoms, come, numbers, s.fields_chosen.keys())
+    _ask(why is None, why or "")
     firsts = [inner.first] if inner.first is not None else []
     firsts += [part.first for one in inner.endings for part in one.says if part.first is not None]
+    # So is the first moment of each moment of a chain (ADR 130).
+    chains = [
+        *inner.moments,
+        *(at for one in inner.endings for part in one.says for at in part.moments),
+    ]
+    firsts += [at.first for at in chains if at.first is not None]
     for first in firsts:
         # The moment is taken to be one at which it is so. Of the numbers alone it is either so
         # at the start or never, and a bad choice of number would make the moment never come.
@@ -253,11 +266,32 @@ def _losing_a_value(
     return None
 
 
+def _choosing_a_moment(
+    atoms: Sequence[Atom], come: Sequence[Polynomial], chosen: Set[int], fields: Set[str]
+) -> str | None:
+    """Why a moment that is assumed to come may be put out of reach by a choice, or `None`.
+
+    `come` is what is so at each moment that a "goes" assumes to come, with `sure` (ADR 133). A
+    motion may end at a finite time, or be cut there by what holds at every moment. With `t >= C`
+    assumed to come, a C past every such end would leave no motion to speak of, and what is said
+    for some C would then say nothing. So no atom in `chosen`, and no jet of a field named in
+    `fields`, is in what is so then, at any depth. The prover asks it of its own table.
+    """
+    inside = _reachable(atoms, *come)
+    if inside & chosen or {atoms[n].name for n in inside if atoms[n].jet is not None} & fields:
+        return (
+            "a moment that is assumed to come names no number that is chosen: a choice could put "
+            "it past the end of every motion, and the goal would say nothing"
+        )
+    return None
+
+
 def _ask_hypotheses_keep_a_value(s: Statement) -> None:
     """What is taken for true of the motion has a value whatever the numbers are (ADR 126).
 
     That is its rates, what holds at first and at every moment, and what a "goes" assumes; in
-    `lasts` the claims that last are its start. No atom of them that may have no value, such as a
+    `lasts` the claims that last are its start; and the `when` of a part of an ending or a way,
+    which its `so` takes for true. No atom of them that may have no value, such as a
     root, one over something, a log, or a number that a motion defines, is made of a number or a
     field that is chosen, at any depth (`_losing_a_value`). A motion obeys its rates only where
     they have a value, and the motion is cut where what holds at every moment fails, so else a
@@ -277,8 +311,15 @@ def _ask_hypotheses_keep_a_value(s: Statement) -> None:
     taken = [*inner.rates.values(), *(of for _, of in [*inner.start, *inner.throughout])]
     taken += [of for one in inner.assumed for part in one.says for _, of in part.goal]
     taken += [of for one in inner.assumed for part in one.says for _, of in part.always]
+    # And the `when` of a part, which its `so` takes for true at its moments.
+    taken += [of for _, of in _whens(inner)]
     why = _losing_a_value(inner.atoms, taken, s.chosen.keys(), s.fields_chosen.keys(), inner.values)
     _ask(why is None, why or "")
+
+
+def _whens(inner: Statement) -> list[Claim]:
+    """The claims of the `when` of each part of an ending or a way of the statement inside."""
+    return [claim for one in inner.endings for part in one.says for claim in part.when]
 
 
 def _moves(s: Statement, of: Polynomial, frees: _Frees) -> bool:
@@ -293,20 +334,28 @@ def _moves(s: Statement, of: Polynomial, frees: _Frees) -> bool:
     return not chosen or bool(names & inner.rates.keys())
 
 
-def _ask_moves(s: Statement, of: Polynomial, frees: _Frees) -> None:
+_AT_ANY = "what is taken for true at every moment, at first, or at an event"
+"""What the refusals of `_ask_moves` begin with, of a claim that is taken for true of a motion."""
+
+
+_AT_ITS_MOMENTS = "a `when`, which is taken for true at its own moments,"
+"""What they begin with instead, of a claim of the `when` of a part."""
+
+
+def _ask_moves(s: Statement, of: Polynomial, frees: _Frees, what: str = _AT_ANY) -> None:
     """A claim that is taken for true of a motion, and names a number or a chosen field, names
-    what moves too."""
+    what moves too. `what` says what the claim is, in the words of the refusal."""
     inner = s.inner
     assert inner is not None
     _ask(
         _moves(s, of, frees) or not _free(inner.atoms, of, frees=frees) & s.chosen.keys(),
-        "what is taken for true at every moment, at first, or at an event names a number and "
-        "nothing that moves: say it in `given`, where it is claimed and shown",
+        f"{what} names a number and nothing that moves: say it in `given`, where it is claimed "
+        "and shown",
     )
     _ask(
         _moves(s, of, frees),
-        "what is taken for true at every moment, at first, or at an event names a field that is "
-        "chosen and nothing that moves: say it at every point, where it is claimed and shown",
+        f"{what} names a field that is chosen and nothing that moves: say it at every point, "
+        "where it is claimed and shown",
     )
 
 
@@ -504,7 +553,7 @@ def _check_same_for_all(
             witnessed=s.fields_chosen.keys(),
         )
     rules[inner.rule](inner, data["inner"], before)
-    _ask(bool(inner.always or inner.goal or inner.endings), "it says nothing")
+    _ask(bool(inner.always or inner.goal or inner.endings or inner.moments), "it says nothing")
     # What `lasts` takes for true at events, at the moments of `so`, and in each flight before an
     # event that has to happen, is read by its rule, and so it is asked here, after it.
     for _, when in inner.events:

@@ -409,7 +409,8 @@ the last, so they can be pinned, and either answer taken later. The second check
 side of the claim itself, and takes only a proof of the claim, or a point at which it fails, as an
 answer. A question is not a fact that another proof may use; use the theorem that shows its side.
 It is about numbers, with one claim, and no unknown with a bound below or a range, so far
-([ADR 118](../../adr/0118-either-side-of-a-question.md)).
+([ADR 118](../../adr/0118-either-side-of-a-question.md)). A question about how each motion from a set of starts goes
+takes a function of `by` that says one `goes` ([questions about how a motion goes](../goes.md#questions-about-how-a-motion-goes)).
 
 ## What a result rests on
 

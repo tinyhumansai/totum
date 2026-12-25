@@ -62,3 +62,15 @@ theorems and keeps the arguments of analytic atoms in their certificates.
 [ADR 128](0128-a-cap-on-the-exact-numbers-of-a-check.md) refuses a number of more than 131,072 bits in its top or bottom wherever a check works one out exactly, and asks a power by its size before it is made.
 
 [ADR 129](0129-bounded-work-for-every-check.md) gives each statement and each law a budget of work sized by its bytes, which the arithmetic of the checker spends before it works, holds what a statement keeps and makes, lets a caller cap the whole file, and has the prover refuse first what the checker would refuse for work or size.
+
+[ADR 130](0130-moments-one-after-another.md) says moments one after another in `joined` and in the parts of endings and ways: the first moment after the start (`after`), later moments (`then`), that one comes (`comes`), what is so up to it (`up_to`), and what is so from the last one on, each stretch checked in turn.
+
+[ADR 131](0131-claims-at-the-moments-at-which-something-is-so.md) lets a part of an ending or a way say what is so at the moments at which something is, with `so` and `when` as `lasts` has them, shown from `when` and from what holds from the moment reached on, and refused in an answer from later.
+
+[ADR 132](0132-questions-about-how-a-motion-goes.md) lets `whether` ask how each motion from a set of starts goes, in words that are the same whichever side is shown: yes by a `goes` that says all that is asked, and no by an exact point, a `goes` from it whose way the checker forms as the other side, and a `lasts_for` that says how long the motion goes on, or for ever.
+
+[ADR 133](0133-a-moment-that-is-assumed-to-come.md) lets `goes` assume with `sure=True` that a moment comes, so that a motion that ends first is not spoken of, and gives a proof nothing more by it.
+
+[ADR 134](0134-definitions-whose-rates-divide.md) lets the rates of a motion that defines numbers divide by its unknowns, has `follow` ask the second checker's own rule for a definition, and lets `lasts_for` use the polynomials that last to show that no divisor is zero.
+
+[ADR 135](0135-bounds-on-the-exact-pi.md) lets a proof use a rational bound below and above the exact pi, which the checker works out itself, and has the prover use them only in a second run of a claim that is not shown without them.

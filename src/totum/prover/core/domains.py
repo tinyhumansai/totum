@@ -18,6 +18,7 @@ from totum.prover.core.unknowns import (
     Unknown,
     _all_names_in,
     _is_shown,
+    _key,
     _mentions,
     _partial_sources,
     _parts_of,
@@ -54,13 +55,20 @@ def _is_defined_value(formula: Unknown, divisors_shown: set[_Below] | None = Non
     for key in divisors:
         if divisors_shown is not None and key in divisors_shown:
             continue
-        if not (_sign(key.base) > 0 if key.signed else _is_not_zero(key.base)):
+        if not _had_a_value(key) and not (
+            _sign(key.base) > 0 if key.signed else _is_not_zero(key.base)
+        ):
             return False
         if divisors_shown is not None:
             divisors_shown.add(key)
     return all(
-        (name.sure or name.square is None or _shown(name.square, False) is not None)
-        and (name.log is None or _shown(name.log, True) is not None)
+        (
+            name.sure
+            or name.square is None
+            or _had_a_value(name.number)
+            or _shown(name.square, False) is not None
+        )
+        and (name.log is None or _had_a_value(name.number) or _shown(name.log, True) is not None)
         and (
             name.complex_rule is None
             or all(_is_shown(claim) for claim in name.complex_rule.conditions)
@@ -71,12 +79,45 @@ def _is_defined_value(formula: Unknown, divisors_shown: set[_Below] | None = Non
         )
         and (
             name.inverse is None
+            or _had_a_value(_Below(_key(name.inverse), False))
             or _is_not_zero(name.inverse)
             or (name.squared is not None and _is_not_zero(name.squared))
         )
         and (name.follow is None or _ended(name))
         for name in names
     )
+
+
+def _had_a_value(part: int | _Below) -> bool:
+    """Whether a root or a log, by its number, or one over a divisor, has a value by a fact of a
+    step such as `ends`: each part of what was so when the motion ended had one (ADR 134)."""
+    from totum.prover.proofs import Ended
+
+    for claim in _now.given:
+        if isinstance(claim.shown_by, Ended):
+            defined = claim.shown_by.defined
+            if part in defined:
+                return True
+            # What is above zero is not zero.
+            if isinstance(part, _Below) and not part.signed and _Below(part.terms, True) in defined:
+                return True
+    return False
+
+
+def _parts_with_a_value(formula: Unknown) -> frozenset[int | _Below]:
+    """Each root and log in a formula, by its number, and each divisor, at any depth: what has
+    a value where the formula does."""
+    names = _all_names_in(*_parts_of(formula))
+    found: set[int | _Below] = set(formula.below)
+    for name in names:
+        if name.square is not None or name.log is not None:
+            found.add(name.number)
+        if name.inverse is not None:
+            found.add(_Below(_key(name.inverse), name.squared is None))
+        for inside in (name.wave_angle, name.arg):
+            if inside is not None:
+                found.update(inside.below)
+    return frozenset(found)
 
 
 def _ended(name: _Name) -> bool:

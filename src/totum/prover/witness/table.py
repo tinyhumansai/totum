@@ -9,7 +9,7 @@ right.
 """
 
 import json
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from fractions import Fraction
 from typing import Any
 
@@ -25,8 +25,9 @@ from totum.certificates.atoms import _COMPLEX_GAMMA, _GAMMA_INTEGRALS, _atoms_in
 from totum.certificates.atoms import Follow as FollowAtom
 from totum.certificates.core import _TOO_MANY_DIGITS, _WHAT_A_NUMBER_IS, Refused
 from totum.certificates.folds import _lone_atom
+from totum.certificates.follows import _OWN, _again, _carried
 from totum.certificates.follows import _key as _definition_key
-from totum.certificates.formulas import _vanishes, _window_parts
+from totum.certificates.formulas import _reachable, _vanishes, _window_parts
 from totum.certificates.names import _LONGEST_NAME, _TOO_LONG
 from totum.certificates.polynomials import (
     _HIGHEST_POWER,
@@ -561,6 +562,58 @@ class _Table:
         for key, power in one.below.items():
             total = _times(total, _power(_alone(self.inverse(key.base)), power))
         return total
+
+    def carried(
+        self, there: Sequence[Atom], formula: Polynomial, put: Mapping[int, Polynomial]
+    ) -> Polynomial:
+        """A formula there with `put` in, as the checker makes it, its atoms put in the table.
+
+        The checker makes each atom again of exactly what it is of there with all of that put in
+        (`follows._carried`), and looks for it in the list. The prover writes a formula in a form
+        of its own: at x1 = 1/b, one over x + x1 is b over b x + 1. So an atom of the checker's
+        form may be in no formula of the prover's, and is put in here (ADR 134).
+        """
+        try:
+            for n in sorted(_reachable(there, formula)):
+                one = there[n]
+                if n in put or one.kind in ("unknown", "pi"):
+                    continue
+                of = _carried(there, self.atoms, one.of, put)
+                if self._found(one.kind, of):
+                    continue
+                # The checker makes cos(2 k) of cos(k) and sin(k), so both have to be in the list.
+                # A new atom for cos(2 k) would be another than the one that the prover writes.
+                wave = one.kind in ("sin", "cos")
+                if wave and self._wave_partners(of) and self._found(one.kind, of):
+                    continue
+                if not of or one.kind not in _OWN:
+                    _again(self.atoms, one.kind, of)  # It has no value, or is not taken: it raises.
+                self._new(Atom(one.kind, of=of), None)
+            return _carried(there, self.atoms, formula, put)
+        except Refused as refused:
+            raise NotWritten(str(refused)) from None
+
+    def _found(self, kind: str, of: Polynomial) -> bool:
+        """Whether the checker makes an atom of a kind, of a formula, from those of the table."""
+        try:
+            _again(self.atoms, kind, of)
+        except Refused:
+            return False
+        return True
+
+    def _wave_partners(self, angle: Polynomial) -> bool:
+        """Put in the other wave of each wave here whose angle is of a term of this one. Gives
+        whether there is such a wave."""
+        waves = [
+            n
+            for n, one in enumerate(self.atoms)
+            if one.kind in ("sin", "cos")
+            and self.made_of[n] is not None
+            and not one.of.keys().isdisjoint(angle)
+        ]
+        for n in waves:
+            self.ready_for_change(n)
+        return bool(waves)
 
     def _note_names(self, one: Unknown) -> None:
         """Note each formula with a name that `one` was built of, as the program wrote it.

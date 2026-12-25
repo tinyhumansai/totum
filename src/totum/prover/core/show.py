@@ -13,7 +13,7 @@ import sys
 from collections.abc import Iterator, Sequence
 from fractions import Fraction
 from types import CodeType
-from typing import Literal
+from typing import Literal, cast
 
 from totum.checking.evidence import keep_shown, note_answer, stating
 from totum.errors import ChemError
@@ -22,7 +22,7 @@ from totum.prover.core.cases import _a_case, _Case, _in_bounds, _is_met
 from totum.prover.core.claims import Claim, _chose, _is_totum, _not_shown, _placed_in, may_be_caught
 from totum.prover.core.domains import _is_defined
 from totum.prover.core.given import _listed
-from totum.prover.core.placement import Usable, _builds_on_none, _help_from, _need, _put_into
+from totum.prover.core.placement import Help, Usable, _builds_on_none, _help_from, _need, _put_into
 from totum.prover.core.state import _Choice, _Name, _names, _now
 from totum.prover.core.unknowns import (
     Unknown,
@@ -126,6 +126,9 @@ def _proof_of(
     """
     before = len(_now.given)
     proof: Proof | None
+    helps = [one for one in using if isinstance(one, Help)] if isinstance(using, Sequence) else []
+    for one in helps:
+        one.unused = ""
     try:
         if sos is not None:
             if using:
@@ -144,6 +147,11 @@ def _proof_of(
             raise _not_shown(claim)
         if _now.proved is not None:
             _now.proved.append((claim, proof))
+    except ChemError as error:
+        unused = next((one.unused for one in helps if one.unused), "")
+        if not unused:
+            raise
+        raise ChemError(f"{error}{unused}") from error
     finally:
         del _now.given[before:]
     return proof
@@ -333,8 +341,8 @@ def refutes(theorem: Usable, *, witness: Sequence[object] | None = None) -> bool
 def whether(
     claim: object,
     *,
-    yes: bool = False,
-    no: Sequence[object] | bool | None = None,
+    yes: object = False,
+    no: object = None,
     using: Sequence[object] = (),
 ) -> bool:
     """Ask whether a claim holds in every case that meets what is given, and answer it.
@@ -353,7 +361,22 @@ def whether(
     point that meets what is given and every declared bound, and at which the claim fails;
     `no=True` searches for one. Inside `stated`, `whether(claim)` poses the question and answers
     nothing. The second checker forms the other side of the claim itself.
+
+    A question about a motion takes a function of `by` that says one `goes` (ADR 132):
+
+        with given(1 - a >= 0):
+            return whether(lambda by: goes([(x, w)], [x == a], [behind], by=by),
+                           no=fails_at([(w, 1), (a, 0), (x, 0)], clock=c, fails=[...],
+                                       shown_by=it_crosses, lasting=it_goes_on))
+
+    It states what is asked with `by=None`. `yes` is how it goes, as in `yes=answers(...)`, or an
+    earlier theorem that shows it; `no` is what `fails_at` makes (`totum.motions.questions`).
     """
+    if callable(claim) and not isinstance(claim, Claim):
+        # Imported here: the words of motions import this module.
+        from totum.motions.questions import whether_it_goes
+
+        return whether_it_goes(claim, yes, no, using, sys._getframe(1).f_code)
     if not isinstance(claim, Claim):
         raise ChemError(f"whether takes a comparison of unknowns, such as x > 0, not {claim!r}")
     if type(yes) is not bool:
@@ -421,7 +444,9 @@ def whether(
             )
         other = claim.opposite()
         # `no` is True here, to search, or the point: `no=False` was refused above.
-        case = _point_witness((*given, other), None if isinstance(no, bool) else no)
+        # The point as it was given, which `_point_witness` reads, and refuses if it is no point.
+        point_given = cast("Sequence[object] | None", None if isinstance(no, bool) else no)
+        case = _point_witness((*given, other), point_given)
         side = Shown("there_is", given, (other,), witness_case=case)
         point = ", ".join(f"{_names[n].text} = {value}" for n, value in case.items())
         said = f"no, '{claim}' fails at {point}"

@@ -30,20 +30,23 @@ moment, and the box faces as what follows from them. The checker asks that:
   have a value nowhere and the empty box `1 <= x <= 0`, a review forged a certificate that said "the motion goes on"
   for a start from which none begins, before this was asked;
 - each atom of the rates is an unknown, pi, a root, one over something, e, a log, or a wave, and has a value from
-  `given`, the box, and `0 <= s <= h` alone, by a proof in which nothing moves (`smooth`). What a root or a log is of is
-  shown above zero there; one over something is one over what is shown not to be zero;
+  `given`, the box, and `0 <= s <= h`, by a proof in which nothing moves (`smooth`). What a root or a log is of is
+  shown above zero there; one over something is one over what is shown not to be zero. Since
+  [ADR 134](0134-definitions-whose-rates-divide.md), `smooth` may also take each claim of what lasts that is a
+  polynomial in unknowns, read as `>=`, so that a box may hold a place where a rate has no value;
 - each unknown in the rates that does not move is fixed, so that the rates do not change with time;
 - each claim of `at_end` follows from `given`, the claims of the `lasts`, the box, and `s == h`.
 
 **Why that is enough.** Take a state that meets `start`. By `inside` it is in the box, where the rates are smooth, so
-a motion from it begins (Picard and Lindelof). Take a motion from such a state, and say that it ends at a time T at which the
-clock is at most h. The clock is the time since the start. Up to T it is below h, so the `lasts` holds, and the state is
-in the box. On that closed and bounded set each atom of the rates has a value, and is smooth there, so the rates are
-continuously differentiable on an open set around it (each argument of a root, a log, or one over something is
-continuous, and above zero or not zero on the compact set, so near it too). A motion of such rates that ends at a
-finite time leaves every compact subset of that open set: the continuation theorem. So it does not end before the clock
-is past h, and at the moment the clock is h the claims of the `lasts` hold, and give `at_end`. This is the argument of
-`_check_settles_at`, for a stretch of time. So `sure` is set. The words are:
+a motion from it begins (Picard and Lindelof). Since ADR 134 the set is the box cut by those polynomials, which is
+closed and bounded too, and the state is in it, as they are claims of `start`. Take a motion from such a state, and say
+that it ends at a time T at which the clock is at most h. The clock is the time since the start. Up to T it is below h,
+so the `lasts` holds, and the state is in that set. On that closed and bounded set each atom of the rates has a value,
+and is smooth there, so the rates are continuously differentiable on an open set around it (each argument of a root,
+a log, or one over something is continuous, and above zero or not zero on the compact set, so near it too). A motion
+of such rates that ends at a finite time leaves every compact subset of that open set: the continuation theorem. So it
+does not end before the clock is past h, and at the moment the clock is h the claims of the `lasts` hold, and give
+`at_end`. This is the argument of `_check_settles_at`, for a stretch of time. So `sure` is set. The words are:
 
 ```text
 at first: s == 0 and x > 0 and -x + a >= 0
@@ -104,15 +107,15 @@ every moment up to `tau`. At first the moment is the start, and both were shown 
 
 At `moves_on`: the proofs of the step theorems' `given` and `start`, and the formulas put in for them, lean on nothing
 of the motion. So `arrives` holds of the state that meets the place, whether this motion goes on from it or not, and
-there is a motion of its rates from it that goes on for `h` (its rates are smooth on the box), whose state at the end
-meets what `arrives` says, put in here; the new place follows from that and from facts about numbers. So some state
-meets the new place, and proofs about numbers that take it for true are right. A motion from the start, from `tau` on,
-is a motion from a state in the place, as the rates do not change with time. With the clock taken as the time since
-`tau` it obeys the rates of `stays` and `arrives` (by `fits`). If it goes on until `tau + h`, then by `arrives` it is in
-the new place then; by `stays`, as the clock is at most `h`, what `stays` says holds at each moment of the stretch, and
-gives the new `so_far`; before `tau`, the old `so_far` gives it. This motion may end inside the step where its own rates
-lose their value and those of the step theorems do not: then nothing is said of it later, and each ending says what it
-says "unless the motion ends first".
+there is a motion of its rates from it that goes on for `h` (its rates are smooth where its `lasts_for` keeps it),
+whose state at the end meets what `arrives` says, put in here; the new place follows from that and from facts about
+numbers. So some state meets the new place, and proofs about numbers that take it for true are right. A motion from
+the start, from `tau` on, is a motion from a state in the place, as the rates do not change with time. With the clock
+taken as the time since `tau` it obeys the rates of `stays` and `arrives` (by `fits`). If it goes on until `tau + h`,
+then by `arrives` it is in the new place then; by `stays`, as the clock is at most `h`, what `stays` says holds at
+each moment of the stretch, and gives the new `so_far`; before `tau`, the old `so_far` gives it. This motion may end
+inside the step where its own rates lose their value and those of the step theorems do not: then nothing is said of it
+later, and each ending says what it says "unless the motion ends first".
 
 At `goes_on` the old claims give the new ones at the same moment. At an answer from the place, what the ending says from
 a moment at or after `tau` is shown of every motion from the place, so of this one, and what it says from the start on

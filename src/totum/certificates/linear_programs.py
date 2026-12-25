@@ -13,9 +13,9 @@ from collections.abc import Sequence
 from fractions import Fraction
 
 from .core import Json, Refused, _ask, _read_number
+from .printing import _number_text
 from .rational import _dot
 from .statements import Statement
-from .words import _number_text
 from .work import bounded_by_size
 
 

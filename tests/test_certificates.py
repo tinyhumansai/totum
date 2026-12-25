@@ -1046,6 +1046,12 @@ def it():
         ([">=", X], [["sum", ">=", [[0.5, [[0, 1]]]], []]], "a number is inexact"),
         ([">=", X], [["sum", ">=", [["1", [[1, 1]]]], []]], "used before it is defined"),
         ([">=", X], [["sum", ">=", [["1", [[0, -1]]]], []]], "not a whole number above zero"),
+        ([">", X], [["given", ">", X]], "a step given takes 3 parts after its word, not 2"),
+        ([">", X], [["sum", ">", X, [], 0]], "a step sum takes 3 parts after its word, not 4"),
+        ([">", X], [["moving", 0]], "a step moving takes no parts after its word, not 1"),
+        ([">", X], [["exists", 0]], "a step exists takes 2 parts after its word, not 1"),
+        ([">", X], [["integral"]], "a step integral takes from 1 to 3 parts after its word, not 0"),
+        ([">", X], [["window", 0]], "a step window takes 2 parts or more after its word, not 1"),
     ],
 )
 def test_refuses_steps_that_do_not_follow(goal: Any, steps: Any, message: str) -> None:

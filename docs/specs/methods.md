@@ -95,6 +95,9 @@ from the start on: -x + R >= 0
 | `ending(name, says(...), ...)` | one way in which a motion can go. All of its `says` are so. The name is plain words, and is printed |
 | `says(once=[...], always=[...], for_each=[N])` | all of `once` comes true together, at the start or later, and `always` is so from that moment on. Without `once`, it is so from the start on. It is said for each number `N` |
 | `says(once=[...], by=(t, T))`, `says(once=[...], first=g >= 0)` | as `joined` with [`by` or `first`](every-case/joining.md#by-a-deadline-and-the-first-moment-of-something): the moment comes by T on the clock t if the motion is still going on then, or `once` is so at the first moment at which `g >= 0`, if there is one. Not in what `goes` assumes |
+| `says(once=[...], first=g >= 0, after=True, then=[moment(...)], comes=True, up_to=[...])` | [moments one after another](every-case/joining.md#moments-one-after-another): the first after the start, later moments each from the one before, that one comes, unless the motion ends first, and what is so up to it; `always` is so from the last one on. The joined that shows it takes one list of theorems for each stretch, and with `comes` the one theorem of its stretch that waits shows that it comes. Not in what `goes` assumes, and not in an answer from `later` with a first moment |
+| `says(so=[...], when=[...])` | what `so` says is so at each moment at which all of `when` is, from the start on, or with `once` from that moment on, as `lasts` [says it](every-case/lasts.md#what-follows-at-some-moments); see [claims at some moments](#claims-at-some-moments) |
+| `says(once=[...], sure=True)` | only in what `goes` assumes: the motion gets to that moment, so one that ends first is not spoken of; see [goes](goes.md#a-moment-that-is-assumed-to-come) |
 | `some=[R]` in `ending` | there is a number `R` with which all of the ending is so |
 
 `R` is one number for all of an ending, and it is there before any `N` is chosen. So these say different things:
@@ -104,6 +107,50 @@ from the start on: -x + R >= 0
 | it stays within some size | `ending("it stays near", says(always=[r <= R]), some=[R])` |
 | it gets past any size, for good | `ending("it leaves", says(once=[r > N], always=[r > N], for_each=[N]))` |
 | it gets past any size, again and again, with a clock `t` | `ending("it swings out", says(once=[t > T, r > N], for_each=[T, N]))` |
+
+### Claims at some moments
+
+`says(so=[...], when=[...])` says what is so at each moment at which all of `when` is: at each crossing of the bottom
+moving right, a swing has the energy of its start.
+[`tests/test_said_at_some_moments.py`](../../tests/test_said_at_some_moments.py) has the whole program:
+
+```python
+x, v, k, u = unknown("x"), unknown("v"), unknown("k"), unknown("u")
+swing = [(x, v), (v, -k * x)]
+crossing = ending(
+    "it has the energy of the start at each crossing",
+    says(so=[v**2 - u**2 == 0, v != 0], when=[x == 0, v > 0]),
+)
+
+
+@theorem
+def its_energy_lasts():
+    return lasts(
+        swing, always=[], never_falls=[v**2 + k * x**2 - u**2 >= 0, u**2 - v**2 - k * x**2 >= 0]
+    )
+
+
+@theorem
+def at_each_crossing():
+    return goes(swing, [x == 0, v == u], [crossing], by=answers(crossing, [its_energy_lasts]))
+```
+
+It prints `from the start on, at each moment at which x == 0 and v > 0: v**2 - u**2 == 0 and v != 0`. With `once`,
+it is said from that moment on: `says(once=[y > N], so=[y - N > 0], when=[y - N - 1 <= 0], for_each=[N])` prints
+"from that moment on, for that N, at each moment at which -y + N + 1 >= 0: y - N > 0".
+
+- `so` and `when` take claims of every kind, and go together. Neither is empty.
+- Each claim of `so` is shown at such a moment from `when`, from what is given and holds at every moment, and from
+  what the theorems say from the moment of `once` on. What is so only at the start, or only at the moment of `once`,
+  is not taken: `x == 0` at the start says nothing of the next crossing.
+- `when` holds no number that a motion defines, as the `when` of `lasts` does not. `so` may hold one, as `always` may.
+- It is not in what `goes` assumes, not with `first`, not with moments one after another, and not in an answer from
+  later.
+- `abs` says it too only for a strict `when`: `max(-w, x) >= 0` is "at each moment at which w > 0: x >= 0". Where w
+  only touches zero, as w = -(t - 1)^2 does at t = 1, "at each moment at which w >= 0: x >= 0" says more: with x = -1,
+  the first holds at every moment, and the second fails at t = 1.
+
+[ADR 131](../adr/0131-claims-at-the-moments-at-which-something-is-so.md) says why it is sound.
 
 ## What a method is
 
@@ -274,9 +321,12 @@ method finds its answer is not in the words.
   changes, the new claims are shown from the old ones. `tau` changes only at `moves_on`.
 - **Why `lasts_for` is right.** A motion that ends at a finite time leaves every closed and bounded
   set on which its rates are smooth. The box is one: each claim of the start shows, without the
-  motion, that the state is in it, and the motion stays in it until the clock is `h`. So it goes on past then. A root or a log in the rates has to be of what is above zero in the
-  box, and a division of what is not zero there. Every unknown in the rates that does not move is
-  fixed. [ADR 115](../adr/0115-methods-that-follow-the-motion.md) has the argument.
+  motion, that the state is in it, and the motion stays in it until the clock is `h`. So it goes on
+  past then. A root or a log in the rates has to be of what is above zero in the box, and a division
+  of what is not zero there. What lasts holds there too: each claim of it that is a polynomial, read
+  as `>=`, may help to show that. Every unknown in the rates that does not move is fixed.
+  [ADR 115](../adr/0115-methods-that-follow-the-motion.md) has the argument, and
+  [ADR 134](../adr/0134-definitions-whose-rates-divide.md) that for what lasts.
 - An example with more in it: a damped spring with a cubic force, `x'' = -x^3 - c x'`, kicked hard
   enough, swings past 1. The method keeps a box for the state, follows the motion in steps of a
   hundredth with one `lasts_for` that bounds the force on a bigger box, and answers when the box
@@ -309,8 +359,11 @@ the method has to stop also where nothing moves.
   A whole number of the start is whole in a proof too: from `n > 0` it may take `n - 1 >= 0`
   ([ADR 108](../adr/0108-whole-numbers-in-motions.md)).
 - It takes no `throughout`. What has to hold of the motion is shown, or is part of an ending.
-- `says` has no `by` and no `first`, as `joined` has: an ending cannot yet say that its moment comes by a deadline,
-  or that it is the first at which something is so.
+- What `goes` assumes says no moment by a deadline, no first moment, and no moments one after another, and an answer
+  from later has no part with `first`: its moment would be the first after the method's own one, and one may have come
+  before it.
+- An answer from later has no part with `so` and `when`: its theorems are about the motion from the place, and nothing
+  shows what the part says of the moments before.
 - A number in `some` may have a root in it, as it is there and the method need not work it out. What `asks` compares may not.
 - `joined` and motion `show` can use claims shared by every ending from the start onward. Put an
   exact rational constant in for each fixed unknown, and show the method's start and assumptions.

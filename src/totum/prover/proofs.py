@@ -7,13 +7,14 @@ The search in :mod:`totum.prover` builds these records. The independent checker 
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from fractions import Fraction
 from typing import TYPE_CHECKING
 
 from totum.prover.polynomials import Polynomial
 
 if TYPE_CHECKING:
+    from totum.prover.core.arithmetic import _Below, _Key
     from totum.prover.core.claims import Claim
     from totum.prover.core.state import _Name
     from totum.prover.core.unknowns import Unknown
@@ -207,11 +208,22 @@ class Ended:
 
     `step` is what the writer writes (`motions/follows.py`), `which` the place of this fact among
     those that it gives, and `valued` the names that have a value once it is taken (ADR 119).
+
+    `defined` is what else has a value once this fact is taken, as the second checker gives one to
+    each atom of it (`follows._put_claims`): each root and log in it, by the number of its name, and
+    each divisor. `signs` shows of each divisor that is written as above zero that it is, from
+    the facts of the step and what was given before it (ADR 134).
+
+    `alike` is whether the second checker reads this fact as it is here (`witness/at_the_end.py`).
+    One that is not alike is never given to a proof.
     """
 
     step: object
     which: int
     valued: frozenset[int]
+    defined: frozenset[int | _Below] = frozenset()
+    signs: Mapping[_Key, PolynomialProof] = field(default_factory=dict)
+    alike: bool = True
 
 
 @dataclass(frozen=True, eq=False)

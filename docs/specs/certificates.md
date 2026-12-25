@@ -335,7 +335,7 @@ of a whole number of turns.
 ### Where formulas become certificate data
 
 - [`Unknown.__init__`](../../src/totum/prover/core/unknowns.py#L94) reduces symbolic wave polynomials.
-  [`_settle_waves`](../../src/totum/certificates/formulas.py#L185) independently reduces the circle and exact angles.
+  [`_settle_waves`](../../src/totum/certificates/formulas.py#L361) independently reduces the circle and exact angles.
 - [`Unknown.__add__`](../../src/totum/prover/core/unknowns.py#L170), [`__neg__`](../../src/totum/prover/core/unknowns.py#L196),
   [`__mul__`](../../src/totum/prover/core/unknowns.py#L217), [`_to_whole`](../../src/totum/prover/core/unknowns.py#L309),
   and [the comparisons](../../src/totum/prover/core/unknowns.py#L635) construct arithmetic and the difference
@@ -348,7 +348,7 @@ of a whole number of turns.
   premise-only divisors and rewrites of partial functions over fractions can still be supplied as
   normalized polynomials, since their domain and denominator algebra belong to the proof.
 - [`_angle_of`](../../src/totum/prover/core/waves.py#L70) and [`wave`](../../src/totum/prover/core/waves.py#L284)
-  break up angles and expand the addition law. [`_construction_wave`](../../src/totum/certificates/statement_reader.py#L230)
+  break up angles and expand the addition law. [`_construction_wave`](../../src/totum/certificates/constructions.py#L73)
   checks the supplied split and redoes the expansion without search.
 - [`cross`](../../src/totum/algebra/vectors.py#L353) and [`det`](../../src/totum/algebra/vectors.py#L396) retain
   operands for replay before their operations become scalar formulas.

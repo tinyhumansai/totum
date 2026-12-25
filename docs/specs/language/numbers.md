@@ -141,6 +141,8 @@ assert left * left + right * right == 0
   `integer("k")`, `2 * pi_angle * k` is a whole turn, with sine 0 and cosine 1. `pi_angle` is
   the exact pi. A product such as `pi * u` uses this exact angle if `u` is a formula. Numeric
   products such as `2 * pi` carry a bound. See [exact waves](../../adr/0034-exact-waves-at-a-symbolic-angle.md).
+  A proof may use rational bounds on the exact pi, so `show(7 - 2 * pi_angle > 0)` holds. They are used
+  only for a theorem or assert that is not shown without them. See [bounds on pi](../../adr/0135-bounds-on-the-exact-pi.md).
 - A wave of a sum, of the opposite angle, or of a whole multiple is written with the waves of the
   angle itself: `sin(-u)` is `-sin(u)`, and `sin(2 * u)` is `2 * sin(u) * cos(u)`. A multiple
   past ten stays one wave, and a half angle is not related to the angle. See

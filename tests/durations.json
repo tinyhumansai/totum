@@ -394,7 +394,7 @@
 "tests/test_intervals.py::test_refuses_a_taylor_bound_for_a_root_that_is_too_small": 0.7,
 "tests/test_intervals.py::test_refuses_a_taylor_bound_on_a_quotient_that_is_too_small": 3.7,
 "tests/test_intervals.py::test_refuses_a_wave_that_falls": 3.8,
-"tests/test_intervals.py::test_refuses_the_sine_chord_without_the_bounds_on_pi": 93.6,
+"tests/test_intervals.py::test_refuses_the_sine_chord_even_with_the_bounds_on_pi": 93.6,
 "tests/test_intervals.py::test_the_sine_lies_above_its_chord_on_a_quarter_turn": 19.7,
 "tests/test_invented_forces.py::test_a_dented_fence_shows_nothing": 0.2,
 "tests/test_invented_forces.py::test_a_fence_can_come_edge_by_edge_and_numbers_as_text": 0.8,

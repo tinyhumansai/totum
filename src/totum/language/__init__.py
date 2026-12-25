@@ -95,7 +95,11 @@ from totum.motions.methods import asks as asks
 from totum.motions.methods import ending as ending
 from totum.motions.methods import goes_by as goes_by
 from totum.motions.methods import goes_on as goes_on
+from totum.motions.methods import moment as moment
 from totum.motions.methods import says as says
+from totum.motions.questions import fails as fails
+from totum.motions.questions import fails_at as fails_at
+from totum.motions.questions import other_side as other_side
 from totum.numbers.fitting import fit as fit
 from totum.numbers.functions import atan as atan
 from totum.numbers.functions import cosh as cosh

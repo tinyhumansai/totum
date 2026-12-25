@@ -595,9 +595,12 @@ def test_refuses_a_first_moment_of_what_may_jump() -> None:
     assert "how it changes is not known" in problem(JUMPS.replace("[(x, 1)]", "[(x, 1), (a, 1)]"))
 
 
-def test_refuses_what_is_said_from_then_on_with_a_first_moment() -> None:
+def test_what_is_said_from_a_first_moment_on_rests_on_no_link_that_holds_up_to_it() -> None:
+    """`always` after a first moment is so from that moment on (ADR 130). The one link holds up to
+    the moment, as it takes for true at every moment only that x is not above zero, so what it says
+    is not so later, and nothing else shows that t >= 0 then."""
     always = RISING.replace("once=[x == 0],", "once=[x == 0], always=[t >= 0],")
-    assert "say in `once` what is so at that moment, and nothing in `always`" in problem(always)
+    assert problem(always).startswith("cannot show 't >= 0' here, and it is what is to be shown")
 
 
 def test_refuses_a_deadline_and_a_first_moment_together() -> None:
@@ -1176,8 +1179,8 @@ def test_a_way_with_a_deadline_is_not_one_without() -> None:
 
 
 def test_the_prover_asks_what_a_moment_of_an_ending_is() -> None:
-    assert problem('x = unknown("x")\nsays(once=[x == 5], always=[x >= 5], first=x - 5 >= 0)') == (
-        "with `first`, say in `once` what is so at that moment, and nothing in `always`"
+    assert problem('x = unknown("x")\nsays(always=[x >= 5], first=x - 5 >= 0)') == (
+        "with `by` or `first`, say in `once` what is so at that moment"
     )
     assert problem('x, t = unknown("x"), unknown("t")\nsays(always=[x >= 5], by=(t, 1))') == (
         "with `by` or `first`, say in `once` what is so at that moment"

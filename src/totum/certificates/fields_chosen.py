@@ -16,11 +16,12 @@ from collections.abc import Callable, Mapping, Sequence
 from .atoms import Atom, _atoms_in
 from .core import Claim, Json, Polynomial, _ask
 from .formulas import _change, _reachable, _unknowns, _unknowns_and_wholes
+from .frees import _fields_named, _free, _Frees
 from .polynomials import _add, _atom, _number, _polynomial, _put_atoms, _weight
 from .statements import Statement
 from .steps import Run
 from .witnesses import _shows
-from .words import _fields_named, _free, _Frees, _premises_split
+from .words import _premises_split
 from .work import _TERM, _keeping, _Kept, _spend
 
 

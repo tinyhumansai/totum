@@ -23,6 +23,7 @@ The whole guide, in one file for a model to read at once: [llms-full.txt](https:
 - [Claims](https://raw.githubusercontent.com/tinyhumansai/totum/main/docs/specs/language/claims.md): How to write a claim with assert, and the seven things a passing claim can rest on.
 - [Laws, searches, and worlds](https://raw.githubusercontent.com/tinyhumansai/totum/main/docs/specs/language/laws.md): How to state a law with its range, a reduction that replaces a simulation, a search, and a world.
 - [Limits](https://raw.githubusercontent.com/tinyhumansai/totum/main/docs/specs/language/limits.md): What the language does not do, in groups by topic, with a link from each limit to the page that explains it.
+- [Limits of proofs for every case](https://raw.githubusercontent.com/tinyhumansai/totum/main/docs/specs/language/proof-limits.md): Where proofs for every case stop, of motions, matrices, methods, moments one after another and questions about how a motion goes.
 - [Values](https://raw.githubusercontent.com/tinyhumansai/totum/main/docs/specs/values.md): What kind of value each word of the language gives back, what it holds, and what you can do with it.
 - [Matrix exponentials and linear motions](https://raw.githubusercontent.com/tinyhumansai/totum/main/docs/specs/linear-motions.md): Exact formulas and certified Taylor bounds for small linear systems.
 - [A motion that goes round](https://raw.githubusercontent.com/tinyhumansai/totum/main/docs/specs/rounds.md): Show that a motion goes round for ever, from a theorem that it is back exactly where it began.

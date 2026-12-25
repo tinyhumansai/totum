@@ -24,6 +24,7 @@ from totum.certificates import FORMAT
 from totum.certificates.atoms import _atoms_in
 from totum.certificates.core import Refused
 from totum.certificates.driver import _Session
+from totum.certificates.frees import _free, _Frees
 from totum.certificates.lets import (
     _ALL_SIZE,
     _ALL_TOO_LARGE,
@@ -37,7 +38,6 @@ from totum.certificates.lets import (
     _bound_name,
 )
 from totum.certificates.polynomials import _atom, _weight
-from totum.certificates.words import _free, _Frees
 from totum.certificates.work import _TooMuchWork, unbounded
 from totum.errors import ChemError
 from totum.laws.derivations import LawApplication, LawDeclaration, law_placement
@@ -74,6 +74,7 @@ from totum.prover.witness.paths import (
     _write_tells,
 )
 from totum.prover.witness.statements import (
+    _asked,
     _write_cases,
     _write_each_n,
     _write_finite_spectrum,
@@ -447,6 +448,9 @@ class Book:
             statement |= _write_same_for_all(self, table, shown)
         elif shown.open:
             statement = {"rule": shown.rule, "open": shown.open, **_stated(table, shown)}
+            if shown.asked is not None:
+                # A question about a motion that is stated still says what it asks (ADR 132).
+                statement["asked"] = _asked(self, table, shown.asked)
         else:
             statement = {
                 "rule": shown.rule,
@@ -590,6 +594,10 @@ def _say(table: _Table, shown: Shown) -> None:
     Numbers the same for all say what the statement inside says, without the formulas, so that
     two formulas do not number the atoms in two ways.
     """
+    if shown.asked is not None:
+        # A question about a motion says what it asks, and nothing itself (ADR 132).
+        _say(table, shown.asked)
+        return
     if shown.inner is not None:
         witnessed = {id(claim) for _, claim in shown.choice}
         given = tuple(claim for claim in shown.inner.given if id(claim) not in witnessed)
@@ -614,6 +622,9 @@ def _say(table: _Table, shown: Shown) -> None:
         table.formula(formula)
     if shown.first is not None:
         table.formula(shown.first[0].of)
+    for moment in shown.moments:
+        for formula in moment.by or ():
+            table.formula(formula)
     if shown.root is not None:
         table.name(_names[_runner_number(shown.root.runner)])
         table.name(_names[_runner_number(shown.root.at)])
@@ -633,6 +644,7 @@ def _say(table: _Table, shown: Shown) -> None:
             table.name(point)
     said = [*shown.given, *shown.each, *shown.large, *(one for j in shown.events for one in j.when)]
     said += [*shown.throughout, *shown.start, *shown.goal, *shown.always, *shown.so_when]
+    said += [claim for moment in shown.moments for claim in moment.claims()]
     for one in (*shown.endings, *shown.assuming):
         said += [claim for part in one.parts for claim in part.claims()]
     said += [claim for premise in shown.everywhere for claim in (*premise.where, *premise.claims)]

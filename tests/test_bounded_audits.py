@@ -49,7 +49,7 @@ _HANDLERS = {
     ("files", "check_file"): (2, "a file that cannot be opened is refused; a verdict is not kept"),
     ("shapes", "_waited"): (1, "a step of a walk that is done gives its answer"),
     ("stream", "_value"): (1, "a statement nested too deep is read past, and then refused"),
-    ("words", "_run_words"): (1, "a step of the words that is done gives them"),
+    ("printing", "_run_words"): (1, "a step of the words that is done gives them"),
     ("work", "_measured"): (1, "data that json cannot write is measured part by part"),
 }
 """Each function of the checker that catches anything, how many handlers it has, and why it may."""

@@ -129,9 +129,19 @@ from totum.motions.linear_motions import (
     linear_motion,
 )
 from totum.motions.method_proofs import tells
-from totum.motions.methods import answers, asks, ending, goes_by, goes_on, moves_on, says
+from totum.motions.methods import (
+    answers,
+    asks,
+    ending,
+    goes_by,
+    goes_on,
+    moment,
+    moves_on,
+    says,
+)
 from totum.motions.orbits import arrival, reaches
 from totum.motions.periodic import periodic_orbit
+from totum.motions.questions import fails, fails_at, other_side
 from totum.motions.stability import (
     RouthHurwitzEvidence,
     StableEquilibrium,
@@ -356,6 +366,8 @@ __all__ = [
     "exp",
     "expectation",
     "expm",
+    "fails",
+    "fails_at",
     "field",
     "finite_state_projection_bound",
     "finite_state_projection_certificate",
@@ -411,6 +423,7 @@ __all__ = [
     "mechanism",
     "medium",
     "molecule",
+    "moment",
     "motion",
     "moves_on",
     "network",
@@ -419,6 +432,7 @@ __all__ = [
     "norm_squared",
     "null_space",
     "optimum",
+    "other_side",
     "partial",
     "periodic_orbit",
     "ph",

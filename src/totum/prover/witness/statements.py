@@ -327,9 +327,78 @@ def _write_point(book: Book, table: _Table, shown: Shown) -> dict[str, Any]:
 
 def _write_whether(book: Book, table: _Table, shown: Shown) -> dict[str, Any]:
     """A question names the statement of its side, which is written first, by its number."""
+    if shown.asked is not None:
+        return {"asked": _asked(book, table, shown.asked), "answer": _answer(book, table, shown)}
     if len(shown.parts) != 1 or shown.side not in ("yes", "no"):
         raise NotWritten("a question that is answered has one side, yes or no")
     return {"answer": {"side": shown.side, "statement": book.number(shown.parts[0])}}
+
+
+def _asked(book: Book, table: _Table, asked: Shown) -> dict[str, Any]:
+    """What a question about a motion asks: its `goes`, stated, in the question's atoms, with no
+    proof and not open itself (ADR 132). Its names are the question's."""
+    record = book.record(table, asked)
+    del record["open"]
+    return record
+
+
+def _answer(book: Book, table: _Table, shown: Shown) -> dict[str, Any]:
+    """The side of a question about a motion: an earlier `goes` for yes, and for no the point,
+    the clock and the unknowns that are fresh there, in the atoms of the motion from the point,
+    how each way fails, the `goes` from the point and the `lasts_for`."""
+    if shown.side == "yes" and len(shown.parts) == 1:
+        return {"side": "yes", "statement": book.number(shown.parts[0])}
+    # Imported here: the words of motions import the prover, which imports this module.
+    from totum.motions.questions import FailsAt
+
+    failing = shown.failing
+    if shown.side != "no" or len(shown.parts) != 2 or not isinstance(failing, FailsAt):
+        raise NotWritten("a question about a motion answered no has a point and two sides")
+    statement, lasting = (book.number(one) for one in shown.parts)
+    there = book.tables[statement]
+
+    def fresh(number: int) -> int:
+        name = _names[number]
+        if name.number not in there._names:
+            raise NotWritten(f"the motion from the point does not speak of {name.text}")
+        return there._names[name.number]
+
+    fails = []
+    for one in failing.fails:
+        entry: dict[str, Any] = {"part": one.part, "form": one.form}
+        if one.claim is not None:
+            entry["claim"] = one.claim
+        if one.moment is not None:
+            entry["moment"] = one.moment
+        if one.then is not None:
+            entry["then"] = one.then
+        if one.each:
+            entry["each"] = [
+                [table.name(_names[n]), _data(table.formula(of))] for n, of in one.each
+            ]
+        if one.deadline is not None:
+            entry["deadline"] = _data(table.formula(one.deadline))
+        if one.after is not None:
+            entry["after"] = fresh(one.after)
+        fails.append(entry)
+    return {
+        "side": "no",
+        "point": [[table.name(_names[n]), str(value)] for n, value in failing.point],
+        "clock": fresh(failing.clock),
+        "fails": fails,
+        "statement": statement,
+        "lasting": lasting,
+        **(
+            {
+                "sure": [
+                    {"assumption": i, "part": j, "deadline": _data(table.formula(due))}
+                    for i, j, due in failing.sure
+                ]
+            }
+            if failing.sure
+            else {}
+        ),
+    }
 
 
 def _write_each_n(book: Book, table: _Table, shown: Shown) -> dict[str, Any]:

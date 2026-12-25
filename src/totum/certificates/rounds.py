@@ -14,10 +14,12 @@ from fractions import Fraction
 from .atoms import _atoms_in
 from .core import _MOTIONS, Claim, Json, Polynomial, _ask
 from .formulas import _unknowns
+from .frees import _atoms_in_all
 from .polynomials import _add, _says
+from .printing import _formula_in_words
 from .statements import Statement
 from .tubes import _check_periodic_continuation, _moved
-from .words import _atoms_in_all, _clocks, _formula_in_words
+from .words import _clocks
 from .work import _add_numbers, _divide_numbers, _pass_work, _spend
 
 _HANDED_FIRST = ("reaches", "emerges")
@@ -213,6 +215,8 @@ def _check_comes_back(s: Statement, data: Json, before: Sequence[Statement]) -> 
     if other.rule == "periodic_orbit":
         _check_periodic_continuation(s, other)
         return
+    # A later one of moments one after another may never come, as the first of something may not.
+    _ask(not other.moments, "nothing builds on moments one after another: a later one may not come")
     waits = other.rule in _MOTIONS and bool(other.goal) and not other.at_once
     _ask(waits, "it builds on nothing that is so at a later moment")
     # The first moment of something may never come, and these words say that it comes, or ends.

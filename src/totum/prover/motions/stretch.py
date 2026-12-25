@@ -10,6 +10,7 @@ import sys
 from collections.abc import Sequence
 from dataclasses import replace
 
+from totum.certificates.stretches import _NO_VALUE
 from totum.checking.evidence import (
     assume,
     assumed_here,
@@ -35,6 +36,25 @@ from totum.prover.core.unknowns import (
 from totum.prover.motion import Shown, Stretch, _about_motion
 from totum.prover.motions.lasting import _lasts
 from totum.prover.motions.system import _rates, _said_of_fixed, _taken_as_fixed
+from totum.prover.proofs import Proof
+
+
+def _smooth(changing: dict[int, Unknown]) -> tuple[Proof, ...] | str:
+    """That each rate has a value and changes smoothly wherever what is given now holds, or what is
+    in the way of it."""
+    for rate in changing.values():
+        if not _is_defined(rate):
+            return (
+                f"for the rate '{rate}', {_NO_VALUE}, so keep it away from where it has none, by "
+                "the box or by a floor in never_falls"
+            )
+    try:
+        return tuple(
+            _need(claim, "a rate has to change smoothly in the box")
+            for claim in _above_zero_in(changing)
+        )
+    except ChemError as error:
+        return str(error)
 
 
 def lasts_for(
@@ -54,15 +74,18 @@ def lasts_for(
     claims in `always` (with `>`) and `never_falls` (with `>=`) are true at the start, and `lasts`
     shows that they stay true while `clock <= until`. From them it shows that the state is in
     `box`, which has `(x, low, high)` for each other unknown that moves, with `low` and `high` made
-    of fixed unknowns. There the rates have a value, and change smoothly: each root or log in them
-    is of what is above zero, and each division by what is not zero. Then the motion does not end
+    of fixed unknowns. There, and where each of those claims that is a polynomial is not below zero,
+    the rates have a value, and change smoothly: each root or log in them is of what is above zero,
+    and each division by what is not zero. So a floor, such as an energy that never falls, may keep
+    the state away from a centre that is in the box (ADR 134). Then the motion does not end
     before the clock is `until`, and at that moment each claim of `at_end` is true:
 
         lasts_for(h, rates, clock=s, box=[(x, -2, 2), (v, -3, 3)], at_end=[x >= a - 3 * h], ...)
 
     **Why.** A motion that ends at a finite time leaves every closed and bounded set where its
-    rates are smooth. This one stays in the box until the clock is `until`, so it does not end
-    before. Every unknown in the rates that does not move is fixed. `until` has to be above zero.
+    rates are smooth. This one stays in the box, where those claims hold, until the clock is
+    `until`, so it does not end before. Every unknown in the rates that does not move is fixed.
+    `until` has to be above zero.
     It says nothing of a later moment, and assumes nothing at every moment.
     """
     caller = sys._getframe(1).f_code
@@ -123,18 +146,19 @@ def lasts_for(
             _need(face, "the start has to be in the box, as each claim of it says")
             for face in faces
         )
+        # What lasts holds there too. The second checker takes the claims of it that hold on a
+        # closed set, those that are polynomials in unknowns, each as one that is not below 0.
+        # They are used only where the box is not enough, so that a proof that the box gives is
+        # the one that it was before they could be (ADR 134).
+        closed = [Claim(claim.of, ">=") for claim in invariant.start if _is_plain(claim.of)]
         _now.given[:] = [*fixed, *faces, since, left]
-        smooth_given = tuple(_now.given)
-        for rate in changing.values():
-            if not _is_defined(rate):
-                raise ChemError(
-                    f"the rate '{rate}' may have no value in the box, so make the box keep it "
-                    "away from where it has none"
-                )
-        smooth = tuple(
-            _need(claim, "a rate has to change smoothly in the box")
-            for claim in _above_zero_in(changing)
-        )
+        found = _smooth(changing)
+        if closed and not isinstance(found, tuple):
+            _now.given[:] = [*_now.given, *closed]
+            found = _smooth(changing)
+        if not isinstance(found, tuple):
+            raise ChemError(found)
+        smooth, smooth_given = found, tuple(_now.given)
         _now.given[:] = [
             *fixed,
             *invariant.start,

@@ -15,6 +15,7 @@ Trusts: the standard library, and the other modules of this folder. Nothing of t
 """
 
 from fractions import Fraction
+from functools import cache
 from math import ceil, floor
 
 from .core import _MOST_POWER, Interval, Json, Polynomial, _ask, _read_number
@@ -184,6 +185,65 @@ def _fraction(text: Json, why: str) -> Fraction:
     as many digits as the interpreter allowed.
     """
     return _read_number(text, why)
+
+
+def _atan_bounds(n: int, terms: int) -> Interval:
+    """Enclose atan(1/n), for a whole n above 1, from this many terms of its series.
+
+    atan(x) is the sum over k of (-1)^k x^(2k + 1) / (2k + 1). For 0 < x < 1 the terms fall strictly
+    in size and change sign each time, so what is left after a partial sum has the sign of the first
+    term left out, and is strictly smaller. So atan(x) is strictly between the partial sum S and
+    S + t, with t the first term left out. Which of the two is the lower end is read from the sign
+    of t, so this holds for any number of terms, even or odd.
+    """
+    *taken, left_out = (
+        Fraction((-1) ** k, (2 * k + 1) * n ** (2 * k + 1)) for k in range(terms + 1)
+    )
+    one = sum(taken, Fraction(0))
+    other = one + left_out
+    return (one, other) if left_out > 0 else (other, one)
+
+
+@cache
+def _witness_pi() -> Interval:
+    """Two fractions with pi strictly between them, less than 2^-114 apart, by Machin's formula.
+
+    pi / 4 = 4 atan(1/5) - atan(1/239). For (5 + i)^4 (239 - i) = 114244 (1 + i), so both sides are
+    an angle of 1 + i, and both are between -pi and pi, so they are the same angle. Each arctangent
+    is strictly between the two ends of `_atan_bounds`, so pi is strictly above 16 times the lower
+    end of the first less 4 times the upper end of the second, and strictly below the other way
+    round. Every number is a `Fraction`, so nothing is rounded.
+
+    A proof takes these ends for true (`_pi_bounds`), and so a wrong one would prove anything. The
+    tests hold them against digits of pi that no arctangent gave.
+
+    It is the same interval each time, so it is worked out once: it takes about 0.2 ms, which a
+    witness with many angles once paid for each pi and each wave about a large angle.
+    """
+    fifth_low, fifth_high = _atan_bounds(5, 24)
+    small_low, small_high = _atan_bounds(239, 24)
+    low, high = 16 * fifth_low - 4 * small_high, 16 * fifth_high - 4 * small_low
+    _ask(low < high, "the enclosure of pi is empty")
+    return low, high
+
+
+_PI_GRID = 2**128
+"""The ends of `_pi_bounds` are whole numbers over this."""
+
+
+@cache
+def _pi_bounds() -> Interval:
+    """The two bounds of pi that the step `pi_between` gives: pi is strictly between them.
+
+    They are the ends of `_witness_pi`, each rounded away from pi to a multiple of 2^-128, so that
+    their numbers have about 40 digits, and not 167, in all that a proof makes of them. They are
+    less than 2^-113 apart.
+    """
+    low, high = _witness_pi()
+    lower = Fraction(floor(low * _PI_GRID), _PI_GRID)
+    upper = Fraction(ceil(high * _PI_GRID), _PI_GRID)
+    _ask(lower <= low and high <= upper, "a bound of pi is rounded towards it")
+    return lower, upper
 
 
 def _rational_log_bounds(x: Fraction) -> Interval:

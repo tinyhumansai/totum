@@ -169,6 +169,11 @@ def _ask_that_it_is_back(
 ) -> None:
     """Refuse a theorem that does not say that this motion is back where it began, later."""
     there = shown.rates or {}
+    if shown.moments:
+        raise ChemError(
+            f"theorem '{theorem}' says moments one after another, and nothing builds on that: a "
+            "later one may not come"
+        )
     if shown.rule not in _WAITS or not shown.goal or shown.at_once:
         raise ChemError(
             f"theorem '{theorem}' does not say that anything is so at a later moment. "

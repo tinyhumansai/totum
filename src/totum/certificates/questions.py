@@ -8,6 +8,8 @@ the answer. The side is a statement that is checked by its own rule, and named b
 - no: a `there_is` with the same `given` and the other side of the claim, which is formed here,
   or a `refutes` with the same `given` and the same claim.
 
+A question about a motion is checked by `motion_questions.py` (ADR 132).
+
 Each atom and claim that the side is compared with the question by is charged before it is
 (ADR 129), as many questions may name one large side.
 
@@ -18,9 +20,11 @@ from collections.abc import Sequence
 
 from .atoms import _atoms_in
 from .core import Json, _ask, _only
+from .frees import _free
+from .motion_questions import _ask_motion_question, _check_whether_it_goes
 from .rules_cases import _other_side
 from .statements import Statement
-from .words import _free, _side_in_words
+from .words import _side_in_words
 from .work import _TERM, _spend
 
 _YES = ("numbers", "cases")
@@ -31,8 +35,12 @@ def _ask_question(s: Statement) -> None:
     """What every question is, answered or open: one claim about numbers, with bounds it can say.
 
     The words print each bound of an unknown as `x > above`. A bound below, or a range, would be
-    printed as if it were one above, so a question about such an unknown is refused.
+    printed as if it were one above, so a question about such an unknown is refused. A question
+    about a motion is asked what `_ask_motion_question` asks instead.
     """
+    if s.asked is not None:
+        _ask_motion_question(s)
+        return
     motion = (s.rates, s.fixed, s.start, s.throughout, s.goal, s.limits)
     _ask(not any(motion), "a question is about numbers, so far, and not about a motion")
     _ask(len(s.always) == 1, "a question asks about one claim")
@@ -86,6 +94,9 @@ def _check_whether(s: Statement, data: Json, before: Sequence[Statement]) -> Non
     formulas speak of the same numbers. The side is read as a premise, so the question rests on
     what the side rests on.
     """
+    if s.asked is not None:
+        _check_whether_it_goes(s, data, before)
+        return
     _ask_question(s)
     # Each bound is taken for true, as `_check_open` takes it for a question that is open, so the
     # words are the same whether it is open, answered yes, or answered no.

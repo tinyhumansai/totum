@@ -32,12 +32,12 @@ from .questions import _ask_question, _check_whether
 from .rounds import _check_comes_back, _check_handover
 from .rules_cases import _check_cases, _check_each_n, _check_point, _check_witness_terms
 from .rules_goes import _check_goes
+from .rules_joined import _check_joined
 from .rules_methods import _check_tells
 from .rules_motion import (
     _check_eventually,
     _check_happens,
     _check_hits,
-    _check_joined,
     _check_lasts,
     _check_no_closed_orbit,
     _check_repeats,
@@ -125,7 +125,8 @@ def _check(statement: Statement, data: Json, before: Sequence[Statement]) -> Non
     # a rule that writes its own words, those words. Numbers the same for all say what the
     # statement inside them says, which `_check_same_for_all` asks.
     _ask(
-        bool(statement.always or statement.goal or statement.endings)
+        bool(statement.always or statement.goal or statement.endings or statement.moments)
+        or statement.asked is not None
         or statement.rule == "encloses"
         or bool(statement.explicit_words)
         or statement.section is not None
@@ -320,7 +321,8 @@ class _Session:
                 _check_open_same_for_all(statement, one["inner"], cited)
                 rest = rest.union(*(rests[n] for n in cited.read))
             else:
-                _check_open(statement)
+                # A question about a motion says what it asks (ADR 132), and nothing itself.
+                _check_open(statement if statement.asked is None else statement.asked)
             if statement.rule == "whether":
                 _ask_question(statement)
             if statement.everywhere:

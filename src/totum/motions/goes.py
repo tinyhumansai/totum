@@ -14,9 +14,16 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from types import CodeType
 
+from totum.certificates.endings import _SURE_IN_A_WAY
 from totum.checking.evidence import assume, keep_shown, stating, use_theorem
 from totum.errors import ChemError
-from totum.motions.joins import Assumed, _by_the_deadline, _is_polynomial, _placed, put_together
+from totum.motions.joins import (
+    Assumed,
+    _by_the_deadline,
+    _is_polynomial,
+    _placed,
+    put_together,
+)
 from totum.motions.method_proofs import (
     _ask_for_one_part_each,
     _ask_unit,
@@ -25,7 +32,8 @@ from totum.motions.method_proofs import (
     _is_one_claim,
     _is_one_ending,
 )
-from totum.motions.methods import Answered, Answers, Assumes, Ending, Says
+from totum.motions.methods import Answered, Answers, Assumes, Ending, Says, _ask_moments_in_all
+from totum.motions.moments import _checked_chain, _stretches, put_in_turn
 from totum.prover import (
     Claim,
     Placed,
@@ -212,36 +220,57 @@ class _Ways(_Going):
 
         `start` is that of the motion: a way has no `later` (`goes` refuses it).
         """
-        placed: list[Placed | Assumed] = []
-        for one in _listed(because, "because", "theorems"):
+
+        def placing(one: object) -> Placed | Assumed:
             if isinstance(one, Says | Assumes | Ending):
-                placed.append(self._assumed(one, what))
-            elif isinstance(one, Usable | Placed):
-                placed.append(_placed(one))
-            else:
-                raise ChemError(
-                    f"{what}, `because` takes theorems by name, and parts of what is assumed, and "
-                    f"not {one!r}"
-                )
+                return self._assumed(one, what)
+            if isinstance(one, Usable | Placed):
+                return _placed(one)
+            raise ChemError(
+                f"{what}, `because` takes theorems by name, and parts of what is assumed, and "
+                f"not {one!r}"
+            )
+
+        try:
+            chain = _checked_chain(part.moments, self.changing)
+            stretches = _stretches(because, chain, "because", placing)
+        except ChemError as error:
+            raise ChemError(f"{what}: {error}") from error
+        placed = [one for stretch in stretches for one in stretch]
         _ask_no_wait_for_assumed(part, placed, what)
         for one in placed:
             if isinstance(one, Placed):
                 use_theorem(one.of.name, one.of.evidence, self.caller, assumed=False)
         with _given(facts):
             try:
-                shown, said = put_together(
-                    placed,
-                    self.changing,
-                    start,
-                    self.throughout,
-                    part.always,
-                    part.once,
-                    [],
-                    by=_by_the_deadline(part.by, self.changing),
-                    first=part.first,
-                    helps=helps,
-                    caller=self.caller,
-                )
+                if chain:
+                    shown, said = put_in_turn(
+                        stretches,
+                        self.changing,
+                        start,
+                        self.throughout,
+                        part.always,
+                        chain,
+                        [],
+                        helps=helps,
+                        caller=self.caller,
+                    )
+                else:
+                    shown, said = put_together(
+                        placed,
+                        self.changing,
+                        start,
+                        self.throughout,
+                        part.always,
+                        part.once,
+                        [],
+                        by=_by_the_deadline(part.by, self.changing),
+                        first=part.first,
+                        so=part.so,
+                        when=part.when,
+                        helps=helps,
+                        caller=self.caller,
+                    )
             except ChemError as error:
                 raise ChemError(f"{what}: {error}") from error
         spoken = {*self.known, *part.for_each, *some, *shown.limits}
@@ -303,7 +332,8 @@ class _Ways(_Going):
 def _ask_no_wait_for_assumed(part: Says, placed: Sequence[object], what: str) -> None:
     """With `by` or `first`, no link of a way waits for what is assumed, so far. An assumed moment
     comes only unless the motion ends first, by no deadline, and the first moment of something may
-    come before it. A part with only `always` is so at every moment, and may be taken."""
+    come before it. With `sure` the moment comes, but no proof takes that from it (ADR 133). A part
+    with only `always` is so at every moment, and may be taken."""
     if (part.by is not None or part.first is not None) and any(
         isinstance(one, Assumed) and one.once for one in placed
     ):
@@ -351,7 +381,8 @@ def goes(
     **What it shows.** For each motion that obeys the rates and begins as `start` says, and that
     goes as each of `assuming` says, one of `ways` is true. What it says of a later moment is so
     unless the motion ends first, as for `happens`. An assumption with `once` says nothing of a
-    motion that ends first.
+    motion that ends first. One with `sure=True` leaves such a motion out: it speaks only of those
+    that get to a moment at which `once` is so (ADR 133). A proof takes the same from both.
 
     **What it is not.** Nothing builds on it but another `goes`: no `joined`, `comes_back`, or
     `goes_by` takes it, as its ways are true only of the motions that meet its assumptions. An
@@ -381,6 +412,9 @@ def goes(
         raise ChemError("`ways` takes what `ending` makes, as in ways=[it_falls, it_leaves]")
     if len({one.name.lower() for one in endings}) != len(endings):
         raise ChemError("two ways have the same name")
+    _ask_moments_in_all(endings)
+    if any(part.sure for one in endings for part in one.parts):
+        raise ChemError(_SURE_IN_A_WAY)
     assumed = [_assumption(one) for one in _listed(assuming, "assuming", "assumptions")]
     if not isinstance(exact, bool):
         raise ChemError(f"`exact` is True or False, and not {exact!r}")
@@ -494,10 +528,20 @@ def _ask_unbounded(numbers: Sequence[int]) -> None:
 
 def _assumption(one: object) -> Ending:
     """What is assumed, as an ending without a name. It has no `by` and no `first`, yet: `_assume`
-    would need an argument of its own for a moment that it waits for by a deadline, or the first."""
+    would need an argument of its own for a moment that it waits for by a deadline, or the first.
+    Nor moments one after another (ADR 130), whose `always` is so from the last of them on: a link
+    that takes an assumption knows only its `once` and its `always`, so it would take that `always`
+    from the start on. The second checker refuses each, in this order (`endings._read_assumed`)."""
     parts = one.parts if isinstance(one, Ending) else (one,) if isinstance(one, Says) else ()
     if any(part.by is not None or part.first is not None for part in parts):
         raise ChemError("an assumption has no `by` and no `first`, so far")
+    if any(part.moments for part in parts):
+        raise ChemError("an assumption has no moments one after another, so far")
+    if any(part.so for part in parts):
+        raise ChemError(
+            "an assumption says nothing only at the moments of `when`, so far: what a way takes "
+            "for true of it is so at every moment from one on"
+        )
     if isinstance(one, Says):
         return Ending("", (one,), ())
     if isinstance(one, Ending):

@@ -834,3 +834,28 @@ def asked():
     assert _refused_by_the_prover(program) == (
         "a question is about numbers: it takes no field and no partial derivative, so far"
     )
+
+
+@pytest.mark.parametrize(
+    ("given", "message"),
+    [
+        ('"0"', "a witness takes pairs of an unknown and a term, as in [(y, x + 1)]"),
+        ("0", "`witness` takes a list of pairs, and not 0"),
+    ],
+)
+def test_a_point_that_is_no_list_of_pairs_is_refused_and_not_searched_for(
+    given: str, message: str
+) -> None:
+    """A side no takes a point, or True to search for one: anything else is refused, and not
+    read as a search."""
+    program = f"""
+x = unknown("x")
+
+@theorem
+def q():
+    with given(x >= 0):
+        return whether(x - 1 >= 0, no={given})
+"""
+    result = check("from totum import *\n" + dedent(program), "q.totum.py")
+    assert result.problems, "it was accepted"
+    assert result.problems[0].message == message

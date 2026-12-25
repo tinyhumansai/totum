@@ -28,10 +28,11 @@ from totum.certificates import Tube, driver, read, report, stream, work
 from totum.certificates.atoms import Atom
 from totum.certificates.core import Polynomial, Refused
 from totum.certificates.formulas import _CLEARING_A_ROOT
+from totum.certificates.frees import _Frees
 from totum.certificates.intervals import _MOST_BITS, _exact, _exact_power
 from totum.certificates.polynomials import _power, _times
 from totum.certificates.stream import _too_unpacked
-from totum.certificates.words import _Frees, in_words
+from totum.certificates.words import in_words
 from totum.certificates.work import (
     _BASE,
     _CALL_TOO_MUCH,
@@ -1485,3 +1486,35 @@ def test_a_compressed_file_unpacks_to_at_most_256_mib_however_small_it_is(
     assert certificates.check_file(path).problems == [
         f"cannot read proof file: {_too_unpacked(1_000_000)}"
     ]
+
+
+def _about_pi(*steps: Any) -> Any:
+    """That pi is above zero, by these steps."""
+    above = [["1", [[0, 1]]]]
+    return {
+        "rule": "numbers",
+        "proofs": [list(steps)],
+        "given": [],
+        "always": [[">", above]],
+        "start": [],
+        "throughout": [],
+        "goal": [],
+        "construction": [["always", 0, [["atom", 0]]]],
+        "witness": [],
+        "atoms": [{"pi": []}],
+    }
+
+
+def test_many_bounds_on_pi_cost_what_their_bytes_cost(alone: Path) -> None:
+    """The bounds are worked out once, and a step adds one fact of two terms."""
+    data = _file(_about_pi(*[["pi_between", 0, "lower"]] * 20_000, ["pi_positive", 0]))
+    assert checked_alone(alone, data, seconds=1, megabytes=100) == ([], 1, 0)
+
+
+def test_a_product_of_many_bounds_on_pi_is_refused_for_its_work(alone: Path) -> None:
+    """Each bound has numbers of 40 digits, and the product of 2,000 of them has numbers of tens
+    of thousands: the budget refuses it before it is worked out."""
+    product = ["sum", ">", [["1", [[0, 1]]]], [["1", [0, 1] * 1_000, []]]]
+    steps = [["pi_between", 0, "lower"], ["pi_between", 0, "upper"], product]
+    problems, _, _ = checked_alone(alone, _file(_about_pi(*steps)), megabytes=100)
+    assert problems == [f"t: {_TOO_MUCH}"]

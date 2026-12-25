@@ -34,11 +34,12 @@ from totum.certificates.intervals import (
     _exact_power,
     _fraction,
     _interval_of,
+    _witness_pi,
 )
 from totum.certificates.lyapunov import _characteristic_coefficients, _hopf_lyapunov_sign_value
 from totum.certificates.statements import Emergence
 from totum.certificates.tubes import _check_start, _elementary_tube, _Gaps, _solves, _starts_at
-from totum.certificates.witnesses import _check_witness, _witness_pi
+from totum.certificates.witnesses import _check_witness
 from totum.errors import ChemError
 from totum.motions.hopf import hopf_at
 

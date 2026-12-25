@@ -17,11 +17,13 @@ from .atoms import _ANALYTIC, _COMPLEX_GAMMA, Atom, _atoms_in
 from .core import _KINDS, Claim, Json, _ask, _ask_shallow, _only
 from .formulas import _unknowns
 from .names import _theorem_name
+from .placed import Placed
 from .polynomials import _atom, _polynomial, _put_atoms
+from .printing import _formula_in_words
 from .statements import Statement, _Cited, _pi_twice
-from .steps import Placed, Run
+from .steps import Run
 from .witnesses import _allow, _shows
-from .words import _formula_in_words, in_words
+from .words import in_words
 from .work import _LAW_TOO_MUCH, _budget_for, _opened, _record
 
 

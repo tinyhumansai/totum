@@ -12,7 +12,7 @@ Trusts: the standard library, and the other modules of this folder. Nothing of t
 from collections.abc import Sequence
 from dataclasses import replace
 
-from .atoms import _atoms_in
+from .atoms import Atom, _atoms_in
 from .core import Claim, Json, Polynomial, _ask
 from .formulas import _has_a_value, _reachable
 from .polynomials import _add, _ask_unknowns, _atom, _polynomial
@@ -29,9 +29,29 @@ but a root and a log only where what they are of is above zero, and one over som
 where that is not zero."""
 
 
+_NO_VALUE = (
+    "a rate may have no value where the motion may be: in the box, where each claim of what lasts "
+    "that is a polynomial is not below 0"
+)
+"""Why `smooth` of a `lasts_for` does not do. The prover says so too."""
+
+
 def _plain(s: Statement, of: Polynomial) -> bool:
     """Whether a formula is made of fixed unknowns and numbers alone."""
     return all(s.atoms[atom].kind == "unknown" and atom in s.fixed for atom in _atoms_in(of))
+
+
+def _is_closed_here(atoms: Sequence[Atom], of: Polynomial) -> bool:
+    """Whether a claim that `of >= 0` holds on a closed set of states, and gives no value.
+
+    It is so of a polynomial in unknowns alone. The set is closed, as a polynomial has a value
+    everywhere and has no jump: `1/x - 1 >= 0` holds for 0 < x <= 1, which is not closed. And a
+    proof that takes a claim whole gives each atom of it a value (`Run._given`), which an unknown
+    has already, and one over something need not. Pi, whole numbers and what is made of others are
+    left out, though some would do. An unknown is made of no other atom, so no more than the atoms
+    of the claim itself is looked at. The prover's `lasts_for` takes no other claim (ADR 134).
+    """
+    return all(atoms[atom].kind == "unknown" for atom in _atoms_in(of))
 
 
 def _check_lasts_for(s: Statement, data: Json, before: Sequence[Statement]) -> None:
@@ -47,8 +67,9 @@ def _check_lasts_for(s: Statement, data: Json, before: Sequence[Statement]) -> N
     2. The `lasts`, from its proofs in `invariant` and `values`.
     2a. `inside`: each face of the box, from `given`, the claims of `start`, and the clock at 0,
        with no step that leans on the motion. So each state that meets `start` is in the box.
-    3. `smooth`: from `given`, the box, and the clock between 0 and h, each atom of the rates has
-       a value; what a root or a log in them is of is above zero; and one over something in them
+    3. `smooth`: from `given`, the box, the clock between 0 and h, and each claim of what lasts
+       that is a polynomial in unknowns, read with `>=` (`_is_closed_here`), each atom of the rates
+       has a value; what a root or a log in them is of is above zero; and one over something in them
        is one over what is not zero. No step may lean on the motion for it.
     4. Each claim of `goal`, from `given`, the claims of the `lasts`, and the clock at h.
     5. Each unknown in the rates that does not move is fixed, so that they do not change in time.
@@ -60,9 +81,12 @@ def _check_lasts_for(s: Statement, data: Json, before: Sequence[Statement]) -> N
     begins. Take a motion from such a state, and say that it ends at
     a time T at which the clock is at most h. The clock is the time since the start, as it begins
     at 0 and has the rate 1. Up to T the clock is below h, so the `lasts` holds of the motion, and
-    the state is in the box, with the clock between 0 and h. That set is closed and bounded, and by
+    the state is in the box, with the clock between 0 and h, and each claim of what lasts holds.
+    Take the part K of the box where each such claim that is a polynomial P has P >= 0. A claim
+    `P > 0` is read so too, as its own set need not be closed, and the state is in K all the same.
+    K is closed, as each P has no jump, and bounded, as the box is; and the start is in it. By
     3 the rates have a value at each of its points and are continuously differentiable on an open
-    set around it: each atom is smooth where it has a value, and what a root, a log, or one over
+    set around K: each atom is smooth where it has a value, and what a root, a log, or one over
     something is of is above zero, or not zero, on the set, so near it too, as it is continuous
     and the set is closed and bounded. A motion of rates like that which ends at a finite time
     leaves every closed and bounded set of that open set (the continuation theorem). So it does
@@ -159,7 +183,8 @@ def _check_lasts_for(s: Statement, data: Json, before: Sequence[Statement]) -> N
     smooth = Run(s.atoms, before, set())
     smooth.go(steps)
     s.bounds |= smooth.bounds
-    _allow(smooth, [*s.given, *faces, since, left])
+    closed: list[Claim] = [(">=", of) for _, of in lasting if _is_closed_here(s.atoms, of)]
+    _allow(smooth, [*s.given, *faces, since, left, *closed])
     found = _reachable(s.atoms, *s.rates.values())
     _ask(
         all(s.atoms[atom].kind in _SMOOTH_HERE for atom in found),
@@ -167,7 +192,7 @@ def _check_lasts_for(s: Statement, data: Json, before: Sequence[Statement]) -> N
     )
     _ask(
         all(atom in smooth.exist or _has_a_value(s.atoms, atom, s.values) for atom in found),
-        "a rate may have no value in the box",
+        _NO_VALUE,
     )
     for atom in sorted(found):
         if s.atoms[atom].kind in ("root", "log"):

@@ -9,6 +9,7 @@ import pytest
 from conftest import add_normalized_construction
 
 from totum import certificates
+from totum.certificates.stretches import _NO_VALUE as NO_VALUE
 from totum.checking.checker import Result, check
 from totum.prover.witness.book import Book
 
@@ -240,8 +241,9 @@ def test_lasts_for_refuses_a_box_that_touches_where_a_rate_has_no_value() -> Non
     )
     program = f"{DECAY}\n@theorem\ndef it():\n    with given(h > 0, a > 0, x > 0):\n"
     assert problem(program + f"        return {claim}\n") == (
-        "the rate '(- 1) / (x)' may have no value in the box, so make the box keep it away from"
-        " where it has none"
+        "for the rate '(- 1) / (x)', a rate may have no value where the motion may be: in the box, "
+        "where each claim of what lasts that is a polynomial is not below 0, so keep it away from "
+        "where it has none, by the box or by a floor in never_falls"
     )
 
 
@@ -329,7 +331,7 @@ def test_the_second_checker_refuses_a_rate_without_a_value_in_the_box() -> None:
     data, told = lasting(written(ran(program)))
     assert any(step[0] == "exists" for step in told["smooth"])
     told["smooth"] = []
-    assert why(data) == "a rate may have no value in the box"
+    assert why(data) == NO_VALUE
 
 
 def test_a_join_does_not_build_on_what_lasts_for_a_time() -> None:
@@ -1350,6 +1352,36 @@ def test_an_answer_from_later_says_no_first_moment(monkeypatch: pytest.MonkeyPat
     data = _the_file(ran(FIRST_LATE))
     monkeypatch.undo()
     assert why(data) == "an answer from later says no first moment of something, so far"
+
+
+SO_LATE = (
+    LATE.replace("ENDING", "says(so=[x - 2 >= 0], when=[w + 2 >= 0])")
+    .replace("WHEN", "")
+    .replace("SO_FAR", "")
+)
+
+
+def test_an_answer_from_later_says_nothing_at_the_moments_of_when_alone(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """x = t - 1 and w = t - 2, so w + 2 >= 0 at every moment, and x - 2 >= 0 fails at the start.
+    From the method's moment, t = 3, x >= 2 lasts, but nothing shows it of the moments before.
+    The file is the one that the prover wrote before it asked this."""
+    assert problem(SO_LATE) == (
+        "for the answer 'it is late', an answer from later says nothing at the moments of `when` "
+        "alone, so far: it would be shown from the method's moment on, and not of the moments "
+        "before. Show it from the start"
+    )
+    from totum.motions import method_proofs
+
+    monkeypatch.setattr(method_proofs, "_ask_from_later", lambda *_: None)
+    data = _the_file(ran(SO_LATE))
+    monkeypatch.undo()
+    # It says nothing from the start on but at the moments of `when`, so it needs no proof before.
+    tree = statement(data, "tells")["method"]["tree"]
+    [part] = tree["yes"]["says"]
+    part["before"] = []
+    assert why(data) == "an answer from later says nothing at the moments of `when` alone, so far"
 
 
 def _the_file(result: Result) -> dict[str, Any]:

@@ -652,6 +652,12 @@ _WRITER_STEPS: dict[str, tuple[str, tuple[int, ...], Any, str]] = {
         0,
         "only for an atom of the kind pi",
     ),
+    "pi_between": (
+        _theorem_source("", "show(4 - pi_angle > 0)"),
+        (2,),
+        "above",
+        "a bound on pi is lower or upper",
+    ),
     "complex_gamma_value": (
         _theorem_source(
             "y = unknown('y')\ng, h = complex_gamma(1, y)\n",
