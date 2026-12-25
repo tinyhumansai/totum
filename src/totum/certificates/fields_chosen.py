@@ -20,7 +20,7 @@ from .polynomials import _add, _atom, _number, _polynomial, _put_atoms, _weight
 from .statements import Statement
 from .steps import Run
 from .witnesses import _shows
-from .words import _fields_named, _free, _premises_split
+from .words import _fields_named, _free, _Frees, _premises_split
 from .work import _TERM, _keeping, _Kept, _spend
 
 
@@ -148,7 +148,7 @@ def _ask_power_of_exact(atoms: Sequence[Atom], power: Polynomial, members: Seque
         )
 
 
-def _ask_premises_claimed(s: Statement) -> None:
+def _ask_premises_claimed(s: Statement, frees: _Frees) -> None:
     """What may be claimed at every point of what is chosen, and what may be taken for true.
 
     A premise that names a chosen field or number is claimed. It names no other field, and no
@@ -162,19 +162,20 @@ def _ask_premises_claimed(s: Statement) -> None:
     inner = s.inner
     assert inner is not None
     atoms = inner.atoms
-    claimed, _ = _premises_split(s)
+    claimed, _ = _premises_split(s, frees)
     for index in claimed:
         premise = inner.everywhere[index]
         formulas = [of for _, of in (*premise.where, *premise.claims)]
-        fields = _fields_named(atoms, *formulas)
-        numbers = _free(atoms, *formulas) & s.chosen.keys()
+        fields = _fields_named(atoms, *formulas, fields=frees.fields)
+        named = _free(atoms, *formulas, frees=frees)
+        numbers = named & s.chosen.keys()
         allowed = {*premise.at, *numbers}
         allowed |= {member for number in numbers for member in s.chosen[number]}
         allowed |= {
             member for name in fields & s.fields_chosen.keys() for member in s.fields_chosen[name]
         }
         _ask(
-            fields <= s.fields_chosen.keys() and _free(atoms, *formulas) <= allowed,
+            fields <= s.fields_chosen.keys() and named <= allowed,
             "a premise at every point names what is chosen and what is not in its list: what is "
             "claimed of a field or a number names its list alone, and a premise about them and "
             "another thing is not taken yet",
@@ -225,6 +226,7 @@ def _check_claimed_premises(
     witnesses: Mapping[str, Polynomial],
     formulas: Mapping[int, Polynomial],
     prove: Callable[[Json, Sequence[Claim]], Run],
+    frees: _Frees,
 ) -> None:
     """Each claim of each claimed premise, with the witnesses and the formulas put in, is shown at
     its points, which may be any numbers, from its `where` (with them put in too) and what is given
@@ -245,7 +247,7 @@ def _check_claimed_premises(
             # formula is put in for it as a plain factor.
             return _put_atoms(_put_atoms(of, values, keep=True), dict(formulas), keep=True)
 
-        claimed, _ = _premises_split(s)
+        claimed, _ = _premises_split(s, frees)
         proofs = data.get("field_claimed")
         _ask(
             isinstance(proofs, list) and len(proofs) == len(claimed),

@@ -25,7 +25,9 @@ allowance of its own, but a budget opened inside, as `check` opens one for each 
 **What a statement keeps.** No polynomial may weigh more than `_MOST_HELD` (`polynomials._weight`:
 one for each term and one for each of its factors) while it is made, and what a statement keeps
 (the facts of its runs, the polynomials of its memos: `_keeping`) may not weigh more than that
-together with the polynomial being made. So memory is bounded for each statement, as time is.
+together with the polynomial being made. So memory is bounded for each statement, as time is. A
+refused statement keeps none of it: the session keeps why it was refused without the frames of its
+check (`driver._without_frames`), so statements refused one after another do not hold it together.
 
 A refusal for work or for size is a `_TooMuchWork`, which is a `Refused`: nothing turns it into a
 value, a skip, or a fallback. A cap that counts in its own units, such as ADR 125's products of

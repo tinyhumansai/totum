@@ -182,6 +182,28 @@ def test_the_words_of_atoms_kept_in_a_print_are_those_made_on_every_path() -> No
         assert results[0] == results[1]
 
 
+def test_atoms_in_any_order_name_what_they_name_in_order() -> None:
+    """The reader asks each atom of a file to refer only to atoms before it. A statement made in
+    another way may list an atom before what it is made of, as a program that numbers a
+    statement's atoms in an order of its own does: the table of what each atom names takes it all
+    the same. Atoms
+    made of each other in a circle are refused, as the walk would never end."""
+    ordered = [Atom("unknown", "x"), Atom("sin", of=one(0)), Atom("sin", of=plus(one(1), one(0)))]
+    forward = [
+        Atom("sin", of=plus(one(1), one(2))),
+        Atom("sin", of=one(2)),
+        Atom("unknown", "x"),
+    ]
+    assert words._Frees(ordered).of(one(2)) == {0}
+    assert words._Frees(forward).of(one(0)) == {2}
+    # Each prints its terms in the order of its own atoms.
+    assert printed(ordered, one(2)) == ["sin(x + sin(x))"]
+    assert printed(forward, one(0)) == ["sin(sin(x) + x)"]
+    circle = [Atom("sin", of=one(1)), Atom("sin", of=one(0))]
+    with pytest.raises(AssertionError, match="made of each other"):
+        words._Frees(circle).of(one(0))
+
+
 def test_an_unknown_and_pi_print_with_no_step_of_their_own(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

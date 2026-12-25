@@ -1746,6 +1746,65 @@ def test_what_each_atom_names_freely_is_what_it_was_on_random_atoms() -> None:
             assert _free(atoms, asked) == _free_as_it_was(atoms, asked)
 
 
+def test_the_fields_that_each_atom_names_are_those_that_its_walk_reached_on_random_atoms() -> None:
+    """The table of the fields that each atom names (`_Fields`) gives the jets that the walk of
+    `_reachable` reached, as `_fields_named` asked it before, on random lists of unknowns, roots,
+    ones over, leasts, jets of three fields, and integrals closed, between their ends, as windows
+    and by parts; one table answers many questions in turn, and a fresh table each alone."""
+    from totum.certificates.atoms import Atom, Jet
+    from totum.certificates.formulas import _reachable
+    from totum.certificates.words import _Fields, _fields_named
+
+    rng = random.Random(129)
+    jet = Jet(coordinates=((0, ()),), dimension=(), order=1, index=(1,), result_dimension=())
+
+    def formula(below: int) -> dict[Any, Fraction]:
+        found: dict[Any, Fraction] = {}
+        for _ in range(rng.randint(1, 3)):
+            picked = sorted(rng.sample(range(below), rng.randint(1, min(3, below))))
+            found[tuple((n, rng.randint(1, 2)) for n in picked)] = Fraction(rng.randint(1, 5))
+        return found
+
+    for _ in range(300):
+        atoms: list[Atom] = [Atom("unknown", "x0"), Atom("unknown", "x1")]
+        for n in range(2, rng.randint(4, 30)):
+            kind = rng.choice(["unknown", "root", "inverse", "least", "jet", "integral", "open"])
+            if kind == "unknown":
+                atoms.append(Atom(kind, f"u{n}"))
+            elif kind in ("least", "jet"):
+                members = (formula(n),) if kind == "jet" else (formula(n), formula(n))
+                name = rng.choice("FGH") if kind == "jet" else ""
+                atoms.append(Atom(kind, name, members=members, jet=jet if kind == "jet" else None))
+            elif kind in ("integral", "open"):
+                unknowns = [k for k, one in enumerate(atoms) if one.kind == "unknown"]
+                by = rng.choice(unknowns)
+                how = rng.choice(["value", "between", "window", "parts"])
+                atoms.append(
+                    Atom(
+                        "open" if kind == "open" else "integral",
+                        of=formula(n),
+                        value=formula(n),
+                        by=by,
+                        antiderivative=formula(n),
+                        rates={by: {(): Fraction(1)}},
+                        at_from={by: formula(n)},
+                        at_to={by: formula(n)},
+                        factor=formula(n),
+                        opaque=how == "window",
+                        between=how == "between",
+                        against=rng.choice(range(n)) if how == "parts" else None,
+                    )
+                )
+            else:
+                atoms.append(Atom(kind, of=formula(n)))
+        table = _Fields(atoms)
+        for _ in range(5):
+            asked = formula(len(atoms))
+            reached = _reachable(atoms, asked)
+            walked = {atoms[n].name for n in reached if atoms[n].jet is not None}
+            assert table.of(asked) == _fields_named(atoms, asked) == walked
+
+
 def _ladder(depth: int, names: int) -> Data:
     """A file whose atoms are a ladder of roots, each the root of the two before it, and names
     over its top: each atom is reached on as many paths as a Fibonacci number."""

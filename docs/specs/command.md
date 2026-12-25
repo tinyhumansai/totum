@@ -200,7 +200,7 @@ them, and adds two lines:
 
 ```text
 proofs.json: ok (1 theorems about every case, checked again)
-proofs.json: 1,851 units of work, and at most 1% of a statement's allowance
+proofs.json: 1,901 units of work, and at most 1% of a statement's allowance
 ```
 
 The second says how much work that check took, a unit being about 0.1 µs, and how near the statement

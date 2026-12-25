@@ -82,7 +82,9 @@ is real.
 its factors, while it is made: a product or a sum counts its weight as each new term goes in, and is refused there.
 What a statement keeps, the facts of its runs and the polynomials of its memos (`work._keeping`), may not weigh
 more than that with the one being made. The most that an honest product holds is 414,324, in a `partials` of
-`cosmos`.
+`cosmos`. A refused statement keeps none of it: the file's session keeps why it was refused, but without a
+traceback, on it or on what is chained to it (`driver._without_frames`), as one holds every frame that the
+refusal went through, and so the whole check.
 
 **A cap for the whole file, when it is asked for.** `check(data, most_work=N)` and `check_file(path,
 most_work=N)` give the whole file N units, which each statement and law spends from, and which pays 4 units for
@@ -242,13 +244,17 @@ before it does it, so that no rule is bounded only by the formulas that it happe
   atom that it works out, whatever its table already holds, so that what a statement spends depends on it alone. The
   matching of the endings and premises of another motion in `rules_goes`, and of the lists of each place of a method
   in `rules_methods`, cost 10 for each pair. The public methods of `Run`, `Placed` and `Tube` are bounded
-  (`work.bounded`).
+  (`work.bounded`). Each step of a proof costs 10 before it is taken, whatever it makes then (`steps._STEP`):
+  `pi_positive` and `gamma_positive` make nothing that a primitive charges, and a million of them, 44 KB of gzip, took
+  19 s and 650 MB with 8ad67c17 and spent 1,743 units, which no `most_work` stopped. One takes 3.8 µs, so 10 is about
+  the 3 units a µs that honest steps spend.
 - **What is kept.** The facts of a run count by their weight toward what a statement may hold for as long as the run
   lasts, however they are set: the facts of every live run count together, also those of the run around the proof of
   an increase or an integral, and a run that is done keeps nothing. So do what a `Placed` puts in for each atom, what
   `_carried` makes again, and what a rule holds across its proofs or links: the shares of `lasts`, what `joined`
   follows and knows, the goals of a matrix rank, what a construction makes for one claim, the values of the example
-  and witness fields, and the products of tubes that one step of `reaches` makes.
+  and witness fields, the products of tubes that one step of `reaches` makes, and what a table of what atoms name
+  holds (`words._Table`).
 - **Laws.** `laws._check_law` checks one law. It may nest no deeper than a statement, also through `check`, and it
   spends from a budget of its own, sized by its bytes, as a part of the current one; what it spent is recorded. The
   prover's book checks each law that it writes so, after the laws before it, through the checker's session, and
@@ -289,7 +295,16 @@ charges, and with them:
 
 The first three were refused before only once they were made, for another reason. A chain of 26 squarings in a
 construction, which took 78 s on 4b658945, is refused at once by the charge of a product of polynomials; a test holds
-it, and the files above.
+it, and the files above. What each atom names, freely or as a field, is worked out once for the check of a statement,
+in one table that every claim of `same_for_all` asks (`words._Frees`, `words._Fields`), and each step of that walk is
+spent: 100 claims taken for true of a motion over e of e of ... of k, 2,000 atoms deep, 61 KB, took 5.1 s and 78
+million units with 8ad67c17, as each claim walked the chain again with a table of its own, and take 0.5 s and 7.5
+million. What such a table holds counts against what the statement may keep, one for each atom and each name: a chain
+of 4,000 atoms, each e of the one before and of an unknown of its own, 262 KB, held 8 million names in 485 MB, and is
+refused at 0.3 s and 247 MB, where no table of the 75 smaller honest files holds more than 94. Four such
+statements in one file, checked without `most_work`, held 906 MB at 4441801a, as the refusal of each kept its table,
+and now hold 264 MB: what one holds, and the data of the file. Eight held 1.8 GB and hold 287 MB, and eight
+statements of the three squares kept as facts, above, held 2.7 GB and hold 439 MB.
 
 **Dense files under the caps.** A statement may spend about a millisecond of CPython for each byte that it writes,
 and some files are dense. A Hamiltonian of complex rows costs a determinant of twice its rows at each of many points,

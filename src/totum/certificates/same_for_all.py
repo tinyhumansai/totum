@@ -27,6 +27,7 @@ from .words import (
     _all_listed,
     _fields_named,
     _free,
+    _Frees,
     _numbers_givens,
     _premises_split,
     _said,
@@ -88,10 +89,12 @@ def _ask_formula(s: Statement, number: int, formula: Polynomial) -> None:
         )
 
 
-def _ask_numbers(s: Statement) -> None:
+def _ask_numbers(s: Statement, frees: _Frees) -> None:
     """What the numbers and their lists may be, and what the statement inside says of them.
 
     It is asked of one that is stated, too, as it is about what is said and not about why.
+    `frees` is the statement's one table of what each atom names (`words._Frees`), which every
+    claim asked of here shares, so that an atom that many claims reach is walked once.
 
     - Each number, and each unknown of a list, is one number for all of the statement: a plain
       unknown that never changes in the motion, if there is one, and that is not where something
@@ -146,20 +149,22 @@ def _ask_numbers(s: Statement) -> None:
     given = [claim for n, claim in enumerate(inner.given) if n not in s.witnessed]
     premises = [p for n, p in enumerate(inner.everywhere) if n not in s.field_witnessed]
     said = _said(replace(inner, given=given, bounds=set(), everywhere=premises))
-    _ask(numbers <= _free(inner.atoms, *said), "a number that the statement never names")
+    _ask(
+        numbers <= _free(inner.atoms, *said, frees=frees), "a number that the statement never names"
+    )
     if s.fields_chosen:
         # Each field is named by more than its witness: by a claim, a rate, or what is claimed.
         _ask(
-            s.fields_chosen.keys() <= _fields_named(inner.atoms, *said),
+            s.fields_chosen.keys() <= _fields_named(inner.atoms, *said, fields=frees.fields),
             "a field that the statement never names, beside its witness",
         )
-        _ask_premises_claimed(s)
+        _ask_premises_claimed(s, frees)
     else:
         # With numbers alone nothing is claimed at every point (ADR 122): such a premise would be
         # printed among what the numbers do, with no proof of it and no example. What is claimed
         # of the numbers is said in `given`, and a premise about a number and a field would be a
         # hypothesis about the number, which is not taken.
-        claimed_here, _ = _premises_split(s)
+        claimed_here, _ = _premises_split(s, frees)
         _ask(
             not claimed_here,
             "with numbers alone, a premise at every point names a number that is chosen: say what "
@@ -171,18 +176,18 @@ def _ask_numbers(s: Statement) -> None:
     assumed = [of for one in inner.assumed for part in one.says for _, of in part.goal]
     assumed += [of for one in inner.assumed for part in one.says for _, of in part.always]
     for of in [*(of for _, of in [*inner.throughout, *inner.start]), *assumed]:
-        _ask_moves(s, of)
+        _ask_moves(s, of, frees)
     firsts = [inner.first] if inner.first is not None else []
     firsts += [part.first for one in inner.endings for part in one.says if part.first is not None]
     for first in firsts:
         # The moment is taken to be one at which it is so. Of the numbers alone it is either so
         # at the start or never, and a bad choice of number would make the moment never come.
         _ask(
-            _moves(s, first[1]),
+            _moves(s, first[1], frees),
             "the first moment of something that names a number and nothing that moves may never "
             "come: say it in `given`, where it is claimed and shown",
         )
-    _, claimed, _ = _numbers_givens(s)
+    _, claimed, _ = _numbers_givens(s, frees)
     for _, of in claimed:
         _ask(
             all(
@@ -276,27 +281,30 @@ def _ask_hypotheses_keep_a_value(s: Statement) -> None:
     _ask(why is None, why or "")
 
 
-def _moves(s: Statement, of: Polynomial) -> bool:
-    """Whether a formula names no number, or names what moves too."""
+def _moves(s: Statement, of: Polynomial, frees: _Frees) -> bool:
+    """Whether a formula names no number, or names what moves too, by the statement's table."""
     inner = s.inner
     assert inner is not None
-    names = _free(inner.atoms, of)
-    chosen = names & s.chosen.keys() or _fields_named(inner.atoms, of) & s.fields_chosen.keys()
+    names = _free(inner.atoms, of, frees=frees)
+    chosen = (
+        names & s.chosen.keys()
+        or _fields_named(inner.atoms, of, fields=frees.fields) & s.fields_chosen.keys()
+    )
     return not chosen or bool(names & inner.rates.keys())
 
 
-def _ask_moves(s: Statement, of: Polynomial) -> None:
+def _ask_moves(s: Statement, of: Polynomial, frees: _Frees) -> None:
     """A claim that is taken for true of a motion, and names a number or a chosen field, names
     what moves too."""
     inner = s.inner
     assert inner is not None
     _ask(
-        _moves(s, of) or not _free(inner.atoms, of) & s.chosen.keys(),
+        _moves(s, of, frees) or not _free(inner.atoms, of, frees=frees) & s.chosen.keys(),
         "what is taken for true at every moment, at first, or at an event names a number and "
         "nothing that moves: say it in `given`, where it is claimed and shown",
     )
     _ask(
-        _moves(s, of),
+        _moves(s, of, frees),
         "what is taken for true at every moment, at first, or at an event names a field that is "
         "chosen and nothing that moves: say it at every point, where it is claimed and shown",
     )
@@ -429,8 +437,10 @@ def _check_same_for_all(
         formulas[number] = formula
         s.witnessed.append(index)
     witnesses = _check_field_choice(s, data) if s.fields_chosen else {}
-    _ask_numbers(s)
-    lists, claimed, _ = _numbers_givens(s)
+    # One table of what each atom names serves every question of this statement about its atoms.
+    frees = _Frees(inner.atoms)
+    _ask_numbers(s, frees)
+    lists, claimed, _ = _numbers_givens(s, frees)
     defined = data["defined"]
     _ask(
         isinstance(defined, list) and len(defined) == len(formulas),
@@ -467,6 +477,7 @@ def _check_same_for_all(
             witnesses,
             formulas,
             lambda steps, where: _about_the_lists(s, steps, before, [*lists, *where]),
+            frees,
         )
     else:
         _ask(
@@ -481,7 +492,7 @@ def _check_same_for_all(
         # the lists alone, which asks more than its example proof would, so it is not shown
         # again. The example proofs take what is given but the formulas: so they pass where the
         # numbers are any that meet what is claimed of them, as a stated goal is checked too.
-        claimed_here, _ = _premises_split(s)
+        claimed_here, _ = _premises_split(s, frees)
         unwitnessed = [claim for n, claim in enumerate(inner.given) if n not in s.witnessed]
         _check_premises(
             inner,
@@ -498,11 +509,11 @@ def _check_same_for_all(
     # event that has to happen, is read by its rule, and so it is asked here, after it.
     for _, when in inner.events:
         for _, of in when:
-            _ask_moves(s, of)
+            _ask_moves(s, of, frees)
     for _, of in inner.so_when:
-        _ask_moves(s, of)
+        _ask_moves(s, of, frees)
     if inner.must is not None:
-        _ask_moves(s, inner.must)
+        _ask_moves(s, inner.must, frees)
     values = dict(inner.witness)
     _ask(
         not values.keys() & formulas.keys(),
@@ -523,14 +534,15 @@ def _check_open_same_for_all(s: Statement, data: Json, before: Sequence[Statemen
     inner = s.inner
     assert inner is not None
     _check_open(inner)
-    _ask_numbers(s)
+    frees = _Frees(inner.atoms)
+    _ask_numbers(s, frees)
     if inner.everywhere:
         # What is claimed at every point is open with the rest. What is taken for true there is
         # checked with its example, as for a shown one, so it can be met.
         # What is claimed has a value where it holds, from what is given of the lists alone, as
         # for a shown one: here that is all that is checked of it (ADR 123).
-        claimed, _ = _premises_split(s)
-        lists, _, _ = _numbers_givens(s)
+        claimed, _ = _premises_split(s, frees)
+        lists, _, _ = _numbers_givens(s, frees)
         _check_premises(
             inner,
             data,

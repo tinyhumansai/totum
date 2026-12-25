@@ -32,7 +32,7 @@ from .folds import (
     _put_names,
     _Work,
 )
-from .formulas import _reachable
+from .formulas import _parts_reached
 from .lets import (
     _MOST_PRINTED_BITS,
     _MOST_WORDS,
@@ -46,6 +46,7 @@ from .statements import Ending, Let, Premise, Says, Statement
 from .work import (
     _TERM,
     _current,
+    _Kept,
     _pass_work,
     _spend,
     _TooMuchWork,
@@ -517,46 +518,86 @@ def _path_in_words(atoms: Sequence[Atom], one: Atom) -> Generator[Polynomial, st
     return pieces
 
 
-class _Frees:
-    """The unknowns that the words of each atom name freely, each worked out once (`_free`).
+class _Table[T]:
+    """What each atom of one list of atoms names, each worked out once and kept: `_Frees` and
+    `_Fields` are its two kinds.
 
-    An atom refers only to atoms before it, as the reader asks, so each is worked out from the
-    first that it reaches up, and kept: one walk of each atom, however many paths lead to it, and
-    however many formulas ask. One table serves every question about one list of atoms. Each pass
-    over a formula, and each set of names put together, is spent before it is made.
+    Each atom is worked out from what it reaches, and kept: one walk of each atom, however many
+    paths lead to it, and however many formulas ask. The reader asks each atom to refer only to
+    atoms before it, but a statement made in another way may list an atom before what it is made
+    of, as a program that numbers a statement's atoms in an order of its own does: the walk takes
+    them in any order, and refuses atoms made of each other in a circle. It waits on a list of its
+    own, not in a call. One table serves every question about one list of atoms: a rule that asks of
+    many claims, as `same_for_all` does, makes one for the statement and hands it to each. What
+    each atom reaches, and each set of names put together, is spent before it is made. What the
+    table holds counts against what the statement may keep (`work._Kept`), one for each atom and
+    one for each name, for as long as the table lasts: a chain of atoms each with a name of its
+    own holds the square of its length.
     """
 
     def __init__(self, atoms: Sequence[Atom]) -> None:
         """No atom worked out yet."""
         self.atoms = atoms
-        self.known: dict[int, frozenset[int]] = {}
+        self.known: dict[int, frozenset[T]] = {}
+        self.kept = _Kept()
 
-    def of(self, *formulas: Polynomial) -> set[int]:
-        """The unknowns that the words of some formulas name, but not as names inside integrals."""
+    def __del__(self) -> None:
+        """Keep none of it any more: the table is gone."""
+        self.kept.drop(self.kept.weight)
+
+    def of(self, *formulas: Polynomial) -> set[T]:
+        """What the atoms of some formulas name, together."""
         parts = [self.atom(atom) for atom in _atoms_in_all(*formulas)]
         _spend(sum(_TERM + len(part) for part in parts))
-        found: set[int] = set()
+        found: set[T] = set()
         for part in parts:
             found |= part
         return found
 
-    def atom(self, number: int) -> frozenset[int]:
-        """What one atom names freely, with each atom that it reaches worked out first."""
-        if number not in self.known:
+    def atom(self, number: int) -> frozenset[T]:
+        """What one atom names, with each atom that it reaches worked out first."""
+        known = self.known
+        if number not in known:
             waiting = [number]
+            opened: set[int] = set()
             while waiting:
                 atom = waiting[-1]
-                if atom in self.known:
+                if atom in known:
                     waiting.pop()  # Reached on two paths, and worked out on the first.
                     continue
-                missing = [n for n in self._reached(atom) if n not in self.known]
+                missing = [n for n in self._reached(atom) if n not in known]
                 if missing:
-                    assert all(n < atom for n in missing), "an atom refers to one after it"
+                    # What waits above an opened atom is what it is made of: to meet it again there
+                    # is to meet a circle.
+                    assert atom not in opened, "atoms are made of each other"
+                    opened.add(atom)
                     waiting += missing
                     continue
                 waiting.pop()
-                self.known[atom] = self._made(atom)
-        return self.known[number]
+                opened.discard(atom)
+                made = self._made(atom)
+                self.kept.add(1 + len(made))
+                known[atom] = made
+        return known[number]
+
+    def _reached(self, atom: int) -> Iterable[int]:
+        """The atoms that one atom goes into, once that is spent."""
+        raise NotImplementedError
+
+    def _made(self, atom: int) -> frozenset[T]:
+        """What one atom names, from what the atoms that it reaches name, each worked out."""
+        raise NotImplementedError
+
+
+class _Frees(_Table[int]):
+    """The unknowns that the words of each atom name freely, but not as names inside integrals,
+    each worked out once (`_free`). `fields` is the table of the fields that the same atoms name,
+    for the same questions (`_fields_named`)."""
+
+    def __init__(self, atoms: Sequence[Atom]) -> None:
+        """No atom worked out yet."""
+        super().__init__(atoms)
+        self.fields = _Fields(atoms)
 
     def _reached(self, atom: int) -> set[int]:
         """The atoms that the words of one atom go into."""
@@ -846,6 +887,7 @@ def _numbers_givens(
     inner = s.inner
     assert inner is not None
     listed = _all_listed(s)
+    frees = frees if frees is not None else _Frees(inner.atoms)
     lists: list[Claim] = []
     claimed: list[Claim] = []
     rest: list[Claim] = []
@@ -870,11 +912,36 @@ def _all_listed(s: Statement) -> set[int]:
     return found | {member for members in s.fields_chosen.values() for member in members}
 
 
-def _fields_named(atoms: Sequence[Atom], *formulas: Polynomial) -> set[str]:
-    """The fields that some formulas name, as a jet of each, also inside an argument."""
-    reached = _reachable(atoms, *formulas)
-    _spend(_TERM * len(reached))
-    return {atoms[n].name for n in reached if atoms[n].jet is not None}
+class _Fields(_Table[str]):
+    """The fields that each atom names, as a jet of each at any depth, each worked out once.
+
+    It goes down by what each atom depends on, as `formulas._reachable` does, so it names the jets
+    that that walk reaches (`_fields_named`).
+    """
+
+    def _reached(self, atom: int) -> list[int]:
+        """What one atom depends on, as `_reachable` goes down from it."""
+        parts = _parts_reached(self.atoms, atom)
+        _spend(_TERM * (1 + len(parts)))
+        return parts
+
+    def _made(self, atom: int) -> frozenset[str]:
+        """The fields that one atom names: its own, if it is a jet, and those of its parts."""
+        parts = [self.known[n] for n in self._reached(atom)]
+        _spend(sum(_TERM + len(part) for part in parts))
+        one = self.atoms[atom]
+        found = {one.name} if one.jet is not None else set()
+        for part in parts:
+            found |= part
+        return frozenset(found)
+
+
+def _fields_named(
+    atoms: Sequence[Atom], *formulas: Polynomial, fields: _Fields | None = None
+) -> set[str]:
+    """The fields that some formulas name, as a jet of each, also inside an argument. With
+    `fields`, the table of those atoms that others asked for already is used, and filled."""
+    return (fields if fields is not None else _Fields(atoms)).of(*formulas)
 
 
 def _premises_split(s: Statement, frees: _Frees | None = None) -> tuple[list[int], list[int]]:
@@ -889,13 +956,14 @@ def _premises_split(s: Statement, frees: _Frees | None = None) -> tuple[list[int
     """
     inner = s.inner
     assert inner is not None
+    frees = frees if frees is not None else _Frees(inner.atoms)
     claimed: list[int] = []
     rest: list[int] = []
     for index, premise in enumerate(inner.everywhere):
         if index in s.field_witnessed:
             continue
         formulas = [of for _, of in (*premise.where, *premise.claims)]
-        chosen = _fields_named(inner.atoms, *formulas) & s.fields_chosen.keys()
+        chosen = _fields_named(inner.atoms, *formulas, fields=frees.fields) & s.fields_chosen.keys()
         numbers = _free(inner.atoms, *formulas, frees=frees) & s.chosen.keys()
         (claimed if chosen or numbers else rest).append(index)
     return claimed, rest
@@ -1171,7 +1239,7 @@ def _ask_names_bind_nothing(s: Statement, frees: _Frees | None = None) -> None:
     for one in s.lets:
         reached = _free(s.atoms, one.expansion, frees=frees) & bound
         _ask(not reached, _bound_name(one.name, (s.atoms[n].name for n in sorted(reached))))
-        fields = _fields_named(s.atoms, one.expansion) & s.fields_chosen.keys()
+        fields = _fields_named(s.atoms, one.expansion, fields=frees.fields) & s.fields_chosen.keys()
         _ask(
             not fields,
             f"the name {one.name!r} stands for a formula of the field "

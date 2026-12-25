@@ -7,6 +7,7 @@ calls, inside `unbounded()`, spend nothing. These tests hold the budgets, the si
 and the charges of the primitives to what ADR 129 says.
 """
 
+import gc
 import gzip
 import json
 import random
@@ -14,6 +15,7 @@ import shutil
 import subprocess
 import sys
 import threading
+import weakref
 from fractions import Fraction
 from pathlib import Path
 from textwrap import dedent
@@ -29,7 +31,7 @@ from totum.certificates.formulas import _CLEARING_A_ROOT
 from totum.certificates.intervals import _MOST_BITS, _exact, _exact_power
 from totum.certificates.polynomials import _power, _times
 from totum.certificates.stream import _too_unpacked
-from totum.certificates.words import in_words
+from totum.certificates.words import _Frees, in_words
 from totum.certificates.work import (
     _BASE,
     _CALL_TOO_MUCH,
@@ -609,9 +611,10 @@ import gzip, json, resource, sys, time
 sys.path.insert(0, sys.argv[1])
 import certificates
 began = time.process_time()
-if sys.argv[3] == "data":
+if sys.argv[3].split()[0] == "data":
+    most = int(sys.argv[3].split()[1]) if " " in sys.argv[3] else None
     with open(sys.argv[2], encoding="utf-8") as source:
-        checked = certificates.check(json.load(source))
+        checked = certificates.check(json.load(source), most_work=most)
 else:
     most = None if sys.argv[3] == "file" else int(sys.argv[3])
     checked = certificates.check_file(sys.argv[2], most_work=most)
@@ -648,8 +651,9 @@ def checked_alone(
 ) -> tuple[list[str], int, int]:
     """What the checker alone refuses of a file, and how many theorems it takes and rests, in a
     process of its own, which must check it within `seconds` of CPU and `megabytes`. `how` is
-    "data" for `check`, "file" for `check_file`, or a number for `check_file` with that
-    `most_work`; a gzip file is written for `check_file` if `data` is bytes."""
+    "data" for `check`, "data N" for `check` with `most_work` N, "file" for `check_file`, or a
+    number for `check_file` with that `most_work`; a gzip file is written for `check_file` if
+    `data` is bytes."""
     path = alone / ("hostile.json.gz" if isinstance(data, bytes) else "hostile.json")
     if isinstance(data, bytes):
         path.write_bytes(data)
@@ -1035,6 +1039,77 @@ def test_a_print_refused_for_work_leaves_no_theorem_beside_the_problem(
         assert checked.theorems == [] and checked.resting == [] and checked.rests == []
 
 
+def test_what_a_refused_print_kept_is_gone_once_the_check_returns(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The check of a file held why it was refused past the handler that caught it, and so the
+    frames of the print that raised it, with what they kept, and the whole session of the file,
+    until the garbage collector found the cycle that this made."""
+    tables: list[weakref.ref[_Frees]] = []
+
+    def refusing(statement: Any) -> Any:
+        table = _Frees(statement.atoms)
+        tables.append(weakref.ref(table))
+        raise Refused("the words would ask for too much")
+
+    monkeypatch.setattr(driver, "in_words", refusing)
+    gc.disable()
+    try:
+        checked = certificates.check(_file(_numbers([], [])))
+        kept = [table() is not None for table in tables]
+    finally:
+        gc.enable()
+    assert checked.problems == ["t: the words would ask for too much"]
+    assert kept == [False]
+
+
+def test_the_refusal_of_a_law_that_its_caller_keeps_keeps_nothing_of_its_check(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The session gives the prover's book why a law is refused, for work or for another reason,
+    and the book may keep it, as the cause of what it raises: it held the frames of the check of
+    the law, with what they kept, for as long as it was kept."""
+    tables: list[weakref.ref[_Frees]] = []
+
+    def refusing(*_: object) -> None:
+        table = _Frees([])
+        tables.append(weakref.ref(table))
+        kind = _TooMuchWork if len(tables) == 1 else Refused
+        raise kind("the law would ask for too much")
+
+    monkeypatch.setattr(driver, "_check_law", refusing)
+    session = driver._Session()
+    refusals = [session.law({}, []), session.law({}, [])]
+    assert [(type(one), str(one)) for one in refusals] == [
+        (_TooMuchWork, "the law would ask for too much"),
+        (Refused, "the law would ask for too much"),
+    ]
+    assert [table() is not None for table in tables] == [False, False]
+
+
+def test_a_check_inside_a_handler_leaves_the_frames_of_the_error_being_handled(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A check called while its caller handles an error raises its refusals with that error as
+    their context. Dropping the frames of a kept refusal dropped those of the caller's error too,
+    which the caller still holds, to log or to raise again: only what the check raised is its
+    own."""
+
+    def refusing(*_: object) -> None:
+        raise Refused("the law would ask for too much")
+
+    monkeypatch.setattr(driver, "_check_law", refusing)
+    try:
+        raise ValueError("the caller's own error")
+    except ValueError as handled:
+        caught, frames = handled, handled.__traceback__
+        checked = certificates.check(_file({}))
+        law = driver._Session().law({}, [])
+    assert caught.__traceback__ is frames is not None
+    assert checked.problems and law is not None
+    assert law.__context__ is caught and law.__traceback__ is None
+
+
 def test_each_statement_is_printed_once_and_each_theorem_gets_the_same_lines(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -1363,7 +1438,8 @@ def test_a_statement_shown_again_and_again_by_one_theorem_is_printed_once_and_no
     """An open statement of 200 names, whose words are 201 lines, shown 400,000 times by one
     theorem: each entry of `shows` got a copy of every line, outside any budget, 778 MB for 825 KB.
     Each now gets the same lines, which may not be changed, and the theorem spends for each entry
-    and for what they rest on from a budget of its own."""
+    and for what they rest on from a budget of its own. The copies cost memory, not time: the file
+    takes about 1 s of CPU here with them and without, so it has 8 s, as other large files do."""
     claims = [[">=", [["1", [[0, 1]]], [str(k + 1), []]]] for k in range(200)]
     statement = {
         "rule": "numbers",
@@ -1383,7 +1459,7 @@ def test_a_statement_shown_again_and_again_by_one_theorem_is_printed_once_and_no
         "theorems": [{"name": "t", "file": "", "shows": [0] * 400_000}],
         "statements": [statement],
     }
-    assert checked_alone(alone, data, megabytes=100) == ([], 0, 1)
+    assert checked_alone(alone, data, seconds=8, megabytes=100) == ([], 0, 1)
     checked = certificates.check(
         {**data, "theorems": [{"name": "t", "file": "", "shows": [0] * 3}]}
     )

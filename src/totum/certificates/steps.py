@@ -9,12 +9,12 @@ trusted, and the docstring of each step says what it shows.
 
 **Work** (ADR 129). The primitives charge what they make; here each pass over the atoms of a
 statement, each atom that a walk visits, and each look through what has a value is charged
-`work._TERM` an atom before it is made. What a run has shown, and what a `Placed` puts in for the
-atoms of another statement, is kept against the budget of the statement by its weight
-(`work._Kept`), for as long as the run or the `Placed` lasts: so the facts of every live run are
-counted, also those of the run around a proof inside `increases` or an integral, and none of a
-run that is done. A public method of `Run` or `Placed` called with no budget open takes an
-allowance of its own (`work.bounded`).
+`work._TERM` an atom before it is made, and each step `_STEP` before it is taken, whatever it makes
+then. What a run has shown, and what a `Placed` puts in for the atoms of another statement, is
+kept against the budget of the statement by its weight (`work._Kept`), for as long as the run or
+the `Placed` lasts: so the facts of every live run are counted, also those of the run around a
+proof inside `increases` or an integral, and none of a run that is done. A public method of `Run`
+or `Placed` called with no budget open takes an allowance of its own (`work.bounded`).
 
 Trusts: the standard library, and the other modules of this folder. Nothing of the prover.
 """
@@ -73,6 +73,10 @@ from .shapes import Shape, _Keys
 from .statements import Definition, Premise, Statement
 from .wave_integrals import _nonnegative_factor, _wave_angle_atoms
 from .work import _TERM, _Kept, _spend, bounded
+
+_STEP = _TERM
+"""What each step of a proof spends before it is taken, whatever it does then (`Run.go`): about the
+CPU time of the least of them, at the rate at which honest proofs spend."""
 
 
 class _Facts(list[Claim]):
@@ -209,8 +213,15 @@ class Run:
 
     @bounded
     def go(self, steps: Json) -> Run:
-        """Take every step, or refuse."""
+        """Take every step, or refuse.
+
+        Each step is spent `_STEP` before it is taken, for what every step does whatever its kind:
+        it is looked up and asked of, and adds a fact. So no step is free: `pi_positive` and
+        `gamma_positive` make nothing that a primitive charges, and a million of them took 4.5 s
+        of CPU and spent nothing (ADR 129).
+        """
         for step in steps:
+            _spend(_STEP)
             word, *rest = step
             if isinstance(word, str) and word in _FOLLOWS:
                 # A step about numbers that a motion defines (ADR 119): see `follows.py`.
