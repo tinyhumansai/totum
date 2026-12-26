@@ -58,9 +58,10 @@ def _main(folder: str, path: str, how: str) -> None:
         found["problems"] = checked.problems
         found["theorems"] = len(checked.theorems)
         found["resting"] = len(checked.resting)
-        found["words"] = sum(
-            len(line) for _, shown, _ in checked.resting for lines in shown for line in lines
-        )
+        # Theorems may share the lines of a statement: those are counted once and added each time.
+        shared = {id(lines): lines for _, shown, _ in checked.resting for lines in shown}
+        long = {key: sum(map(len, lines)) for key, lines in shared.items()}
+        found["words"] = sum(long[id(lines)] for _, shown, _ in checked.resting for lines in shown)
     print(json.dumps(found))
 
 
