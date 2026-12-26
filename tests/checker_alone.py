@@ -11,6 +11,7 @@ file to check, and how, as `check_alone` says.
 import json
 import subprocess
 import sys
+from importlib import import_module
 from pathlib import Path
 from typing import Any
 
@@ -36,7 +37,7 @@ def _main(folder: str, path: str, how: str) -> None:
     from reference_time import timed
 
     sys.path[0] = folder
-    import certificates  # type: ignore[import-not-found, unused-ignore]
+    certificates = import_module("certificates")
 
     word, _, rest = how.partition(" ")
     with timed() as took:
