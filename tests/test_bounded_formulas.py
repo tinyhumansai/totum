@@ -11,11 +11,8 @@ its own, within 2 s of CPU and 100 MB.
 import copy
 import json
 import random
-import shutil
-import subprocess
 import sys
 import tempfile
-import time
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import AbstractContextManager, contextmanager, nullcontext
 from fractions import Fraction
@@ -24,7 +21,9 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from checker_alone import check_alone
 from conftest import add_normalized_construction
+from reference_time import within_seconds
 
 from totum import certificates
 from totum.certificates import formulas, tangents
@@ -907,11 +906,10 @@ def test_a_take_down_of_sin_to_the_40000_makes_each_binomial_from_the_one_before
     Each was worked out from the start, `comb` for each term, for 96 s; each is made from the one
     before it now, within a second, and its work is spent first."""
     atoms = [Atom("unknown", "x"), Atom("sin", of=x_(0)), Atom("cos", of=x_(0))]
-    began = time.process_time()
-    budget = _Budget(10**10, _TOO_MUCH)
-    with _opened(budget):
-        found = _settle_waves(atoms, x_(1, 40000))
-    assert time.process_time() - began < 2
+    with within_seconds(2):
+        budget = _Budget(10**10, _TOO_MUCH)
+        with _opened(budget):
+            found = _settle_waves(atoms, x_(1, 40000))
     assert len(found) == 20001
     assert found[((2, 2),)] == -20000 and found[((2, 40000),)] == 1
     assert found[((2, 20000),)] == comb(20000, 10000)
@@ -929,12 +927,11 @@ def test_the_change_of_a_high_power_of_one_atom_is_made_at_once() -> None:
     of one term was made at once: the change, now with no call in a call, makes it at once still,
     and spends little."""
     atoms = [Atom("unknown", "x")]
-    began = time.process_time()
-    units = spent(_change, atoms, x_(0, 3_000_000), {0: _number(1)}, set())
-    assert _change(atoms, x_(0, 3_000_000), {0: _number(1)}, set()) == {
-        ((0, 2_999_999),): Fraction(3_000_000)
-    }
-    assert time.process_time() - began < 1
+    with within_seconds(1):
+        units = spent(_change, atoms, x_(0, 3_000_000), {0: _number(1)}, set())
+        assert _change(atoms, x_(0, 3_000_000), {0: _number(1)}, set()) == {
+            ((0, 2_999_999),): Fraction(3_000_000)
+        }
     assert units < 1_000
 
 
@@ -1002,14 +999,13 @@ def test_a_wave_at_an_end_of_more_than_1000_times_an_angle_is_refused_in_words_o
     a = x_(0)
     atoms = [Atom("unknown", "a"), Atom("unknown", "u"), Atom("sin", of=a), Atom("cos", of=a)]
     atoms.append(Atom("sin", of=x_(1)))
-    began = time.process_time()
-    for times in (1001, 2000, 10**9):
-        assert outcome(_at, atoms, x_(4), 1, _times(_number(times), a)) == (
-            "refused",
-            True,
-            _TOO_MANY_TIMES,
-        )
-    assert time.process_time() - began < 0.5
+    with within_seconds(0.5):
+        for times in (1001, 2000, 10**9):
+            assert outcome(_at, atoms, x_(4), 1, _times(_number(times), a)) == (
+                "refused",
+                True,
+                _TOO_MANY_TIMES,
+            )
     assert _TOO_MANY_TIMES == (
         "a wave at an end is more than 1,000 times an angle of the list of atoms: give the wave an "
         "atom of its own"
@@ -1192,50 +1188,11 @@ def test_roots_inside_roots_as_deep_as_a_file_may_nest_need_no_call_in_a_call() 
 
 # --- Files that held the checker for long, each in a process of its own. ---
 
-_RUN = """
-import json, resource, sys, time
-sys.path.insert(0, sys.argv[1])
-import certificates
-began = time.process_time()
-with open(sys.argv[2], encoding="utf-8") as source:
-    checked = certificates.check(json.load(source))
-took = time.process_time() - began
-# Linux keeps the parent's high-water mark in ru_maxrss across fork and exec, so a process
-# started from a large test worker would report the worker's memory. VmHWM is this process's own.
-try:
-    with open("/proc/self/status", encoding="ascii") as status:
-        peak = next(int(line.split()[1]) * 1024 for line in status if line.startswith("VmHWM:"))
-except OSError:
-    peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
-    peak *= 1 if sys.platform == "darwin" else 1024
-print(json.dumps({"problems": checked.problems, "seconds": took, "peak": peak}))
-"""
-"""Check one file with the checker's folder alone, and say what it refused, its CPU time, and the
-most memory that the process held."""
-
-
-@pytest.fixture(scope="module")
-def alone(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    """The checker's folder, copied where nothing else of Totum is."""
-    folder = tmp_path_factory.mktemp("checker")
-    shutil.copytree(
-        Path(certificates.__file__).parent,
-        folder / "certificates",
-        ignore=shutil.ignore_patterns("__pycache__"),
-    )
-    return folder
-
 
 def checked_alone(alone: Path, data: Data, seconds: float = 2, megabytes: int = 100) -> list[str]:
     """What the checker alone refuses of a file, in a process of its own, which it refuses within
     2 s of CPU and 100 MB, or what is given."""
-    path = alone / "hostile.json"
-    path.write_text(json.dumps(data, separators=(",", ":")), encoding="utf-8")
-    run = [sys.executable, "-I", "-c", _RUN, str(alone), str(path)]
-    done = subprocess.run(run, capture_output=True, text=True, check=True, timeout=120)
-    found = json.loads(done.stdout)
-    assert found["seconds"] < seconds, found
-    assert found["peak"] < megabytes * 2**20, found
+    found = check_alone(alone, data, seconds=seconds, megabytes=megabytes)
     problems: list[str] = found["problems"]
     return problems
 

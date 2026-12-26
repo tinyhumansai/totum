@@ -3,7 +3,6 @@
 import copy
 import json
 import re
-import shutil
 from pathlib import Path
 from textwrap import dedent
 from typing import Any
@@ -549,18 +548,6 @@ def test_what_an_ending_says_has_a_key_of_its_own() -> None:
 
 
 # --- Hostile files, each checked by the checker's folder alone, in a process of its own. ------
-
-
-@pytest.fixture(scope="module")
-def alone(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    """The checker's folder, copied where nothing else of Totum is."""
-    folder = tmp_path_factory.mktemp("checker")
-    shutil.copytree(
-        Path(certificates.__file__).parent,
-        folder / "certificates",
-        ignore=shutil.ignore_patterns("__pycache__"),
-    )
-    return folder
 
 
 @pytest.mark.parametrize("many", [1, 3000])

@@ -8,13 +8,14 @@ or refused as it was before the budget, unless it is over the budget.
 
 import copy
 import json
-import time
 from fractions import Fraction
 from math import comb
 from textwrap import dedent
 from typing import Any
 
 import pytest
+import reference_time
+from reference_time import within_seconds
 
 from totum import certificates
 from totum.certificates import formulas
@@ -44,11 +45,11 @@ def written(program: str) -> dict[str, Any]:
 
 
 def timed(data: dict[str, Any]) -> tuple[float, list[str]]:
-    """How long the second checker takes for a file, in CPU time, which other work on the machine
-    does not lengthen as it lengthens the time on a clock, and what it refuses."""
-    began = time.process_time()
-    problems = certificates.check(data).problems
-    return time.process_time() - began, problems
+    """How long the second checker takes for a file, in the CPU time of the reference machine, and
+    what it refuses."""
+    with reference_time.timed() as took:
+        problems = certificates.check(data).problems
+    return took.seconds, problems
 
 
 def last(data: dict[str, Any]) -> dict[str, Any]:
@@ -462,10 +463,9 @@ def test_a_dag_of_roots_of_squares_in_the_rates_is_read_at_once() -> None:
     18 levels took 25 s, nearly all in reading the same roots again."""
     data = dag_of_roots(24)
     assert len(json.dumps(data)) < 5000
-    began = time.process_time()
-    statement = _read_statement(last(data))
-    assert statement.in_start is not None
-    assert time.process_time() - began < 2
+    with within_seconds(2):
+        statement = _read_statement(last(data))
+        assert statement.in_start is not None
 
 
 def one_root_under_waves(count: int, waves: int) -> dict[str, Any]:
@@ -545,10 +545,8 @@ def test_a_root_that_80_numbers_make_and_40_pairs_of_waves_share_is_read_once_in
         return _square_root(of, spend)
 
     monkeypatch.setattr(formulas, "_square_root", counted)
-    # In CPU time, which other work on the machine does not lengthen, as `timed` measures.
-    began = time.process_time()
-    statement = _read_statement(last(data))
-    assert time.process_time() - began < 1
+    with within_seconds(1):
+        statement = _read_statement(last(data))
     assert statement.in_start is not None and len(asked) == 1
     asked.clear()
     took, problems = timed(data)

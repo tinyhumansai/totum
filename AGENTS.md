@@ -194,6 +194,8 @@ Do not hack things up, here or in the library. No hot fixes and no shortcuts.
 - Load library programs with `use` inside a test or fixture. Pytest collects every module in
   each worker before choosing a shard, so module-level loads repeat those program checks in workers
   that may never run the test.
+- Give a limit in seconds with `within_seconds` (`tests/reference_time.py`) or `check_alone`
+  (`tests/checker_alone.py`), which allow for a slow machine. Never compare a clock with a number.
 - Tests are deterministic and offline. CI requires 90% line coverage overall.
 
 ## Git And Pull Requests

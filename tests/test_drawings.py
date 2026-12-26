@@ -1,8 +1,7 @@
 """One molecule can be drawn in several ways, and a mechanism must not care which was used."""
 
-import time
-
 import pytest
+from reference_time import within_seconds
 
 from totum import (
     Br,
@@ -126,13 +125,12 @@ def test_a_drawing_with_more_charges_than_needed_is_refused() -> None:
 
 def test_the_drawings_of_large_molecules_are_found_quickly() -> None:
     """Rings apart from each other are taken apart, so ten of them are not 1024 drawings."""
-    start = time.perf_counter()
-    assert _ways("C(c1ccccc1)" * 10) == 2**10
-    assert _ways("Cc1c([N+](=O)[O-])cc([N+](=O)[O-])cc1[N+](=O)[O-]") == 16
-    proton, near, far = site(H, charge=1), site(C, hydrogens=1), site(C, hydrogens=1)
-    add = mechanism((proton, near - double - far), arrow(near - far, near - proton))
-    assert add(PROTON, read_smiles("C" + "C(c1ccccc1)" * 6))
-    assert time.perf_counter() - start < 10
+    with within_seconds(10):
+        assert _ways("C(c1ccccc1)" * 10) == 2**10
+        assert _ways("Cc1c([N+](=O)[O-])cc([N+](=O)[O-])cc1[N+](=O)[O-]") == 16
+        proton, near, far = site(H, charge=1), site(C, hydrogens=1), site(C, hydrogens=1)
+        add = mechanism((proton, near - double - far), arrow(near - far, near - proton))
+        assert add(PROTON, read_smiles("C" + "C(c1ccccc1)" * 6))
 
 
 def test_a_refused_drawing_comes_with_one_to_use() -> None:

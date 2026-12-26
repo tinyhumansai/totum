@@ -7,15 +7,13 @@ written and then changed.
 
 import copy
 import json
-import shutil
-import subprocess
-import sys
 from collections.abc import Callable
 from pathlib import Path
 from textwrap import dedent
 from typing import Any
 
 import pytest
+from checker_alone import check_alone
 
 from totum import certificates
 from totum.checking.checker import Result, check
@@ -494,51 +492,11 @@ def test_a_when_that_a_choice_may_leave_with_no_value_is_refused(
 
 # --- A hostile proof of `so`, in a process of its own. ---
 
-_RUN = """
-import json, resource, sys, time
-sys.path.insert(0, sys.argv[1])
-import certificates
-began = time.process_time()
-with open(sys.argv[2], encoding="utf-8") as source:
-    checked = certificates.check(json.load(source))
-took = time.process_time() - began
-# Linux keeps the parent's high-water mark in ru_maxrss across fork and exec, so a process
-# started from a large test worker would report the worker's memory. VmHWM is this process's own.
-try:
-    with open("/proc/self/status", encoding="ascii") as status:
-        peak = next(int(line.split()[1]) * 1024 for line in status if line.startswith("VmHWM:"))
-except OSError:
-    peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
-    peak *= 1 if sys.platform == "darwin" else 1024
-print(json.dumps({"problems": checked.problems, "seconds": took, "peak": peak}))
-"""
-"""Check one file with the checker's folder alone, and say what it refused, its CPU time, and the
-most memory that the process held."""
-
-
-@pytest.fixture(scope="module")
-def alone(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    """The checker's folder, copied where nothing else of Totum is."""
-    folder = tmp_path_factory.mktemp("checker")
-    shutil.copytree(
-        Path(certificates.__file__).parent,
-        folder / "certificates",
-        ignore=shutil.ignore_patterns("__pycache__"),
-    )
-    return folder
-
 
 def checked_alone(alone: Path, data: Data) -> list[str]:
     """What the checker alone refuses of a file, in a process of its own, which it refuses within
     2 s of CPU and 100 MB."""
-    path = alone / "hostile.json"
-    path.write_text(json.dumps(data, separators=(",", ":")), encoding="utf-8")
-    run = [sys.executable, "-I", "-c", _RUN, str(alone), str(path)]
-    done = subprocess.run(run, capture_output=True, text=True, check=True, timeout=120)
-    found = json.loads(done.stdout)
-    assert found["seconds"] < 2, found
-    assert found["peak"] < 100 * 2**20, found
-    problems: list[str] = found["problems"]
+    problems: list[str] = check_alone(alone, data)["problems"]
     return problems
 
 

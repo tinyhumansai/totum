@@ -8,7 +8,6 @@ second checker, which is given a file that was written and then changed.
 import copy
 import dataclasses
 import json
-import shutil
 from collections.abc import Callable
 from fractions import Fraction
 from pathlib import Path
@@ -799,18 +798,6 @@ def test_a_theorem_that_goes_on_after_its_question_fails_shows_only_its_own_goes
 
 
 # --- Hostile files, each checked by the checker's folder alone, in a process of its own. ------
-
-
-@pytest.fixture(scope="module")
-def alone(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    """The checker's folder, copied where nothing else of Totum is."""
-    folder = tmp_path_factory.mktemp("checker")
-    shutil.copytree(
-        Path(certificates.__file__).parent,
-        folder / "certificates",
-        ignore=shutil.ignore_patterns("__pycache__"),
-    )
-    return folder
 
 
 def _heavy_point(data: Data, terms: int, power: int, value: str) -> Data:

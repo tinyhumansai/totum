@@ -12,9 +12,6 @@ numbers, and its powers at most 1,000.
 
 import json
 import random
-import shutil
-import subprocess
-import sys
 from dataclasses import replace
 from fractions import Fraction
 from pathlib import Path
@@ -22,6 +19,7 @@ from textwrap import dedent
 from typing import Any
 
 import pytest
+from checker_alone import check_alone
 
 from totum import ChemError, certificates
 from totum.certificates import folds, lets, printing, words
@@ -523,58 +521,11 @@ def test_a_motion_finds_the_rate_and_the_start_of_an_unknown_by_its_place() -> N
 # --- Whole files, each checked in a process of its own. ---
 
 
-_RUN = """
-import json, resource, sys, time
-sys.path.insert(0, sys.argv[1])
-import certificates
-began = time.process_time()
-if sys.argv[3] == "file":
-    checked = certificates.check_file(sys.argv[2])
-else:
-    with open(sys.argv[2], encoding="utf-8") as source:
-        checked = certificates.check(json.load(source))
-took = time.process_time() - began
-# Linux keeps the parent's high-water mark in ru_maxrss across fork and exec, so a process
-# started from a large test worker would report the worker's memory. VmHWM is this process's own.
-try:
-    with open("/proc/self/status", encoding="ascii") as status:
-        peak = next(int(line.split()[1]) * 1024 for line in status if line.startswith("VmHWM:"))
-except OSError:
-    peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
-    peak *= 1 if sys.platform == "darwin" else 1024
-words = sum(len(line) for _, shown, _ in checked.resting for lines in shown for line in lines)
-print(json.dumps({"problems": checked.problems, "seconds": took, "peak": peak, "words": words}))
-"""
-"""Check one file with the checker's folder alone, and say what it refused, its CPU time, the most
-memory that the process held, and how long the words of what its theorems show are, of those that
-rest on what is open."""
-
-
-@pytest.fixture(scope="module")
-def alone(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    """The checker's folder, copied where nothing else of Totum is."""
-    folder = tmp_path_factory.mktemp("checker")
-    shutil.copytree(
-        Path(certificates.__file__).parent,
-        folder / "certificates",
-        ignore=shutil.ignore_patterns("__pycache__"),
-    )
-    return folder
-
-
 def checked_alone(alone: Path, data: Data, *, stream: bool) -> tuple[list[str], int]:
     """What the checker alone refuses of a file, and how long the words of what is open are, in a
     process of its own, which takes at most 2 s of CPU and 100 MB."""
-    path = alone / "hostile.json"
-    path.write_text(json.dumps(data, separators=(",", ":")), encoding="utf-8")
-    run = [sys.executable, "-I", "-c", _RUN, str(alone), str(path), "file" if stream else "data"]
-    done = subprocess.run(run, capture_output=True, text=True, check=True, timeout=120)
-    found = json.loads(done.stdout)
-    assert found["seconds"] < 2, found
-    assert found["peak"] < 100 * 2**20, found
-    problems: list[str] = found["problems"]
-    words: int = found["words"]
-    return problems, words
+    found = check_alone(alone, data, how="file" if stream else "data")
+    return found["problems"], found["words"]
 
 
 def ladder_file(depth: int) -> Data:

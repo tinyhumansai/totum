@@ -9,18 +9,16 @@ by the checker's folder alone, in a process of its own, and is refused in its ow
 2 s of CPU and 100 MB.
 """
 
-import json
 import random
-import shutil
-import subprocess
 import sys
-import time
 from fractions import Fraction
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from checker_alone import check_alone
+from reference_time import within_seconds
 
 from totum import certificates, unknown
 from totum.certificates import Tube, check_krawczyk_certificate
@@ -52,54 +50,12 @@ TOO_MANY_BITS = (
     "write smaller numbers, lower powers, or formulas that nest less deep"
 )
 
-_RUN = """
-import json, resource, sys, time
-sys.path.insert(0, sys.argv[1])
-import certificates
-with open(sys.argv[2], encoding="utf-8") as source:
-    data = json.load(source)
-began = time.process_time()
-checked = certificates.check(data)
-took = time.process_time() - began
-# Linux keeps the parent's high-water mark in ru_maxrss across fork and exec, so a process
-# started from a large test worker would report the worker's memory. VmHWM is this process's own.
-try:
-    with open("/proc/self/status", encoding="ascii") as status:
-        peak = next(int(line.split()[1]) * 1024 for line in status if line.startswith("VmHWM:"))
-except OSError:
-    peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
-    peak *= 1 if sys.platform == "darwin" else 1024
-print(json.dumps({"problems": checked.problems, "theorems": len(checked.theorems), "seconds": took,
-                  "peak": peak}))
-"""
-"""Check one file with the checker's folder alone, and say what it refused, how many theorems it
-took, its CPU time, and the most memory that the process held."""
-
-
-@pytest.fixture(scope="module")
-def alone(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    """The checker's folder, copied where nothing else of Totum is."""
-    folder = tmp_path_factory.mktemp("checker")
-    shutil.copytree(
-        Path(certificates.__file__).parent,
-        folder / "certificates",
-        ignore=shutil.ignore_patterns("__pycache__"),
-    )
-    return folder
-
 
 def checked_alone(alone: Path, data: Data) -> tuple[list[str], int]:
     """What the checker alone refuses of a file, and how many theorems it takes, in a process of
     its own, which checks it within 2 s of CPU and 100 MB."""
-    path = alone / "file.json"
-    path.write_text(json.dumps(data, separators=(",", ":")), encoding="utf-8")
-    run = [sys.executable, "-I", "-c", _RUN, str(alone), str(path)]
-    done = subprocess.run(run, capture_output=True, text=True, check=True, timeout=120)
-    found = json.loads(done.stdout)
-    assert found["seconds"] < 2, found
-    assert found["peak"] < 100 * 2**20, found
-    problems: list[str] = found["problems"]
-    return problems, found["theorems"]
+    found = check_alone(alone, data)
+    return found["problems"], found["theorems"]
 
 
 def refusal(call: Any, *arguments: Any) -> str:
@@ -155,10 +111,9 @@ def test_a_number_may_have_131072_bits_in_its_top_and_its_bottom() -> None:
 def test_a_power_too_large_to_make_is_refused_before_it_is_made() -> None:
     """3^100000000 took over a minute. Its parts have at least p (k - 1) + 1 bits (ADR 98), so it is
     refused before any of it is made."""
-    began = time.process_time()
-    assert refusal(_exact_power, Fraction(3), 100_000_000) == TOO_MANY_BITS
-    assert refusal(_exact_power, Fraction(1, 3), -100_000_000) == TOO_MANY_BITS
-    assert time.process_time() - began < 0.1
+    with within_seconds(0.1):
+        assert refusal(_exact_power, Fraction(3), 100_000_000) == TOO_MANY_BITS
+        assert refusal(_exact_power, Fraction(1, 3), -100_000_000) == TOO_MANY_BITS
 
 
 def test_a_power_that_the_estimate_lets_through_is_asked_again_once_it_is_made() -> None:
@@ -192,11 +147,10 @@ def test_a_power_without_a_cap_of_its_own_is_still_asked_by_its_size() -> None:
 def test_the_witness_of_a_very_high_power_is_refused_at_once(power: int) -> None:
     """At x = 3, x^4000000 took 2 s to work out at the witness, and x^100000000 over a minute."""
     claim: Claim = (">=", {((0, power),): Fraction(1)})
-    began = time.process_time()
-    assert refusal(_check_witness, [Atom("unknown", "x")], [claim], {0: Fraction(3)}) == (
-        TOO_MANY_BITS
-    )
-    assert time.process_time() - began < 0.1
+    with within_seconds(0.1):
+        assert refusal(_check_witness, [Atom("unknown", "x")], [claim], {0: Fraction(3)}) == (
+            TOO_MANY_BITS
+        )
 
 
 def test_a_power_at_a_witness_of_many_digits_is_refused_before_it_is_made(alone: Path) -> None:
