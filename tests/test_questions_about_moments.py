@@ -356,18 +356,6 @@ def test_a_forged_no_of_moments_one_after_another_is_refused(
 # --- A hostile file, checked by the checker's folder alone, in a process of its own. ------------
 
 
-@pytest.fixture(scope="module")
-def alone(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    """The checker's folder, copied where nothing else of Totum is."""
-    folder = tmp_path_factory.mktemp("checker")
-    shutil.copytree(
-        Path(certificates.__file__).parent,
-        folder / "certificates",
-        ignore=shutil.ignore_patterns("__pycache__"),
-    )
-    return folder
-
-
 def test_a_question_of_moments_one_after_another_is_refused_within_its_allowance(
     alone: Path, chains: Data
 ) -> None:

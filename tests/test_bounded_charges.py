@@ -785,54 +785,13 @@ def test_a_sum_of_products_passes_over_zeros_and_is_the_same_sum() -> None:
 # --- Files that ask too much, each checked by the checker's folder alone, in a process of its own.
 
 
-@pytest.fixture(scope="module")
-def alone(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    """The checker's folder, copied where nothing else of Totum is."""
-    folder = tmp_path_factory.mktemp("checker")
-    shutil.copytree(
-        Path(certificates.__file__).parent,
-        folder / "certificates",
-        ignore=shutil.ignore_patterns("__pycache__"),
-    )
-    return folder
-
-
-_CERTIFICATE = """
-import json, resource, sys, time
-sys.path.insert(0, sys.argv[1])
-import certificates
-with open(sys.argv[2], encoding="utf-8") as source:
-    data = json.load(source)
-began = time.process_time()
-taken = getattr(certificates, sys.argv[3])(data)
-took = time.process_time() - began
-# Linux keeps the parent's high-water mark in ru_maxrss across fork and exec, so a process
-# started from a large test worker would report the worker's memory. VmHWM is this process's own.
-try:
-    with open("/proc/self/status", encoding="ascii") as status:
-        peak = next(int(line.split()[1]) * 1024 for line in status if line.startswith("VmHWM:"))
-except OSError:
-    peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
-    peak *= 1 if sys.platform == "darwin" else 1024
-print(json.dumps({"taken": taken, "seconds": took, "peak": peak}))
-"""
-"""Check one certificate with a public check of the checker's folder alone, with no budget open:
-say whether it took it, its CPU time, and the most memory that the process held."""
-
-
 def certificate_alone(
     alone: Path, check: str, data: Any, *, seconds: float = 2, megabytes: int = 100
 ) -> bool:
     """Whether the public check `check` of the checker alone takes a certificate, in a process of
     its own, which must do it within `seconds` of CPU and `megabytes`."""
-    path = alone / "certificate.json"
-    path.write_text(json.dumps(data, separators=(",", ":")), encoding="utf-8")
-    run = [sys.executable, "-I", "-c", _CERTIFICATE, str(alone), str(path), check]
-    done = subprocess.run(run, capture_output=True, text=True, check=True, timeout=300)
-    found = json.loads(done.stdout)
-    assert found["seconds"] < seconds, found
-    assert found["peak"] < megabytes * 2**20, found
-    taken: bool = found["taken"]
+    how = f"public {check}"
+    taken: bool = check_alone(alone, data, seconds=seconds, megabytes=megabytes, how=how)["taken"]
     return taken
 
 

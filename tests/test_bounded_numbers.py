@@ -52,54 +52,11 @@ TOO_MANY_BITS = (
     "write smaller numbers, lower powers, or formulas that nest less deep"
 )
 
-_RUN = """
-import json, resource, sys, time
-sys.path.insert(0, sys.argv[1])
-import certificates
-with open(sys.argv[2], encoding="utf-8") as source:
-    data = json.load(source)
-began = time.process_time()
-checked = certificates.check(data)
-took = time.process_time() - began
-# Linux keeps the parent's high-water mark in ru_maxrss across fork and exec, so a process
-# started from a large test worker would report the worker's memory. VmHWM is this process's own.
-try:
-    with open("/proc/self/status", encoding="ascii") as status:
-        peak = next(int(line.split()[1]) * 1024 for line in status if line.startswith("VmHWM:"))
-except OSError:
-    peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
-    peak *= 1 if sys.platform == "darwin" else 1024
-print(json.dumps({"problems": checked.problems, "theorems": len(checked.theorems), "seconds": took,
-                  "peak": peak}))
-"""
-"""Check one file with the checker's folder alone, and say what it refused, how many theorems it
-took, its CPU time, and the most memory that the process held."""
-
-
-@pytest.fixture(scope="module")
-def alone(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    """The checker's folder, copied where nothing else of Totum is."""
-    folder = tmp_path_factory.mktemp("checker")
-    shutil.copytree(
-        Path(certificates.__file__).parent,
-        folder / "certificates",
-        ignore=shutil.ignore_patterns("__pycache__"),
-    )
-    return folder
-
-
 def checked_alone(alone: Path, data: Data) -> tuple[list[str], int]:
     """What the checker alone refuses of a file, and how many theorems it takes, in a process of
     its own, which checks it within 2 s of CPU and 100 MB."""
-    path = alone / "file.json"
-    path.write_text(json.dumps(data, separators=(",", ":")), encoding="utf-8")
-    run = [sys.executable, "-I", "-c", _RUN, str(alone), str(path)]
-    done = subprocess.run(run, capture_output=True, text=True, check=True, timeout=120)
-    found = json.loads(done.stdout)
-    assert found["seconds"] < 2, found
-    assert found["peak"] < 100 * 2**20, found
-    problems: list[str] = found["problems"]
-    return problems, found["theorems"]
+    found = check_alone(alone, data)
+    return found["problems"], found["theorems"]
 
 
 def refusal(call: Any, *arguments: Any) -> str:

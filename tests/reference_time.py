@@ -17,7 +17,7 @@ from contextlib import contextmanager
 from fractions import Fraction
 from time import process_time
 
-REFERENCE = 0.0
+REFERENCE = 0.023
 """The CPU seconds that `_arithmetic` takes on the reference machine, an AMD EPYC 9455 with CPython
 3.14 and little else to do. Most limits were measured there, or on a laptop of about its speed."""
 

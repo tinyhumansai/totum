@@ -917,18 +917,6 @@ def test_a_key_holds_what_is_so_up_to_a_moment(back: Data) -> None:
 # --- Hostile files, each checked by the checker's folder alone, in a process of its own. ------
 
 
-@pytest.fixture(scope="module")
-def alone(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    """The checker's folder, copied where nothing else of Totum is."""
-    folder = tmp_path_factory.mktemp("checker")
-    shutil.copytree(
-        Path(certificates.__file__).parent,
-        folder / "certificates",
-        ignore=shutil.ignore_patterns("__pycache__"),
-    )
-    return folder
-
-
 def _with_a_root(statement: Data, count: int) -> tuple[int, int, list[Any]]:
     """Fixed unknowns q0 ... and uu added, and r, the root of p, the sum of `count` squares of the
     q. Gives r, uu and p, as the file writes them."""

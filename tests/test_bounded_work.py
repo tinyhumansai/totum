@@ -607,46 +607,6 @@ def test_a_statement_over_the_cap_on_exact_numbers_leaves_the_others_checked_as_
 
 # --- Hostile files, each checked by the checker's folder alone, in a process of its own. ------
 
-_ALONE = """
-import gzip, json, resource, sys, time
-sys.path.insert(0, sys.argv[1])
-import certificates
-began = time.process_time()
-if sys.argv[3].split()[0] == "data":
-    most = int(sys.argv[3].split()[1]) if " " in sys.argv[3] else None
-    with open(sys.argv[2], encoding="utf-8") as source:
-        checked = certificates.check(json.load(source), most_work=most)
-else:
-    most = None if sys.argv[3] == "file" else int(sys.argv[3])
-    checked = certificates.check_file(sys.argv[2], most_work=most)
-took = time.process_time() - began
-# Linux keeps the parent's high-water mark in ru_maxrss across fork and exec, so a process
-# started from a large test worker would report the worker's memory. VmHWM is this process's own.
-try:
-    with open("/proc/self/status", encoding="ascii") as status:
-        peak = next(int(line.split()[1]) * 1024 for line in status if line.startswith("VmHWM:"))
-except OSError:
-    peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
-    peak *= 1 if sys.platform == "darwin" else 1024
-print(json.dumps({"problems": checked.problems, "theorems": len(checked.theorems),
-                  "resting": len(checked.resting), "seconds": took, "peak": peak}))
-"""
-"""Check one file with the checker's folder alone, and say what it refused, how many theorems it
-took and how many rest on what is open, its CPU time, and the most memory that the process held."""
-
-
-@pytest.fixture(scope="module")
-def alone(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    """The checker's folder, copied where nothing else of Totum is."""
-    folder = tmp_path_factory.mktemp("checker")
-    shutil.copytree(
-        Path(certificates.__file__).parent,
-        folder / "certificates",
-        ignore=shutil.ignore_patterns("__pycache__"),
-    )
-    return folder
-
-
 def checked_alone(
     alone: Path, data: Any, *, seconds: float = 2, megabytes: int = 150, how: str = "data"
 ) -> tuple[list[str], int, int]:
@@ -655,16 +615,7 @@ def checked_alone(
     "data" for `check`, "data N" for `check` with `most_work` N, "file" for `check_file`, or a
     number for `check_file` with that `most_work`; a gzip file is written for `check_file` if
     `data` is bytes."""
-    path = alone / ("hostile.json.gz" if isinstance(data, bytes) else "hostile.json")
-    if isinstance(data, bytes):
-        path.write_bytes(data)
-    else:
-        path.write_text(json.dumps(data, separators=(",", ":")), encoding="utf-8")
-    run = [sys.executable, "-I", "-c", _ALONE, str(alone), str(path), how]
-    done = subprocess.run(run, capture_output=True, text=True, check=True, timeout=300)
-    found = json.loads(done.stdout)
-    assert found["seconds"] < seconds, found
-    assert found["peak"] < megabytes * 2**20, found
+    found = check_alone(alone, data, seconds=seconds, megabytes=megabytes, how=how)
     return found["problems"], found["theorems"], found["resting"]
 
 

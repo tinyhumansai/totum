@@ -809,18 +809,6 @@ def test_a_claim_that_divides_is_not_taken_for_the_closed_set() -> None:
 # --- Hostile files, each checked by the checker's folder alone, in a process of its own. ---
 
 
-@pytest.fixture(scope="module")
-def alone(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    """The checker's folder, copied where nothing else of Totum is."""
-    folder = tmp_path_factory.mktemp("checker")
-    shutil.copytree(
-        Path(certificates.__file__).parent,
-        folder / "certificates",
-        ignore=shutil.ignore_patterns("__pycache__"),
-    )
-    return folder
-
-
 def chained(depth: int) -> Data:
     """A file whose one definition has the rate c for x, where c is one over 1 plus the one before
     and its square, `depth` times, from x. Its claim is of x' = 1 / x, whose rate this replaced."""
