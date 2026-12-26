@@ -16,6 +16,7 @@ from textwrap import dedent
 from typing import Any
 
 import pytest
+from reference_time import within_seconds
 
 from totum import certificates
 from totum.certificates import rules_methods, witnesses
@@ -2193,19 +2194,15 @@ def mended(low: int, high: int) -> dict[Any, Fraction]:
 )
 def test_a_hostile_radicand_is_refused_quickly(radicand: dict[Any, Fraction]) -> None:
     """The work is bounded by the size of what is written: at 2e1d5175 the 52-term one cost 22 s."""
-    import time
-
     from totum.certificates.polynomials import _square_root
 
-    start = time.perf_counter()
-    assert _square_root(radicand) is None
-    assert time.perf_counter() - start < 1
+    with within_seconds(1):
+        assert _square_root(radicand) is None
 
 
 def test_a_forged_split_on_a_hostile_root_is_refused_in_well_under_a_second(ball: Data) -> None:
     """`either`'s claim as the root of the 52-term radicand: 23.9 s before the fix, now refused
     at once."""
-    import time
 
     def change(statement: Data, data: Data) -> None:
         atoms, p = statement["atoms"], atom(statement, "p")
@@ -2221,9 +2218,8 @@ def test_a_forged_split_on_a_hostile_root_is_refused_in_well_under_a_second(ball
             "sides": [0, 0],
         }
 
-    start = time.perf_counter()
-    assert forged(ball, GOES, change) == "the claim may have no value at some moment"
-    assert time.perf_counter() - start < 1
+    with within_seconds(1):
+        assert forged(ball, GOES, change) == "the claim may have no value at some moment"
 
 
 INTEGRAL = """
@@ -2463,8 +2459,6 @@ def test_each_root_of_a_dag_of_roots_of_squares_is_read_once(
 
 def test_a_dag_of_waves_has_a_value_at_once() -> None:
     """sin and cos of the sum of the two before them, 60 levels deep: each wave once, not 2^60."""
-    import time
-
     from totum.certificates.atoms import Atom
     from totum.certificates.formulas import _has_a_value
 
@@ -2473,9 +2467,8 @@ def test_a_dag_of_waves_has_a_value_at_once() -> None:
         n = len(atoms)
         angle = poly((1, {n - 2: 1}), (1, {n - 1: 1}))
         atoms += [Atom("sin", of=angle), Atom("cos", of=angle)]
-    start = time.perf_counter()
-    assert _has_a_value(atoms, len(atoms) - 1)
-    assert time.perf_counter() - start < 1
+    with within_seconds(1):
+        assert _has_a_value(atoms, len(atoms) - 1)
 
 
 def test_a_long_chain_of_waves_has_a_value_with_no_call_in_a_call() -> None:
@@ -2565,13 +2558,10 @@ def same_for_all_over_a_dag_of_roots(depth: int) -> Data:
 def test_rule_two_asks_each_root_of_a_dag_once() -> None:
     """24 levels, 4.5 KB: each root is read once for the statement, and one over C is refused at
     once. With each root read again for each way down to it, 16 levels took 12 s."""
-    import time
-
-    start = time.perf_counter()
-    assert certificates.check(same_for_all_over_a_dag_of_roots(24)).problems == [
-        f"it: {CHOSEN_INSIDE}"
-    ]
-    assert time.perf_counter() - start < 2
+    with within_seconds(2):
+        assert certificates.check(same_for_all_over_a_dag_of_roots(24)).problems == [
+            f"it: {CHOSEN_INSIDE}"
+        ]
 
 
 def test_rule_two_reads_each_root_of_a_dag_once_in_the_whole_check(
@@ -2579,8 +2569,6 @@ def test_rule_two_reads_each_root_of_a_dag_once_in_the_whole_check(
 ) -> None:
     """The file of the test above: the whole check, the statement inside too, reads each of the
     47 roots below the top as a square once, and refuses one over C in under a second."""
-    import time
-
     from totum.certificates import formulas
     from totum.certificates.polynomials import _square_root
 
@@ -2591,11 +2579,10 @@ def test_rule_two_reads_each_root_of_a_dag_once_in_the_whole_check(
         return _square_root(of, spend)
 
     monkeypatch.setattr(formulas, "_square_root", counted)
-    began = time.perf_counter()
-    assert certificates.check(same_for_all_over_a_dag_of_roots(24)).problems == [
-        f"it: {CHOSEN_INSIDE}"
-    ]
-    assert time.perf_counter() - began < 1
+    with within_seconds(1):
+        assert certificates.check(same_for_all_over_a_dag_of_roots(24)).problems == [
+            f"it: {CHOSEN_INSIDE}"
+        ]
     assert len(asked) == 2 * 24 - 1
 
 

@@ -8,7 +8,6 @@ that was written and then changed, with the helpers of `test_questions_about_mot
 """
 
 import copy
-import shutil
 from collections.abc import Callable
 from fractions import Fraction
 from pathlib import Path

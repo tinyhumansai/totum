@@ -7,15 +7,13 @@ written and then changed.
 
 import copy
 import json
-import shutil
-import subprocess
-import sys
 from collections.abc import Callable
 from pathlib import Path
 from textwrap import dedent
 from typing import Any
 
 import pytest
+from checker_alone import check_alone
 
 from totum import certificates
 from totum.checking.checker import Result, check
@@ -493,6 +491,7 @@ def test_a_when_that_a_choice_may_leave_with_no_value_is_refused(
 
 
 # --- A hostile proof of `so`, in a process of its own. ---
+
 
 def checked_alone(alone: Path, data: Data) -> list[str]:
     """What the checker alone refuses of a file, in a process of its own, which it refuses within

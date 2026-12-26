@@ -14,7 +14,6 @@ import random
 import subprocess
 import sys
 import threading
-import time
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import replace
@@ -24,6 +23,7 @@ from typing import Any
 
 import pytest
 from conftest import add_normalized_construction
+from reference_time import within_seconds
 
 from totum import certificates
 from totum.certificates import follows, shapes
@@ -539,7 +539,7 @@ def test_claims_over_waves_that_share_their_angles_are_compared_at_once() -> Non
     the nested tuples of 60 levels of waves that share their angles went down every path."""
     atoms, other = _read_atoms(waves_that_share(60)), _read_atoms(waves_that_share(60))
     claims: list[Claim] = [(">=", {((n, 1),): Fraction(1)}) for n in range(len(atoms))]
-    with in_cpu_seconds(1):
+    with within_seconds(1):
         assert set(_claim_keys(_Keys(atoms), claims)) == set(_claim_keys(_Keys(other), claims))
 
 
@@ -852,13 +852,6 @@ print(found)
 # --- Hostile files: what took minutes. ---
 
 
-@contextmanager
-def in_cpu_seconds(most: float) -> Iterator[None]:
-    began = time.process_time()
-    yield
-    assert time.process_time() - began < most
-
-
 def chain_of_sines(depth: int) -> list[Atom]:
     """sin(a + a^2) of the one before, `depth` times: each names the last in two terms."""
     atoms = [Atom("unknown", name="x")]
@@ -871,7 +864,7 @@ def chain_of_sines(depth: int) -> list[Atom]:
 def test_the_shape_of_a_chain_that_doubles_its_paths_is_worked_out_at_once() -> None:
     """With nothing kept and each part sorted by its text, 20 such atoms took 122 s, twice as long
     for each more; 2,000 now take a moment."""
-    with in_cpu_seconds(2):
+    with within_seconds(2):
         for depth in (20, 2000):
             atoms, top = chain_of_sines(depth), one_atom(depth)
             first, second = (follows._shape(atoms, top, {0: ("u", k)}) for k in (0, 1))
@@ -938,7 +931,7 @@ def test_the_key_of_a_definition_made_of_a_chain_is_worked_out_at_once() -> None
     1 KB, a budget sized by the statement would allow it 47 s. Its key, padded or not, and one of a
     chain of 400, now take a moment. (The rest of that file's time is the derivatives of its rates,
     which a budget bounds, and not the key.)"""
-    with in_cpu_seconds(2):
+    with within_seconds(2):
         for depth, padding in ((17, 0), (17, 30), (400, 0)):
             atoms, d = read_definition(defined_by_a_chain(depth, padding=padding))
             assert _key(atoms, d) == _key(read_definition(defined_by_a_chain(depth))[0], d)
@@ -971,7 +964,7 @@ def test_the_work_of_the_key_of_a_chain_grows_by_the_same_for_each_level(
 def test_a_definition_whose_start_is_a_chain_is_read_and_checked_at_once() -> None:
     """The same chain in the start, which no derivative goes through: the whole file, padded, is
     read and refused for its empty proof at once. It took 3.8 s with 14 levels."""
-    with in_cpu_seconds(2):
+    with within_seconds(2):
         checked = certificates.check(defined_by_a_chain(60, "start", padding=30))
     assert checked.problems == ["t: a proof has no steps"]
 
@@ -1019,7 +1012,7 @@ def test_waves_that_share_their_angles_stand_for_themselves_at_once() -> None:
     data = add_normalized_construction(
         {"format": 2, "theorems": theorems, "statements": statements}
     )
-    with in_cpu_seconds(2):
+    with within_seconds(2):
         checked = certificates.check(copy.deepcopy(data))
     assert not checked.problems
     entries[5] = [["1", [[6, 1]]]]

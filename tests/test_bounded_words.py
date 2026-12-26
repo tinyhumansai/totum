@@ -12,9 +12,6 @@ numbers, and its powers at most 1,000.
 
 import json
 import random
-import shutil
-import subprocess
-import sys
 from dataclasses import replace
 from fractions import Fraction
 from pathlib import Path
@@ -22,6 +19,7 @@ from textwrap import dedent
 from typing import Any
 
 import pytest
+from checker_alone import check_alone
 
 from totum import ChemError, certificates
 from totum.certificates import folds, lets, printing, words

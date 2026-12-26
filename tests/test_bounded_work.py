@@ -11,8 +11,6 @@ import gc
 import gzip
 import json
 import random
-import shutil
-import subprocess
 import sys
 import threading
 import weakref
@@ -22,6 +20,7 @@ from textwrap import dedent
 from typing import Any
 
 import pytest
+from checker_alone import check_alone
 
 from totum import certificates
 from totum.certificates import Tube, driver, read, report, stream, work
@@ -606,6 +605,7 @@ def test_a_statement_over_the_cap_on_exact_numbers_leaves_the_others_checked_as_
 
 
 # --- Hostile files, each checked by the checker's folder alone, in a process of its own. ------
+
 
 def checked_alone(
     alone: Path, data: Any, *, seconds: float = 2, megabytes: int = 150, how: str = "data"

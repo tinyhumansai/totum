@@ -9,10 +9,6 @@ calls with no budget open do what they did before.
 
 import json
 import random
-import shutil
-import subprocess
-import sys
-import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from fractions import Fraction
@@ -20,7 +16,9 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from checker_alone import check_alone
 from conftest import add_normalized_construction
+from reference_time import within_seconds
 from test_bounded_work import _chain_lasts, _file, checked_alone, proved, written
 
 from totum import certificates
@@ -310,9 +308,8 @@ def test_the_states_that_reach_a_target_are_found_by_one_search_back() -> None:
         "targets": [line - 1],
         "values": ["1"] * line,
     }
-    began = time.process_time()
-    assert check_markov_certificate(data)
-    assert time.process_time() - began < 3
+    with within_seconds(3):
+        assert check_markov_certificate(data)
 
 
 _CERTIFICATES = [
@@ -1183,12 +1180,11 @@ def test_a_wave_that_a_definition_makes_of_more_than_1000_times_an_angle_is_refu
     refused past 1,000 times, in words that say what to write instead, and made at 50 times."""
     a: Polynomial = {((0, 1),): Fraction(1)}
     here = [Atom("unknown", "a"), Atom("sin", of=a), Atom("cos", of=a)]
-    began = time.process_time()
-    for times in (1001, 2000, 10**9):
-        with pytest.raises(Refused) as refused:
-            _again(here, "sin", {((0, 1),): Fraction(times)})
-        assert str(refused.value) == _TOO_MANY_TIMES
-    assert time.process_time() - began < 0.5
+    with within_seconds(0.5):
+        for times in (1001, 2000, 10**9):
+            with pytest.raises(Refused) as refused:
+                _again(here, "sin", {((0, 1),): Fraction(times)})
+            assert str(refused.value) == _TOO_MANY_TIMES
     fifty = _again(here, "sin", {((0, 1),): Fraction(50)})
     assert fifty and all(atom in (1, 2) for monomial in fifty for atom, _ in monomial)
 

@@ -12,8 +12,6 @@ folder alone, in a process of its own, and is refused in its own words within 2 
 import inspect
 import json
 import random
-import shutil
-import subprocess
 import sys
 from collections.abc import Callable
 from fractions import Fraction
@@ -21,6 +19,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from checker_alone import check_alone
 
 from totum import certificates
 from totum.certificates import check_linear_program_certificate, check_spectral_certificate
@@ -41,6 +40,7 @@ ORDER = "a field has order at most 32"
 DEEP_ATOMS = "atoms nest at most 4,096 deep"
 DEEP = "a statement nests at most 200 levels deep"
 NAME = "a name has at most 1,000 characters"
+
 
 def refusal(
     call: Callable[..., object], *arguments: Any, kind: type[Exception] = Refused, **keywords: Any

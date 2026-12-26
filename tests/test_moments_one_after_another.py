@@ -9,7 +9,6 @@ import copy
 import dataclasses
 import json
 import re
-import shutil
 from collections.abc import Callable
 from fractions import Fraction
 from pathlib import Path

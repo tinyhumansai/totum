@@ -8,7 +8,6 @@ second checker, which is given a file that was written and then changed.
 import copy
 import dataclasses
 import json
-import shutil
 from collections.abc import Callable
 from fractions import Fraction
 from pathlib import Path

@@ -1,15 +1,14 @@
 """Motions that define numbers, with rates that divide: how they are built, and what is checked."""
 
 import json
-import shutil
 from collections.abc import Callable
 from pathlib import Path
 from textwrap import dedent
-from time import process_time
 from typing import Any
 
 import pytest
 from conftest import add_normalized_construction
+from reference_time import within_seconds
 from test_bounded_work import checked_alone
 
 from totum import certificates
@@ -654,9 +653,8 @@ def test_a_long_search_is_not_made_for_a_sign_that_was_given() -> None:
     program = program.replace("m.rises(), ", "").replace("1 - s == 0, ", "")
     program = program.replace("lasts_for(1,", "lasts_for(2,").replace("x1 + 2)", "x1 + 3)")
     program = program.replace("show(1 - m.end(s)(exp(b) / 2) == 0", "show(m.end(s)(exp(b) / 2) > 0")
-    before = process_time()
-    assert problems(written(program)) == []
-    assert process_time() - before < 10
+    with within_seconds(10):
+        assert problems(written(program)) == []
 
 
 def test_what_a_cited_theorem_is_given_is_shown_at_the_arguments_where_it_divides() -> None:

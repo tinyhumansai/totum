@@ -3,6 +3,7 @@
 import copy
 import json
 import os
+import shutil
 import sys
 from collections import defaultdict
 from collections.abc import Iterator
@@ -14,7 +15,7 @@ import pytest
 from library_observations import Called, Observations, Tried
 from library_partitions import PROFILE, library_partitions
 
-from totum import Law, Reduction
+from totum import Law, Reduction, certificates
 from totum.checking import library
 from totum.checking.checker import Result, check_file
 
@@ -23,6 +24,19 @@ from totum.checking.checker import Result, check_file
 def forget_collection_checks() -> None:
     """Start with a fresh library after collection-time uses."""
     library.forget()
+
+
+@pytest.fixture(scope="module")
+def alone(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """The folder of the second checker, copied where nothing else of Totum is, for
+    `checker_alone.check_alone`."""
+    folder = tmp_path_factory.mktemp("checker")
+    shutil.copytree(
+        Path(certificates.__file__).parent,
+        folder / "certificates",
+        ignore=shutil.ignore_patterns("__pycache__"),
+    )
+    return folder
 
 
 @pytest.fixture

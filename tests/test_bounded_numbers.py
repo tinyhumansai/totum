@@ -9,18 +9,16 @@ by the checker's folder alone, in a process of its own, and is refused in its ow
 2 s of CPU and 100 MB.
 """
 
-import json
 import random
-import shutil
-import subprocess
 import sys
-import time
 from fractions import Fraction
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from checker_alone import check_alone
+from reference_time import within_seconds
 
 from totum import certificates, unknown
 from totum.certificates import Tube, check_krawczyk_certificate
@@ -51,6 +49,7 @@ TOO_MANY_BITS = (
     "an exact bound would need more than 131,072 bits; "
     "write smaller numbers, lower powers, or formulas that nest less deep"
 )
+
 
 def checked_alone(alone: Path, data: Data) -> tuple[list[str], int]:
     """What the checker alone refuses of a file, and how many theorems it takes, in a process of
@@ -112,10 +111,9 @@ def test_a_number_may_have_131072_bits_in_its_top_and_its_bottom() -> None:
 def test_a_power_too_large_to_make_is_refused_before_it_is_made() -> None:
     """3^100000000 took over a minute. Its parts have at least p (k - 1) + 1 bits (ADR 98), so it is
     refused before any of it is made."""
-    began = time.process_time()
-    assert refusal(_exact_power, Fraction(3), 100_000_000) == TOO_MANY_BITS
-    assert refusal(_exact_power, Fraction(1, 3), -100_000_000) == TOO_MANY_BITS
-    assert time.process_time() - began < 0.1
+    with within_seconds(0.1):
+        assert refusal(_exact_power, Fraction(3), 100_000_000) == TOO_MANY_BITS
+        assert refusal(_exact_power, Fraction(1, 3), -100_000_000) == TOO_MANY_BITS
 
 
 def test_a_power_that_the_estimate_lets_through_is_asked_again_once_it_is_made() -> None:
@@ -149,11 +147,10 @@ def test_a_power_without_a_cap_of_its_own_is_still_asked_by_its_size() -> None:
 def test_the_witness_of_a_very_high_power_is_refused_at_once(power: int) -> None:
     """At x = 3, x^4000000 took 2 s to work out at the witness, and x^100000000 over a minute."""
     claim: Claim = (">=", {((0, power),): Fraction(1)})
-    began = time.process_time()
-    assert refusal(_check_witness, [Atom("unknown", "x")], [claim], {0: Fraction(3)}) == (
-        TOO_MANY_BITS
-    )
-    assert time.process_time() - began < 0.1
+    with within_seconds(0.1):
+        assert refusal(_check_witness, [Atom("unknown", "x")], [claim], {0: Fraction(3)}) == (
+            TOO_MANY_BITS
+        )
 
 
 def test_a_power_at_a_witness_of_many_digits_is_refused_before_it_is_made(alone: Path) -> None:
