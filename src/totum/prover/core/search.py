@@ -1458,11 +1458,57 @@ def _signed(a: Polynomial) -> NotZero | None:
             [fact] = claim.facts()
             sign = 1 if claim.of.top == a else -1
             return NotZero(a, sign, Sum(fact.of, True, [(Fraction(1), (fact,), ())]))
+    root = _root_alone(a)
+    above = None if root is None else _root_above(a, root)
+    if above is not None:
+        return NotZero(a, 1, above)
     by = _shown(a, True)
     if by:
         return NotZero(a, 1, by)
     by = _shown(negative, True)
     return NotZero(a, -1, by) if by else None
+
+
+def _root_alone(a: Polynomial) -> _Name | None:
+    """The root that the polynomial is, once, with nothing else: `sqrt(x)`, not `2 sqrt(x)`."""
+    if len(a) != 1:
+        return None
+    [(monomial, number)] = a.items()
+    if number != 1 or len(monomial) != 1 or monomial[0][1] != 1:
+        return None
+    name = _names[monomial[0][0]]
+    return name if name.square is not None else None
+
+
+def _root_above(a: Polynomial, root: _Name) -> Sum | None:
+    """That a root r of R is above zero, if R is shown to be: suppose r is not, so - r >= 0; with
+    r >= 0, r times - r is - R >= 0, and with R > 0 that adds up to 0 > 0.
+
+    The general search finds that proof only in its last and widest round, as no written-out
+    polynomial has r^2 in it, and there it is one product among hundreds, which often do not all
+    fit: so it failed for seconds where R > 0 was given word for word. The sign of R is asked as
+    any sign is (`_sign`), so that inside a definition a search that found none is not made again.
+    """
+    assert root.square is not None
+    found: list[NotZero | None] = []
+
+    def search(square: Polynomial) -> int:
+        found.append(_signed(square))
+        return found[0].sign if found[0] else 0
+
+    if _remembered("sign", root.square, search) <= 0:
+        return None
+    # A kept answer has no proof with it (`signs.py`), so the search that found it is made again.
+    inner = found[0] if found else _signed(root.square)
+    if inner is None or not isinstance(inner.by, Sum):
+        return None
+    radicand = _Fact(inner.by.goal, True, inner.by)
+    sign = _Fact(a, False, FromName(root, "sign"))
+    against = _Fact(add({}, a, -1), False)
+    parts: list[_Part] = [(Fraction(1), (sign, against), ()), (Fraction(1), (radicand,), ())]
+    if not _adds_up({}, True, parts, [sign, against, radicand]):
+        return None
+    return Sum(a, True, parts, against)
 
 
 def _is_not_zero(a: Polynomial) -> bool:

@@ -51,7 +51,7 @@ where it imports. A folder's `__init__.py` has its own table and a longer accoun
 | `core/constructors.py` | `unknown`, `unknown_like`, `measured_unknown` |
 | `core/waves.py` | sines, cosines, and the functions that are known by name |
 | `core/cases.py` | single cases that meet what is given, to see that a claim can fail |
-| `core/search.py` | the fact database and the search for proofs of `N > 0` |
+| `core/search.py` | the fact database and the search for proofs of `N > 0`; the sign of a root, from that of what it is the root of |
 | `core/signs.py` | what each search for a sign answered while a definition is built, so that each is made once |
 | `core/substitution.py` | formulas put in for unknowns |
 | `core/domains.py` | where a formula has a value |
