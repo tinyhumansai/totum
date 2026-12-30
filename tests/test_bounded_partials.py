@@ -197,8 +197,10 @@ def test_a_bound_is_refused_in_what_is_given() -> None:
 
 
 def test_a_bound_is_refused_in_what_a_motion_says() -> None:
-    assert refused(
-        """
+    """By name, in the second checker's words (review R1), before its rate is asked."""
+    assert (
+        refused(
+            """
         SMALL = everywhere([F(y) ** 2 <= 1], at=[y], example=[(F, 0)])
 
         @theorem
@@ -210,7 +212,9 @@ def test_a_bound_is_refused_in_what_a_motion_says() -> None:
                     never_falls=[partials_at_most(x**2 + v**2, of=[x], orders=(0, 1), bound=9)],
                 )
         """
-    ).startswith("a bound on partial derivatives has no rate")
+        )
+        == _NOWHERE_BUT
+    )
 
 
 def test_a_template_with_e_of_a_slot_is_refused_at_every_point() -> None:
@@ -1060,10 +1064,10 @@ def test_all_partials_asks_each_partial_and_each_member_to_have_a_value() -> Non
             _all_partials(run, ["all_partials", 4, number(5)])
 
 
-def test_a_bound_is_not_claimed_of_a_chosen_field() -> None:
-    """In `same_for_all`, a bound of a chosen field claimed at every point is not done (M36). The
-    prover refuses it first, so a claimed premise of a file is changed by hand: |U(y)| <= 1 for
-    the chosen U, by the template U(ys)."""
+def bound_claimed_of_a_chosen_field() -> Data:
+    """A file of `same_for_all` whose claimed premise is changed by hand into |U(y)| <= 1 for the
+    chosen U, by the template U(ys). It is false: the witness is k q^2/2 + q^4 and the band
+    |y| < 1, with only k > 0 given, so at k = 10, y = 0.9 U is above 1 (M36, review J-S1)."""
     from test_maps_known_to_exist import SHOWN
 
     result = check("from totum import *\n" + SHOWN, "band.totum.py")
@@ -1080,9 +1084,30 @@ def test_a_bound_is_not_claimed_of_a_chosen_field() -> None:
     atoms += [{"name": "ys"}, jet, bound_template(len(atoms), len(atoms) + 1, at_y)]
     [claimed] = [one for one in statement["inner"]["everywhere"] if one["at"] == [at_y]]
     claimed["claims"] = [[">=", [term(1), term(-1, (len(atoms) - 1, 1))]]]
-    assert why(data).endswith(
-        "a bound on partial derivatives is not claimed of what same_for_all chooses, so far"
+    return data
+
+
+def test_a_bound_claimed_of_a_chosen_field_needs_a_proof_for_each_partial() -> None:
+    """M36, (a) of review J-S1: changed since ADR 159, which shows a bound claimed of a chosen
+    field from its witness. The file's proof of the claim is still a list of steps, which a bound
+    no longer takes: it needs a proof for each partial derivative of the witness."""
+    assert why(bound_claimed_of_a_chosen_field()).endswith(
+        "a bound that is claimed of a chosen field needs a proof for each partial derivative of "
+        "its witness in its range"
     )
+
+
+def test_a_false_bound_claimed_of_a_chosen_field_is_refused() -> None:
+    """M36, (b) of review J-S1: a proof list of the right count for the two goals, 1 - W(y) >= 0
+    and 1 + W(y) >= 0, whose first proof does not end at the first goal, which is false at k = 10,
+    y = 0.9. A file can hold no valid proof of a false goal, so this is what such a file can be;
+    `test_the_prover_refuses_a_witness_that_misses_the_bound` holds that the prover refuses a false
+    claimed bound."""
+    data = bound_claimed_of_a_chosen_field()
+    [statement] = [one for one in data["statements"] if one["rule"] == "same_for_all"]
+    [[steps]] = statement["field_claimed"]
+    statement["field_claimed"] = [[{"partials": [steps, steps]}]]
+    assert why(data).endswith("a proof shows something else")
 
 
 def bound_template(slot: int, formula: int, member: int) -> Data:
@@ -1675,3 +1700,74 @@ def test_the_formulas_of_a_bound_share_the_cap_of_its_statement(monkeypatch: Any
         "the words of this statement would be longer than 16,000,000 characters"
     )
     assert len([size for size in made if size > 10**6]) <= 3
+
+
+# Review R1: a bound is refused by name where no claim may hold one, in the checker's words.
+
+_NOWHERE_BUT = (
+    "a bound on partial derivatives is only in a claim of show, or in a claim of what holds at "
+    "every point, so far"
+)
+_PLACES = """
+q, a, b, u, uu, cu, u1, qq = (unknown(n) for n in ("q", "a", "b", "u", "uu", "cu", "u1", "qq"))
+D = field("D", "1", of=[qq], order=3)
+push = follow(
+    "push", [(u, uu), (uu, -u + D(u)), (cu, 1)], of=[u1], start=[(u, u1), (uu, 0), (cu, 0)],
+    clock=cu, at_time=1,
+)
+"""
+
+
+@pytest.mark.parametrize(
+    "template",
+    ["sqrt(1 + q ** 2)", "sqrt(1 + push.end(u)(q) ** 2)"],
+    ids=["a plain template", "a template whose motion holds a field"],
+)
+@pytest.mark.parametrize(
+    "body",
+    [
+        "    with given(BOUND):\n        return show(q ** 2 >= 0)\n",
+        '    with stated("x"):\n        return goes([(a, 0), (b, 0)], [b > 0], [ending("e", '
+        "says(always=[BOUND]))], example=[a == 1, b == 1])\n",
+        '    with stated("x"):\n        return tells([(a, 0), (b, 0)], [a == 0, b == 1], '
+        '[ending("e", says(always=[BOUND]))])\n',
+    ],
+    ids=["given", "a way of goes", "an ending of tells"],
+)
+def test_a_bound_is_refused_by_name_where_no_claim_holds_one(body: str, template: str) -> None:
+    """docs/specs/language/bounds.md: not in `given`, a motion's claims, a way of `goes` or an
+    ending of `tells`, each refused by name, as the second checker refuses it. The prover took
+    them and then could not write them; with a template that is not of class P it had refused
+    them in other words as it made the bound (b46071e65)."""
+    bound = f"partials_at_most({template}, of=[q], orders=(0, 1), bound=2)"
+    program = _PLACES + "\n\n@theorem\ndef it():\n" + body.replace("BOUND", bound)
+    result = ran(program)
+    assert [one.message for one in result.problems][:1] == [_NOWHERE_BUT]
+
+
+def test_a_refusal_kept_for_one_bound_is_not_given_to_another_alike() -> None:
+    """A template whose root of F(y) cancels, `base + extra - extra`, has the same top as `base`,
+    and keeps F's root among what it was made of: its refusal of F's order waits for where it is
+    used. Made first and never used, it lent that refusal to the bound of `base` alone, which
+    shares its key; each is its own bound now, and the valid one is shown as without it."""
+    program = """
+H = field("H", "1", of=[y], order=0)
+base = sqrt(1 + y**2)
+extra = sqrt(1 + H(y)**2)
+UNUSED
+
+
+@theorem(example=[y == 0, c == 2])
+def it():
+    with given(c > 0), stated("a bound"):
+        return show(partials_at_most(base, of=[y], orders=(0, 1), bound=c))
+"""
+    alone = said(written(program.replace("UNUSED", "")))["it"]
+    unused = "unused = partials_at_most(base + extra - extra, of=[y], orders=(0, 1), bound=c)"
+    assert said(written(program.replace("UNUSED", unused)))["it"] == alone
+    used = program.replace("UNUSED", "").replace(
+        "show(partials_at_most(base,", "show(partials_at_most(base + extra - extra,"
+    )
+    assert [one.message for one in ran(used).problems] == [
+        "a bound on partial derivatives of order 1 of field H needs it of order 1: declare it so"
+    ]

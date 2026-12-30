@@ -57,16 +57,17 @@ numbers alone prints it too. A formula is made of sums, products, and divisions,
 the result yet. See [the claims page](language/claims.md#numbers-the-same-for-all), its
 [limits](language/limits.md#numbers-the-same-for-all), and [ADR 110](../adr/0110-numbers-the-same-for-all.md).
 
-It may choose a field too, with a witness that is a polynomial in the field's coordinates and its list: "there is a
-field U, made of k alone besides (q), with which at every point y: U'(y) == k y, and ...". Inside `show`,
-`claimed_everywhere(claims, at=[...], show=...)` says what is claimed of it at every point, which is shown with the
-witness put in. See [the claims page](language/claims.md#fields-that-are-known-to-exist) and
-[ADR 121](../adr/0121-fields-known-to-exist.md). `polynomial=[U]` says that U is a polynomial with fractions for
-its coefficients, in the words too ([what is chosen](choices.md#a-field-that-is-a-polynomial)). `show` may give a
-list of claims, each so with the one choice ([several claims](choices.md#several-claims-under-one-choice)). A
-`with everywhere` block may stand around numbers alone too, as in "there is C, made of k alone, such that for
-every push F with |F| <= eps ...", if no premise names a number
-([ADR 122](../adr/0122-premises-around-numbers-and-in-goes.md)).
+It may choose a field too, with a witness that is a polynomial in its coordinates and list: "there is a field U,
+made of k alone besides (q), with which at every point y: U'(y) == k y, and ...". `claimed_everywhere(claims,
+at=[...], show=...)` inside `show` says what is claimed of it, shown with the witness put in
+([claims](language/claims.md#fields-that-are-known-to-exist), [ADR 121](../adr/0121-fields-known-to-exist.md)).
+Inside `stated` it may hold a motion's number ([ADR 156](../adr/0156-numbers-a-motion-defines-in-what-is-claimed.md)),
+and its list a field of the statement, `of=[(Z, [k, D])]`: "made of the field D, k"
+([fields made of fields](choices.md#a-field-made-of-fields-of-the-statement)). `polynomial=[U]`: a polynomial with
+fractions for its coefficients ([choices](choices.md#a-field-that-is-a-polynomial)). `show` may give a list of
+claims, each so with the one choice ([several claims](choices.md#several-claims-under-one-choice)). A `with
+everywhere` block may stand around numbers alone too: "there is C, made of k alone, such that for every push F with
+|F| <= eps ...", if no premise names a number ([ADR 122](../adr/0122-premises-around-numbers-and-in-goes.md)).
 
 `let(name, formula)` names a formula for the printed words: `r stands for sqrt(x**2 + y**2)`, then `r` wherever that
 root is. A name of a motion's own unknowns, in the rates of `follow`, is printed inside that motion's lines. See
@@ -182,6 +183,7 @@ def every_traveling_profile_solves_the_wave_equation():
 ```
 
 This proves the unit-speed wave equation for a traveling profile with two continuous derivatives.
+`order=None` is "through every order", with each index at most 32 ([ADR 160](../adr/0160-fields-of-every-order.md)).
 At a point, the field's value and its derivatives form a *jet*. Each derivative has one count per
 coordinate. Reversing the order of mixed partials gives the same counts and the same jet entry.
 Each differentiation divides the unit by the unit of the axis. A counterexample can assign an
@@ -294,7 +296,9 @@ number that never changes, moved wherever it is; a tangent of a tangent gives mi
 rates may hold a field: of one order more than its derivatives in the rates of the derivatives where the start
 moves its arguments or they hold the moved number, and of at least j + K at a clock the start does not move, for a
 derivative of order j in the rates and derivatives in the start of order K
-([ADR 138](../adr/0138-fields-in-the-rates-of-derivatives-in-the-start.md)). The
+([ADR 138](../adr/0138-fields-in-the-rates-of-derivatives-in-the-start.md)). With `said=True`, only in a stated
+`goes` or `tells`, no rate or start of a derivative is written: any order to 12 is said and not worked out, and only
+the goal, always or so of a way speaks of one ([ADR 155](../adr/0155-derivatives-in-the-start-said.md)). The
 moment is held: see [joining theorems](every-case/joining.md#derivatives-in-the-start),
 [ADR 116](../adr/0116-derivatives-in-the-start.md) and
 [ADR 125](../adr/0125-higher-derivatives-in-the-start.md).
@@ -308,6 +312,7 @@ goes=...)` in `using`, which gives them a value from a `joined` with `first` and
 it is written. `along=[(u1, [(y, dy), ...])]` adds derivatives in an argument, and `flight.end(y, by=u1)(u, h)` is
 the derivative of the landing height, with the moment moving too, and `names=[let(...), ...]` names parts of the rates
 of those derivatives for the words; with `order=K`, `by=[u1, u1]` is a derivative of order 2, said and not shown.
+Inside `stated`, `by=u1` is said too, and needs no `along` ([ADR 155](../adr/0155-derivatives-in-the-start-said.md)).
 Such numbers may be in the rates of a motion (of `goes` at arguments that are
 polynomials in plain unknowns, moving or fixed), in what it says, as `H - top.end(y)(p, w) >= 0` that lasts, and in
 `goes`, `tells` and `same_for_all`, with `example` and `meets=[...]` for a start; the start and the time may have roots

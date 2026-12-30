@@ -13,9 +13,16 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from types import TracebackType
 
-from totum.checking.evidence import assume
+from totum.certificates.bounded_partials import _AT_EVERY_POINT
+from totum.checking.evidence import assume, stating
 from totum.errors import ChemError
-from totum.prover.core.bounds import _Bounded, _holds_a_bound, _instances_of
+from totum.prover.core.bounds import (
+    _ask_template_tangents,
+    _Bounded,
+    _holds_a_bound,
+    _instances_of,
+    _total,
+)
 from totum.prover.core.claims import Claim
 from totum.prover.core.domains import _is_defined
 from totum.prover.core.fields import Field, _differentiate
@@ -150,10 +157,14 @@ def _read_premise(
         points.append(name)
     if not points:
         raise ChemError("say at which points it holds, as in everywhere([...], at=[y])")
-    said = tuple(_plain(claim) for claim in _as_claims(claims, "everywhere", partials=True))
+    said = tuple(
+        _plain(claim) for claim in _as_claims(claims, "everywhere", partials=True, bounds=True)
+    )
     if not said:
         raise ChemError("say what holds at every point, as in everywhere([F(y) >= 0], at=[y])")
-    inside = tuple(_plain(claim) for claim in _as_claims(where, "where", partials=True))
+    inside = tuple(
+        _plain(claim) for claim in _as_claims(where, "where", partials=True, bounds=True)
+    )
     return tuple(points), inside, said
 
 
@@ -329,9 +340,12 @@ def _plain(claim: Claim) -> Claim:
     return Claim(Unknown(of.top, of.below, of.dimension, needs=of.needs), claim.kind)
 
 
-def _ask_polynomial(premise: Premise, examples: bool = True) -> None:
+def _ask_polynomial(
+    premise: Premise, examples: bool = True, valued: frozenset[int] = frozenset()
+) -> None:
     """Each formula is a polynomial in unknowns, whole numbers and jets, and, with `examples`, each
-    field in it has an example.
+    field in it has an example. Its claims may also hold the numbers that a motion defines in
+    `valued`, which a stated `same_for_all` claims and `claimed_values` asked (ADR 156).
 
     A claim, and not `where`, may also have e to a power and logs of fixed numbers alone, as
     `p ** (2 * N)` (ADR 123). One that reaches a point or a field is refused, so far: at a point
@@ -340,6 +354,15 @@ def _ask_polynomial(premise: Premise, examples: bool = True) -> None:
     points = {name.number for name in premise.at}
     parts = [(claim.of, False) for claim in premise.where]
     parts += [(claim.of, True) for claim in premise.claims]
+    # A bound at every point is of a polynomial in its slots and in jets of fields at polynomials
+    # of them (ADR 147, 159), as `certificates/` asks of its template when it reads the atom.
+    for one, _ in parts:
+        for name in _all_names_in(*_parts_of(one)):
+            if isinstance(name.bound, _Bounded) and not _total(name.bound):
+                # A statement that is shown reads its motions first, and their tangents.
+                if not stating():
+                    _ask_template_tangents(name.bound)
+                raise ChemError(_AT_EVERY_POINT)
     for one, claimed in parts:
         names = _all_names_in(*_parts_of(one))
         for name in names:
@@ -369,6 +392,7 @@ def _ask_polynomial(premise: Premise, examples: bool = True) -> None:
             or name.jet is not None
             or (claimed and (name.exp is not None or name.log is not None))
             or (claimed and name.bound is not None)
+            or (claimed and name.number in valued)
             for name in names
         ):
             raise ChemError(
@@ -437,15 +461,16 @@ def _examples_of(premises: Iterable[Premise]) -> dict[int, Unknown]:
 
 
 def _met(
-    premise: Premise, examples: dict[int, Unknown]
+    premise: Premise, examples: dict[int, Unknown], most_goals: int | None = None
 ) -> tuple[list[Claim], list[Claim | list[Claim]]]:
     """The claims of a premise for the example fields, and where it holds for them. A bound on
     partial derivatives is what the example has to meet of each partial in its range, a list, in
-    the second checker's order (ADR 147)."""
+    the second checker's order (ADR 147). With `most_goals`, the examples are the witnesses of
+    chosen fields, and a bound with more goals than that is refused (ADR 159)."""
     known: dict[int, Unknown] = {}
     where = [Claim(_with_examples(c.of, examples, known), c.kind) for c in premise.where]
     claims: list[Claim | list[Claim]] = [
-        _instances_of(c, _with_examples, examples, known)
+        _instances_of(c, _with_examples, examples, known, most_goals)
         if _holds_a_bound(c)
         else Claim(_with_examples(c.of, examples, known), c.kind)
         for c in premise.claims
@@ -453,11 +478,18 @@ def _met(
     return where, claims
 
 
-def _ask_met(premise: Premise, given: Sequence[Claim], without_formulas: bool = False) -> None:
+def _ask_met(
+    premise: Premise,
+    given: Sequence[Claim],
+    without_formulas: bool = False,
+    lists_alone: bool = False,
+) -> None:
     """Refuse a premise that its example does not meet, with what is given now.
 
     With `without_formulas`, what is given is that of the statement inside `same_for_all` but the
-    formulas of its numbers, which the example may not use (ADR 122), and the words say so.
+    formulas of its numbers, which the example may not use (ADR 122), and the words say so. With
+    `lists_alone`, it is what is given of the lists alone, for a premise of the lists of a field
+    made of another (ADR 157), and the words say so.
     """
     where, claims = _met(premise, _examples_of([premise]))
     before = _now.given[:]
@@ -467,6 +499,13 @@ def _ask_met(premise: Premise, given: Sequence[Claim], without_formulas: bool = 
             met = example if isinstance(example, list) else [example]
             if all(proof is not None for proof in _proofs_of(met)):
                 continue
+            if lists_alone:
+                raise ChemError(
+                    f"the example does not meet '{claim}' at every point from what is given of "
+                    "the lists alone, or that cannot be shown: what a field that a chosen field "
+                    "is made of is taken to be is said before what is chosen, so give it in "
+                    "`given` of the lists, or give fields with which it does"
+                )
             if without_formulas:
                 raise ChemError(
                     f"the example does not meet '{claim}' at every point from what is given but "
@@ -495,10 +534,13 @@ def _proofs_of(claims: Sequence[Claim]) -> list[Proof | None]:
 
 
 def _example_proofs(
-    premises: Sequence[Premise], given: Sequence[Claim]
+    premises: Sequence[Premise],
+    given: Sequence[Claim],
+    examples: dict[int, Unknown] | None = None,
 ) -> list[tuple[list[Claim], list[Proof | list[Proof]]]]:
-    """For each premise, where it holds and a proof of each claim, for the example fields."""
-    examples = _examples_of(premises)
+    """For each premise, where it holds and a proof of each claim, for the example fields: those
+    of these premises, or `examples`."""
+    examples = _examples_of(premises) if examples is None else examples
     found = []
     before = _now.given[:]
     try:

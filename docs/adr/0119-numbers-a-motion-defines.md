@@ -78,6 +78,9 @@ step `["jet", atom]` gives the derivative J of a number in a, at the end, with G
 - for the clock (J = dt*/da): `J (G . f) + G . w + dg/da == 0`;
 - for another unknown: `J - w_x - f_x J_s == 0`, after the clock's.
 
+Amended by [ADR 155](0155-derivatives-in-the-start-said.md): in an open statement a first derivative is said and needs
+no tangents, as no `jet` step runs there; a shown one still needs them.
+
 This is F9's own form of the tangent, with the argument held and the term df/da in the rate, and not F6's, which
 makes a parameter an unknown of rate 0 (review m5). The equations are the same; this one needs no unknown per
 argument, and its start is the change of a formula of the arguments. Only first derivatives.

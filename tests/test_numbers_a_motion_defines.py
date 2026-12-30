@@ -1185,10 +1185,83 @@ def test_refuses_what_is_no_definition(definition: str, message: str) -> None:
     )
 
 
+NO_ALONG = BALL.replace("along=[(u1, [(y, dy), (v, dv)])],", "").split(
+    "@theorem\ndef how_it_moves"
+)[0]
+"""The ball with no `along`: its numbers have no tangents in u1."""
+TANGENTS_WORDS = (
+    "a derivative in u1 needs the derivatives of the motion in it: give them in `along`, as "
+    "along=[(u1, [(x, dx), ...])]"
+)
+
+
 def test_refuses_a_derivative_without_the_derivatives_of_the_motion() -> None:
-    program = BALL.replace("along=[(u1, [(y, dy), (v, dv)])],", "") + "\nflight.end(y, by=u1)\n"
-    program = program.split("@theorem\ndef how_it_moves")[0] + "\nflight.end(y, by=u1)\n"
-    assert problem(program).startswith("a derivative in u1 needs the derivatives of the motion")
+    """Without `along` in u1 a first derivative in u1 is taken as it is built, as an open statement
+    may say it (ADR 155). The prover refuses it in every claim that a proof is asked to show, with
+    `ends` or without: only `jet` gives it a value, from the tangents, and `ends` gives it none."""
+    for using in ("", ", using=[down]"):
+        program = NO_ALONG + dedent(
+            f"""
+            down = ends(flight, at=[u, h], first=where_it_lands, goes=it_is_down_in_time)
+
+
+            @theorem
+            def it():
+                with given(u >= 0, h > 0):
+                    return show(flight.end(y, by=u1)(u, h) ** 2 >= 0{using})
+            """
+        )
+        assert problem(program) == TANGENTS_WORDS
+
+
+def test_ends_gives_no_fact_of_a_derivative_with_no_tangents() -> None:
+    """A false claim of the time's derivative, dt*/du1 = 0, is refused (review W8-T F1): `ends`
+    once gave it the fact J (G . f) + dg/du1 = 0 with the state held, as if it had tangents. The
+    derivative is 1 + u1 / sqrt(u1^2 + 2 h1), at least 1."""
+    program = NO_ALONG + dedent(
+        """
+        down = ends(flight, at=[u, h], first=where_it_lands, goes=it_is_down_in_time)
+
+
+        @theorem
+        def a_false_lemma():
+            with given(u >= 0, h > 0):
+                return show(flight.end(s, by=u1)(u, h) == 0, using=[down])
+        """
+    )
+    assert problem(program) == TANGENTS_WORDS
+
+
+def test_a_said_derivative_does_not_stop_ends_at_the_same_arguments() -> None:
+    """An open goal that says a first derivative with no tangents, then a shown lemma that uses
+    `ends` at the same arguments and never speaks of the derivative: `ends` gives the numbers
+    their facts and none of the derivative, so the lemma is shown (review W8-T F1, once a
+    `KeyError`)."""
+    program = NO_ALONG + dedent(
+        """
+        @theorem
+        def a_goal():
+            with stated("how the landing place moves with the throw"):
+                return goes([(u, 0), (h, 0)], [u >= 0, h > 0],
+                    [ending("it is", says(always=[flight.end(y, by=u1)(u, h) ** 2 >= 0]))],
+                    example=[u == 1, h == 1])
+
+
+        down = ends(flight, at=[u, h], first=where_it_lands, goes=it_is_down_in_time)
+
+
+        @theorem
+        def a_lemma():
+            with given(u >= 0, h > 0):
+                return show(flight.end(s)(u, h) >= 0, using=[down])
+        """
+    )
+    result = ran(program)
+    assert result.ok, [one.message for one in result.problems]
+    book = Book()
+    assert all([book.add(one) for one in result.theorems])
+    data = json.loads(json.dumps(book.data()))
+    assert certificates.check(data).problems == []
 
 
 def test_refuses_at_end_before_ends() -> None:

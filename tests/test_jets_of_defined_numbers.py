@@ -462,12 +462,21 @@ def it_bends():
 
 def test_a_derivative_of_order_two_asks_for_no_tangents() -> None:
     """A derivative of order 2 has no step, so it asks for no tangents; a first derivative still
-    needs its own, at any order (F4), so the jet step never meets one without them."""
+    needs its own, at any order (F4), in a statement that is shown, so the jet step never meets
+    one without them. In an open one it is said, and asks for none either (ADR 155)."""
     data = written(NO_ALONG)
     assert resting_words(data, "it_bends")[-1] == (
         "from the start on: top.y(p, w) [jet v1=2] - 1 == 0"
     )
-    assert forged(data, "it_bends", lambda statement, data: with_by(statement, 1)) == (
+    first = copy.deepcopy(data)
+    with_by(statement_of(first, "it_bends"), 1)
+    assert certificates.check(first).problems == []
+
+    def shown(statement: Data, data: Data) -> None:
+        with_by(statement, 1)
+        del statement["open"]
+
+    assert forged(data, "it_bends", shown) == (
         "a derivative in an argument needs the derivatives of the motion in it: give them"
     )
 

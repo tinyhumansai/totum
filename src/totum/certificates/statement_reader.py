@@ -7,12 +7,12 @@ well formed. A construction is rebuilt by `constructions`, before any proof is r
 Trusts: the standard library, and the other modules of this folder. Nothing of the prover.
 """
 
-from collections.abc import Sequence
+from collections.abc import Sequence, Set
 from dataclasses import replace
 from fractions import Fraction
 
 from .atom_reader import _read_atoms
-from .atoms import Atom
+from .atoms import Atom, _at_least
 from .bounded_partials import _ask_bounds_in_rule, _check_bounds
 from .constructions import _read_construction
 from .core import (
@@ -49,7 +49,13 @@ from .names import _ask_short
 from .polynomials import _ask_fixed, _ask_unknowns, _atom, _polynomial
 from .premises import _read_examples, _read_premises
 from .statements import Definition, Emergence, Jump, Statement
-from .tangents import _check_in_start, _read_in_start, _read_tangent
+from .tangents import (
+    _SAID_ONLY_OPEN,
+    _check_in_start,
+    _check_said_in_start,
+    _read_in_start,
+    _read_tangent,
+)
 from .words import _said
 from .work import _TERM, _spend
 
@@ -360,7 +366,7 @@ def _ask_rates_have_one_motion(atoms: Sequence[Atom], rates: dict[int, Polynomia
     for atom in _reachable(atoms, *rates.values()):
         jet = atoms[atom].jet
         _ask(
-            jet is None or sum(jet.index) + 1 <= jet.order,
+            jet is None or _at_least(jet.order, sum(jet.index) + 1),
             "a field in a rate needs one order more than the derivatives of it there",
         )
 
@@ -440,7 +446,9 @@ def _read_parts(data: Json) -> Statement:
     statement = _read_claims(data, atoms, inner["rule"])
     statement.inner = _read_claims(inner, atoms, inner["rule"])
     statement.chosen = _read_chosen(data.get("chosen"), atoms)
-    statement.fields_chosen = _read_chosen_fields(data.get("chosen_fields", []), atoms, statement)
+    statement.fields_chosen = _read_chosen_fields(
+        data.get("chosen_fields", []), atoms, statement, "open" in data
+    )
     # The driver checks what holds at every point of a statement that it is given, and not of
     # one inside it. `_check_same_for_all` and `_check_open_same_for_all` check it of the one
     # inside, with numbers alone too (ADR 122); the one around takes nothing at every point, as
@@ -629,7 +637,9 @@ def _read_claims_under_one_choice(data: Json, atoms: list[Atom]) -> Statement:
     )
     statement.chosen = _read_chosen(data.get("chosen"), atoms)
     statement.inner = parts[0]
-    statement.fields_chosen = _read_chosen_fields(data.get("chosen_fields", []), atoms, statement)
+    statement.fields_chosen = _read_chosen_fields(
+        data.get("chosen_fields", []), atoms, statement, "open" in data
+    )
     statement.inner = None
     statement.under_one_choice = [
         replace(statement, inner=part, witnessed=[], field_witnessed=[], under_one_choice=[])
@@ -638,14 +648,38 @@ def _read_claims_under_one_choice(data: Json, atoms: list[Atom]) -> Statement:
     return statement
 
 
+_SAID_NOT_SHOWN = "a field made of another field is said, not shown, so far"
+"""Why a shown `same_for_all` refuses a field in a list (ADR 157): no witness reads a field yet."""
+
+_LISTS_A_CHOSEN_FIELD = (
+    "a list holds a field that same_for_all chooses, so far: list what it is made of instead"
+)
+"""Why a list holds no chosen field (ADR 157): under one choice, one made of another is made of
+what that one is made of."""
+
+
+def _ask_fields_listed(
+    name: str, listed: Sequence[str], names: Set[str], polynomial: bool, stated: bool
+) -> None:
+    """The fields in the list of the chosen field `name` (ADR 157): each a field of the statement,
+    once, not in the list of a polynomial, and only in a stated `same_for_all`."""
+    _ask(stated, _SAID_NOT_SHOWN)
+    _ask(all(one in names for one in listed), "a field in a list is not a field here")
+    _ask(len(set(listed)) == len(listed), "a list names a field twice")
+    _ask(not polynomial, "a polynomial is made of no field, so far")
+
+
 def _read_chosen_fields(
-    data: Json, atoms: Sequence[Atom], statement: Statement
+    data: Json, atoms: Sequence[Atom], statement: Statement, stated: bool = False
 ) -> dict[str, list[int]]:
     """The fields of "same_for_all", in order, each with the list of what it is made of beside
     its coordinates (ADR 121). Each is a field of the statement inside, which is about a motion.
     A list holds plain unknowns and whole numbers (ADR 123), each fixed in the motion, as
     `_ask_numbers` asks. With no number, there is at least one field. A field said to be a
-    polynomial is put in `statement.polynomials` (ADR 139)."""
+    polynomial is put in `statement.polynomials` (ADR 139).
+
+    In a `stated` one a list may hold fields of the statement too, by name, which are put in
+    `statement.fields_listed` (ADR 157): no chosen field, and none of a polynomial."""
     _ask(isinstance(data, list), "the fields of numbers the same for all are not a list")
     inner = statement.inner
     assert inner is not None
@@ -666,6 +700,11 @@ def _read_chosen_fields(
         name, members = pair[0], pair[1]
         _ask(type(name) is str and name in names, "a field that is chosen is not a field here")
         _ask(name not in fields, "a field is named twice")
+        # A field of the statement may be in the list too, by its name (ADR 157): it is read
+        # apart, so that a list of `fields_chosen` holds atoms alone, as every reader of it takes.
+        # A file of before ADR 157 holds none, and reads as it did.
+        listed = [member for member in members if type(member) is str]
+        members = [member for member in members if type(member) is not str]
         _ask(
             all(
                 type(atom) is int
@@ -683,6 +722,14 @@ def _read_chosen_fields(
         fields[name] = list(members)
         if len(pair) == 3:
             statement.polynomials.add(name)
+        if listed:
+            _ask_fields_listed(name, listed, names, len(pair) == 3, stated)
+            statement.fields_listed[name] = listed
+    # A field made of a chosen field: the chosen ones are known once all are read.
+    _ask(
+        not any(one in fields for listed in statement.fields_listed.values() for one in listed),
+        _LISTS_A_CHOSEN_FIELD,
+    )
     # A chosen field's definition would be of the witness; a choice could leave it with no value,
     # and the words would bind the field after its use (ADR 146). Asked only of the definitions
     # that hold a field, so a statement with none spends what it did.
@@ -903,7 +950,13 @@ def _read_claims(
             "a number that a motion defines is not in the direction of a derivative in the start, "
             "so far",
         )
-        statement.in_start = _check_in_start(statement)
+        if statement.in_start.said:
+            # Said, and not worked out (ADR 155): only in what is open, which nothing reads as
+            # shown, and only in the rules whose words say what the blocks are.
+            _ask(bool(statement.open) and statement.rule in ("goes", "tells"), _SAID_ONLY_OPEN)
+            statement.in_start = _check_said_in_start(statement)
+        else:
+            statement.in_start = _check_in_start(statement)
     if statement.rule in _WHOLE_IN_MOTION:
         _ask_wholes_fixed(statement)
     if statement.rule in _EVENTS:

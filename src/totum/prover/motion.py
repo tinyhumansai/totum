@@ -60,6 +60,9 @@ class InStartShown:
     tracked: tuple[int, ...]
     moves: tuple[tuple[tuple[Unknown, ...] | None, int | None], ...]
     blocks: tuple[tuple[tuple[int, ...], tuple[int, ...]], ...]
+    said: bool = False
+    """Whether the blocks are said, and not worked out (ADR 155): no rate or start of a block is
+    written, and only a stated `goes` or `tells` takes them."""
 
     def blocks_numbers(self) -> list[int]:
         """The unknowns of the blocks, block by block."""
@@ -220,16 +223,20 @@ class Shown:
     fields_chosen: tuple[tuple[Field, tuple[int, ...]], ...] = ()
     """For `same_for_all`: each field that it says there is, in order, with the unknowns of its
     list, beside its coordinates (ADR 121)."""
+    fields_listed: tuple[tuple[Field, tuple[Field, ...]], ...] = ()
+    """For a stated `same_for_all`: each field of `fields_chosen` whose list holds fields of the
+    statement, with those fields, in the order written (ADR 157)."""
     polynomial_fields: frozenset[int] = frozenset()
     """For `same_for_all`: the ids of the `Field` objects of `fields_chosen` that it says are
     polynomials (ADR 139). They live as long as this does, as `fields_chosen` holds them."""
     field_choice: tuple[tuple[Unknown, Premise], ...] = ()
     """For `same_for_all` that is shown: the witness of each field, in the order of
     `fields_chosen`, with the premise `F(y) == W(y)` at every point that `inner` takes for true."""
-    field_proofs: tuple[tuple[tuple[Claim, ...], tuple[Proof, ...]], ...] = ()
+    field_proofs: tuple[tuple[tuple[Claim, ...], tuple[Proof | tuple[Proof, ...], ...]], ...] = ()
     """For `same_for_all` that is shown: for each premise of `inner` that is claimed of what is
     chosen, in order, where it holds with the witnesses put in, and a proof of each of its claims
-    so, from what is given of the lists alone and that."""
+    so, from what is given of the lists alone and that. A bound has a proof of each partial of the
+    witness in its range, in the second checker's order (ADR 159)."""
     everywhere: tuple[Premise, ...] = field(default_factory=_everywhere_now, kw_only=True)
     """What is taken for true at every point, of the fields of a motion (ADR 113)."""
     side: str = ""

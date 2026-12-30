@@ -26,7 +26,9 @@ from .steps import Run
 from .witnesses import _allow, _check_open, _check_witness, _shows
 from .words import (
     _all_listed,
+    _listed_fields,
     _numbers_givens,
+    _premises_of_the_lists,
     _premises_split,
     _said,
     _witness_bound_claims,
@@ -193,6 +195,8 @@ def _ask_numbers(s: Statement, frees: _Frees, *, alone: bool = True) -> None:
             "a field that the statement never names, beside its witness",
         )
         _ask_premises_claimed(s, frees)
+        if s.fields_listed:
+            _ask_lists_of_fields(s, frees)
     else:
         # With numbers alone nothing is claimed at every point (ADR 122): such a premise would be
         # printed among what the numbers do, with no proof of it and no example. What is claimed
@@ -248,6 +252,67 @@ def _ask_numbers(s: Statement, frees: _Frees, *, alone: bool = True) -> None:
             "what is claimed of the numbers has one inside a root, a division, or another atom, "
             "so far: write each as a plain factor",
         )
+
+
+_OUTSIDE_THE_LISTS = (
+    "a premise of a field that a chosen field is made of names what no list holds, so far: put "
+    "it in the list"
+)
+"""Why a premise of the lists names nothing outside them (ADR 157): it prints before the line of
+what is chosen, so what it names has to be bound there."""
+
+_EXAMPLE_OUTSIDE = (
+    "the example of a field that a chosen field is made of is a polynomial in its coordinates and "
+    "what the lists hold, so far"
+)
+"""Why such an example names nothing else (ADR 157, review S1): it shows that for every value of
+the lists some field meets the premises of the lists, which print before what is chosen."""
+
+_GIVEN_OF_A_FIELD = "a given names no field where a list holds one, so far: say it in a premise"
+"""Why a given names no field when a list holds one (ADR 157): a given prints by the unknowns it
+names, above or below the line of what is chosen, and a field it names could be bound after it."""
+
+
+def _ask_lists_of_fields(s: Statement, frees: _Frees) -> None:
+    """What a stated `same_for_all` whose lists hold fields asks (ADR 157), and notes.
+
+    - Each premise of the lists (`_premises_of_the_lists`) names no field but those of the lists,
+      and no unknown but what the lists hold and its own points: it prints before the line of what
+      is chosen, so it is about what is bound there. One that names something else would be printed
+      after that line, and say what is chosen of every field, met or not: it is refused. Its places
+      are noted in `s.of_the_lists`, whose examples and values are shown from what is given of the
+      lists alone (`_check_open_claim`).
+    - The example of each field of the lists is a polynomial in its coordinates and what the lists
+      hold: so its proofs show such a field for every value of the lists (review S1).
+    - No given names a field: a given prints by its unknowns, and the field could be bound after it.
+    """
+    inner = s.inner
+    assert inner is not None
+    atoms = inner.atoms
+    found = _premises_of_the_lists(s, frees)
+    fields = set(_listed_fields(s))
+    listed = _all_listed(s)
+    for index in found:
+        premise = inner.everywhere[index]
+        formulas = [of for _, of in (*premise.where, *premise.claims)]
+        _ask(
+            _fields_named(atoms, *formulas, fields=frees.fields) <= fields
+            and _free(atoms, *formulas, frees=frees) <= {*premise.at, *listed},
+            _OUTSIDE_THE_LISTS,
+        )
+    s.of_the_lists = tuple(found)
+    for name in sorted(fields & inner.examples.keys()):
+        jet = next(one.jet for one in atoms if one.jet is not None and one.name == name)
+        allowed = {axis for axis, _ in jet.coordinates} | listed
+        named = _reachable(atoms, inner.examples[name])
+        _spend(_TERM * len(named))
+        _ask(
+            all(atoms[n].kind not in ("unknown", "whole") or n in allowed for n in named),
+            _EXAMPLE_OUTSIDE,
+        )
+    given = [of for n, (_, of) in enumerate(inner.given) if n not in s.witnessed]
+    _spend(_TERM * len(given))
+    _ask(not _fields_named(atoms, *given, fields=frees.fields), _GIVEN_OF_A_FIELD)
 
 
 def _ask_defined_numbers(s: Statement) -> None:
@@ -674,6 +739,9 @@ def _check_open_claim(
         # checked with its example, as for a shown one, so it can be met.
         # What is claimed has a value where it holds, from what is given of the lists alone, as
         # for a shown one: here that is all that is checked of it (ADR 123).
+        # A premise of the lists (ADR 157) prints before the line of what is chosen: so its
+        # example and value are shown from what is given of the lists alone, and not from what is
+        # claimed of what is chosen, nor from the rest, which are said after it.
         claimed, _ = _premises_split(s, frees)
         lists, _, _ = _numbers_givens(s, frees)
         _check_premises(
@@ -682,6 +750,8 @@ def _check_open_claim(
             before,
             open_ones=set(claimed),
             about=lambda steps, where: _about_the_lists(s, steps, before, [*lists, *where]),
+            stated=True,
+            of_the_lists=set(s.of_the_lists),
         )
 
 
@@ -748,6 +818,22 @@ def _ask_one_choice(s: Statement, frees: _Frees) -> None:
         all(one == lists[0] for one in lists[1:]),
         "each claim under one choice is given the same of the lists",
     )
+    if s.fields_listed:
+        # The premises of the lists print once, above the claims (ADR 157): each claim takes the
+        # same, by their atoms, points too.
+        def premises(view: Statement) -> set[tuple[object, ...]]:
+            inner = view.inner
+            assert inner is not None
+            found = [inner.everywhere[n] for n in view.of_the_lists]
+            return {
+                (one.at, frozenset(keys(one.where)), frozenset(keys(one.claims))) for one in found
+            }
+
+        taken = [premises(view) for view in views]
+        _ask(
+            all(one == taken[0] for one in taken[1:]),
+            "each claim under one choice has the same premises of the lists",
+        )
     named: set[int] = set()
     fields: set[str] = set()
     for view in views:

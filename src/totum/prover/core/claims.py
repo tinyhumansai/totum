@@ -145,6 +145,11 @@ class Claim:
 
     def _proof_here(self, hints: Sequence[Polynomial], quickly: bool) -> Proof | None:
         self._note_what_it_speaks_of()
+        # A first derivative with no tangents in its argument has no value from any step: refused
+        # in every claim that a proof is asked to show, with `ends` or without (ADR 155).
+        for name in _all_names_in(*_parts_of(self.of)):
+            if name.follow is not None:
+                _ask_its_tangents(name)
         if not _is_defined(self.of):
             waiting = self._waits_for_an_end()
             if waiting:
@@ -597,3 +602,22 @@ _HOLDS = Claim.holds.__code__
 
 _PASSED_ON = frozenset({Unknown.agrees.__code__, _agrees.__code__})
 """Code of Totum that gives a program the answer to a comparison, for the program to use."""
+
+
+def _ask_its_tangents(name: _Name) -> None:
+    """Refuse a first derivative of a number that a motion defines with no tangents in its
+    argument, in a claim that a proof is asked to show: only the step `jet` gives it a value, from
+    those tangents, and `ends` gives it no fact (`follows._jets`). An open statement says it with
+    none (ADR 155), and asks no proof of it; the second checker refuses it in a statement that is
+    shown, in its own words."""
+    applied = name.follow
+    if applied is None or not isinstance(applied.by, int):
+        return
+    definition = applied.definition
+    if any(i == applied.by for _, i, _ in definition.tangents):
+        return
+    axis = definition.arguments[applied.by]
+    raise ChemError(
+        f"a derivative in {axis.text} needs the derivatives of the motion in it: give them in "
+        f"`along`, as along=[({axis.text}, [(x, dx), ...])]"
+    )

@@ -27,7 +27,15 @@ from reference_time import within_seconds
 
 from totum import certificates
 from totum.certificates import formulas, tangents
-from totum.certificates.atoms import _ANALYTIC, _COMPLEX_GAMMA, Atom, Follow, Jet, _atoms_in
+from totum.certificates.atoms import (
+    _ANALYTIC,
+    _COMPLEX_GAMMA,
+    Atom,
+    Follow,
+    Jet,
+    _at_least,
+    _atoms_in,
+)
 from totum.certificates.core import Polynomial, Refused, _ask
 from totum.certificates.formulas import (
     _AT_AN_END,
@@ -243,7 +251,11 @@ def then_jet_change(
         if not slope or then_vanishes(atoms, slope, budget):
             continue
         index = tuple(count + (i == slot) for i, count in enumerate(jet.index))
-        _ask(sum(index) <= jet.order, "a partial derivative exceeds the field's declared order")
+        # Asked by the one comparison of a field's order since ADR 160, which takes every order.
+        _ask(
+            _at_least(jet.order, sum(index)),
+            "a partial derivative exceeds the field's declared order",
+        )
         higher = next(
             (
                 n

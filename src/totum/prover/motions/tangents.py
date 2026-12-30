@@ -14,7 +14,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from itertools import pairwise
 
-from totum.certificates.tangents import _MOST_ORDER, _TOO_LARGE
+from totum.certificates.atoms import _at_least
+from totum.certificates.tangents import _MOST_ORDER, _SAID_NOT_SMOOTH, _TOO_LARGE
 from totum.checking.evidence import note_derivatives
 from totum.errors import ChemError
 from totum.prover.core.claims import Claim
@@ -56,6 +57,9 @@ class Tangent(Motion):
     tracked: tuple[Unknown, ...] = ()
     moves: tuple[Move, ...] = ()
     blocks: tuple[tuple[tuple[int, ...], tuple[Unknown, ...]], ...] = ()
+    said: bool = False
+    """Whether the blocks are said, and not worked out (ADR 155): the rates are those of the motion
+    alone, no block has a start, and only a stated `goes` or `tells` takes it."""
 
     def starts(self, start: Sequence[Claim]) -> list[Claim]:
         """Where each block starts: the derivative of the start that it is.
@@ -66,6 +70,9 @@ class Tangent(Motion):
         unknown, which `start` says once, as x == S, when a number is moved.
         """
         begins = self._moved_start(start)
+        if self.said:
+            # Said (ADR 155): the words define each block, which has no start of its own.
+            return []
         claims: list[Claim] = []
         of_p: dict[tuple[int, ...], list[Unknown]] = {}
         for index, ws in sorted(self.blocks, key=lambda one: (sum(one[0]), one[0])):
@@ -155,17 +162,38 @@ class Tangent(Motion):
                 for move in self.moves
             ),
             tuple((index, tuple(_number_of(w) for w in ws)) for index, ws in self.blocks),
+            self.said,
         )
 
 
-def _in_the_start(rates: object, start: Sequence[Claim]) -> tuple[list[Claim], InStartShown | None]:
+def _in_the_start(
+    rates: object, start: Sequence[Claim], stated: bool = False
+) -> tuple[list[Claim], InStartShown | None]:
     """For rates that are a `Tangent`: where each block starts, and what a statement writes. For
     any other rates, nothing. `tells` and `goes` take a tangent as `joined` does: the start says
-    where each block begins, and the words say what it is."""
+    where each block begins, and the words say what it is. A said tangent (ADR 155) only when the
+    statement is `stated`, and its blocks begin nowhere: the words say what they are."""
     if not isinstance(rates, Tangent):
         return [], None
+    if rates.said and not stated:
+        raise ChemError(_SAID_ONLY_STATED)
     rates.note()
     return rates.starts(start), rates.record()
+
+
+def _said_blocks(found: InStartShown | None) -> set[int]:
+    """The numbers of the blocks of a said tangent (ADR 155), which have no rate, are not fixed,
+    and are only in what the ways or endings say; of any other, none."""
+    return set(found.blocks_numbers()) if found is not None and found.said else set()
+
+
+def _said_directions(found: InStartShown | None) -> list[Unknown]:
+    """The formulas of the directions of a said tangent (ADR 155), which the statement speaks of:
+    a worked tangent names them in the starts of its blocks, `w == d`, and a said one writes no
+    start, so the numbers of a direction would be named nowhere else. Of any other, none."""
+    if found is None or not found.said:
+        return []
+    return [d for direction, _ in found.moves for d in direction or ()]
 
 
 def _as_checked(shown: Shown) -> Shown:
@@ -191,6 +219,11 @@ more from these (ADR 125)."""
 _NOT_SMOOTH = (
     "a derivative in the start needs rates made of sums, products, roots, one over, waves, e, "
     "logs, atan, erf, Gamma of what never changes, whole numbers, and fields"
+)
+
+_SAID_ONLY_STATED = (
+    "derivatives in the start that are said are only for a stated goes or tells: put it inside "
+    "`stated`, or leave out said=True to have them worked out"
 )
 
 _DEFINED_IN_A_DIRECTION = (
@@ -261,12 +294,12 @@ def _ask_fields_of_order(
         own = sum(jet.index)
         if held & tracked:
             needed = own + order + 1
-            if needed > jet.field._order:
+            if not _at_least(jet.field._order, needed):
                 raise ChemError(
                     f"derivatives of order {order} in the start need field {jet.field._name} of "
                     f"order {needed}, one more than its derivatives in their rates: declare it so"
                 )
-        elif own + order > jet.field._order:
+        elif not _at_least(jet.field._order, own + order):
             raise ChemError(
                 f"field {jet.field._name} is at what the start does not move; derivatives of order "
                 f"{order} in the start still need it of order {own + order}: declare it so"
@@ -322,6 +355,7 @@ def tangent(
     along: Sequence[object],
     direction: Sequence[object] | None = None,
     moving: object = None,
+    said: bool = False,
 ) -> Tangent:
     """Add to a motion how its state changes with its start, along a direction or in a number.
 
@@ -354,12 +388,25 @@ def tangent(
     with V' in the rates, derivatives of order 2 need V of order 4. The meaning rests on no
     premise about the field: it is so for every field of that order. The moment is held: this is
     the state at a time, not at a moment that moves with the start, such as a return.
+
+    With `said=True` the derivatives are said, and not worked out (ADR 155): no rate and no start
+    of any of them is written, so any order up to 12 costs what order 1 does. Only a stated `goes`
+    or `tells` takes it, which shows nothing, and their derivatives may only be in the `goal`,
+    `always` or `so` of what a way or an ending says. The checker asks what makes them exist:
+    the rates have derivatives through the order where the motion goes, with the fields of ADR
+    138's orders, and no Gamma. A tangent of a said tangent is said too.
     """
     if (direction is None) == (moving is None):
         raise ChemError("give a direction, or a number that is moved, as moving=L: one of the two")
+    if not isinstance(said, bool):
+        raise ChemError(f"`said` is True or False, and not {said!r}")
     inner = rates if isinstance(rates, Tangent) else None
+    if inner is not None and inner.said != said:
+        raise ChemError(
+            "a tangent of a tangent is said if, and only if, the one inside is: give both said=True"
+        )
     base = rates if isinstance(rates, Motion) else motion(rates)
-    changing = _rates(base)
+    changing = _rates(base, said=True)
     if not changing:
         raise ChemError("a derivative in the start is of a motion: give its rates")
     tuples = _tuples(along)
@@ -373,9 +420,11 @@ def tangent(
     numbers = [_number_of(one) for pair in tuples for one in pair]
     if len(numbers) != len(set(numbers)):
         raise ChemError("a derivative in the start names an unknown twice")
+    # Said, the blocks of the one inside have no rates, and are moved again all the same.
+    said_inner = _said_blocks(inner.record()) if inner is not None else set()
     for pair in tuples:
         x = pair[0]
-        if _number_of(x) not in changing:
+        if _number_of(x) not in changing and _number_of(x) not in said_inner:
             raise ChemError(f"{x} has no rate in the motion, so it has no derivative in the start")
         for w in pair[1:]:
             if _number_of(w) in changing:
@@ -418,7 +467,9 @@ def tangent(
             raise ChemError("the motion's rates may not have a derivative in the start in them")
         names = _all_names_in(*_parts_of(rate))
         if not all(_smooth_whole_or_field(name) for name in names):
-            raise ChemError(_NOT_SMOOTH)
+            raise ChemError(_SAID_NOT_SMOOTH if said else _NOT_SMOOTH)
+        if said and any(name.analytic in ("gamma", "gamma_prime") for name in names):
+            raise ChemError(_SAID_NOT_SMOOTH)
         if any(_inside_a_root(name, others) for name in names):
             raise ChemError(
                 "an unknown that the start does not move is inside a root, a log, atan or Gamma, "
@@ -457,8 +508,8 @@ def tangent(
     added: list[Unknown] = []
     # The terms in all of the prover's own forms: past this the second checker would refuse what
     # it works out from them, and the prover would only spend its time first.
-    terms = sum(len(rate_of[n].top) for n in inner_derivatives)
-    for pair in tuples:
+    terms = 0 if said else sum(len(rate_of[n].top) for n in inner_derivatives)
+    for pair in tuples if not said else ():
         for lower, upper in pairwise(pair):
             # A field is differentiated by the chain rule, one order higher in each slot whose
             # argument moves (ADR 138); `_ask_fields_of_order` asked that it has the orders.
@@ -472,7 +523,7 @@ def tangent(
     motion_rates = [rate for n, rate in changing.items() if n not in inner_derivatives]
     _ask_no_more_than_the_motion(motion_rates, added)
     move = Move(direction=turned, parameter=parameter)
-    return _merged(inner, tuples, move, tuple(rates_of), order)
+    return _merged(inner, tuples, move, tuple(rates_of), order, said)
 
 
 def _parameter(
@@ -570,6 +621,7 @@ def _merged(
     move: Move,
     rates: tuple[tuple[Unknown, Unknown], ...],
     order: int,
+    said: bool = False,
 ) -> Tangent:
     """The table of blocks: for a motion, the orders 1 to k along the move; for a tangent, each of
     its blocks, and the motion itself, that many times more along the new move."""
@@ -579,7 +631,7 @@ def _merged(
     if inner is None:
         tracked = tuple(pair[0] for pair in tuples)
         orders = tuple(((k,), tuple(pair[k] for pair in tuples)) for k in range(1, order + 1))
-        return Tangent(rates, tracked, (move,), orders)
+        return Tangent(rates, tracked, (move,), orders, said)
     tracked = inner.tracked
     if move.direction is not None:
         # `_direction` gave one formula for each tracked unknown, in the order of `along`.
@@ -606,7 +658,7 @@ def _merged(
             blocks.append(((*index, k), tuple(by_number[_number_of(w)][k] for w in ws)))
     if max(sum(index) for index, _ in blocks) > _MOST_ORDER:
         raise ChemError(f"a derivative in the start is of order {_MOST_ORDER} at most")
-    return Tangent(rates, tracked, (*inner.moves, move), tuple(blocks))
+    return Tangent(rates, tracked, (*inner.moves, move), tuple(blocks), said)
 
 
 _MORE = (

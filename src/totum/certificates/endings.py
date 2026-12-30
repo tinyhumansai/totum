@@ -215,6 +215,9 @@ def _ask_what_it_tells(s: Statement) -> None:
     - Each ending says something, and each number that it speaks of is in what it says.
     """
     moving, exact = s.rates.keys(), s.fixed
+    # The blocks of derivatives in the start that are said, which `_check_said_in_start` holds to
+    # the goal, always and so of the endings (ADR 155).
+    said = _said_blocks(s)
     _ask(bool(moving), "nothing moves")
     _ask(not (s.always or s.goal or s.throughout), "what a method tells is in its endings")
     _ask(_unknowns(s.atoms, *s.rates.values()) <= exact | moving, "a rate is not all of the start")
@@ -249,10 +252,19 @@ def _ask_what_it_tells(s: Statement) -> None:
             _ask_its_moment(s, part, ending.some | part.each)
             _ask_its_chain(s, part, ending.some | part.each)
             inside = _unknowns(s.atoms, *(of for _, of in _part_claims(part)))
-            _ask(inside <= exact | moving | ending.some | part.each, "an ending has a free unknown")
+            _ask(
+                inside <= exact | moving | ending.some | part.each | said,
+                "an ending has a free unknown",
+            )
             _ask(part.each <= inside, "an ending chooses a number that it does not speak of")
             spoken |= inside
         _ask(ending.some <= spoken, "an ending chooses a number that it does not speak of")
+
+
+def _said_blocks(s: Statement) -> set[int]:
+    """The unknowns of the blocks of derivatives in the start that are said (ADR 155), or none."""
+    found = s.in_start
+    return set(found.derivatives()) if found is not None and found.said else set()
 
 
 def _ask_how_it_goes(s: Statement) -> None:
@@ -274,6 +286,9 @@ def _ask_how_it_goes(s: Statement) -> None:
       it in a list of its own (`_ask_its_past`).
     """
     moving, fixed = s.rates.keys(), s.fixed
+    # The blocks of derivatives in the start that are said, which `_check_said_in_start` holds to
+    # the goal, always and so of the ways (ADR 155).
+    said = _said_blocks(s)
     _ask(bool(moving), "nothing moves")
     _ask(not (s.always or s.goal), "what a motion does is in its ways")
     _ask(
@@ -315,7 +330,10 @@ def _ask_how_it_goes(s: Statement) -> None:
             _ask_its_moment(s, part, one.some | part.each)
             _ask_its_chain(s, part, one.some | part.each)
             inside = _unknowns_and_wholes(s.atoms, *(of for _, of in _part_claims(part)))
-            _ask(inside <= fixed | moving | one.some | part.each, "an ending has a free unknown")
+            _ask(
+                inside <= fixed | moving | one.some | part.each | said,
+                "an ending has a free unknown",
+            )
             _ask(part.each <= inside, "an ending chooses a number that it does not speak of")
             spoken |= inside
         _ask(one.some <= spoken, "an ending chooses a number that it does not speak of")

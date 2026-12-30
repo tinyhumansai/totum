@@ -210,7 +210,8 @@ sides.
 
 - A number of the motion's own future that keeps its value along that motion without derivatives (it would save
   n^2 tangent unknowns); fields inside a definition, such as the mean of an arbitrary field over one turn;
-  derivatives of order 2; such numbers in a premise at every point.
+  derivatives of order 2; such numbers in a premise at every point (in what a stated `same_for_all` claims of a
+  chosen field: [ADR 156](0156-numbers-a-motion-defines-in-what-is-claimed.md)).
 - These numbers in a `lasts` with events, in `first`, `by`, counts, levels, rises, shares, `when`, the goal of
   `happens`, `either_fixed`, `given`, and a number's formula. The goal of `happens` would be sound, as its proofs
   take the goal's other side only once it has a value, and waits for a prover path. A question about a motion
@@ -253,7 +254,8 @@ None of these is shown by this record; it lets them be said, and checked once a 
   moment, inside `same_for_all`.
 
 What still cannot be said: such a number in a premise at every point (an averaged energy in what holds at every
-point); a field inside a definition; a fixed point of a return map, or a map's derivatives of high order.
+point); a field inside a definition; a fixed point of a return map, or a map's derivatives of high order. (A stated
+fixed point of a map at a chosen field: [ADR 156](0156-numbers-a-motion-defines-in-what-is-claimed.md).)
 
 ## Consequences
 

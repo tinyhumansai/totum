@@ -178,13 +178,29 @@ atom for them, and holds this set to every word that they print before a bracket
 
 @dataclass(frozen=True)
 class Jet:
-    """A field declaration and the derivative index of one of its applications."""
+    """A field declaration and the derivative index of one of its applications. `order` is None for
+    a field of every order, a smooth one (ADR 160): ask it only with `_at_least`."""
 
     coordinates: tuple[tuple[int, tuple[int, ...]], ...]
     dimension: tuple[int, ...]
-    order: int
+    order: int | None
     index: tuple[int, ...]
     result_dimension: tuple[int, ...]
+
+
+def _at_least(order: int | None, needed: int) -> bool:
+    """Whether a field of this order has continuous partial derivatives through order `needed`.
+
+    The one comparison of a field's order, in both checkers (ADR 160). Every rule asks the order
+    only so: one more in a rate, |i| + b in a bound, |i| + K in a definition, the next jet in the
+    chain rule. A field of every order (None) meets each ask; the index of each of its jets is
+    capped at read as any other's is."""
+    return order is None or needed <= order
+
+
+def _through(order: int | None) -> str:
+    """How the words say a field's order: "through order 3", or "through every order"."""
+    return "through every order" if order is None else f"through order {order}"
 
 
 @dataclass(frozen=True)

@@ -136,6 +136,11 @@ class Definition:
     order: int = 1
     """The highest order of a derivative of its numbers that a statement may speak of (ADR 149):
     1, or 2 to 12 as the file writes it. It is part of the key when it is not 1."""
+    said_along: frozenset[int] = frozenset()
+    """The places of the arguments in which an open statement says a first derivative of its
+    numbers with no tangents in that argument, once it is checked (ADR 155). It is no part of the
+    key. The words move each such argument after the definition's lines, as they do one with
+    tangents (ADR 136)."""
 
     def __post_init__(self) -> None:
         """Note the place of each unknown, the first if one is there twice, so that its rate and
@@ -194,6 +199,10 @@ class InStart:
     moved_start: tuple[Polynomial, ...] | None = None
     """When a number is moved: the start S of each tracked unknown, in the order of `tracked`, from
     its one claim `x - S == 0` at first, as `_check_in_start` found it. The words print it."""
+    said: bool = False
+    """Whether the blocks are said, and not worked out (ADR 155): then no block has a rate or a
+    start, the statement is an open "goes" or "tells", and `_check_said_in_start` asks only what
+    makes the derivatives exist. No rule takes such a statement for shown."""
 
     def derivatives(self) -> list[int]:
         """The unknowns of the blocks, block by block, each in the order of `tracked`."""
@@ -358,7 +367,8 @@ class Statement:
       is given (at the places in `witnessed`, once that is checked). Its words leave the formulas
       out: see `_check_same_for_all` and `in_words`. It may say there are fields too, each made
       of its coordinates and its own list alone, in `fields_chosen` (ADR 121): `inner` then holds
-      the witness of each as a premise at every point, at the place in `field_witnessed`.
+      the witness of each as a premise at every point, at the place in `field_witnessed`. A stated
+      one's list may hold fields of the statement too, in `fields_listed` (ADR 157).
     - "comes_back": all of it is made of plain unknowns, so `rates` are polynomials. Each unknown
       that changes is a clock or comes back. A clock changes at the rate 1 and is in no other rate;
       `start` says that it is 0, and `goal` that it is above 0. One that comes back begins at a
@@ -512,6 +522,16 @@ class Statement:
     fields_chosen: dict[str, list[int]] = field(default_factory=dict)
     """For "same_for_all": each field that it says there is, by its name, in order, with the
     unknowns that it is made of beside its coordinates (ADR 121)."""
+    fields_listed: dict[str, list[str]] = field(default_factory=dict)
+    """For a stated "same_for_all": each field of `fields_chosen` whose list holds fields of the
+    statement, by its name, with those fields by name, in the order written (ADR 157). The field is
+    then made of them too: their lines and their premises print before the line of what is chosen.
+    A shown one has none, as no witness reads a field yet."""
+    of_the_lists: tuple[int, ...] = ()
+    """For a stated "same_for_all" with `fields_listed`: the places in the `everywhere` of `inner`
+    of the premises of the lists (`words._premises_of_the_lists`), noted once they are asked
+    (ADR 157). Each is taken for true before the line of what is chosen, and its example and value
+    are shown from what is given of the lists alone."""
     field_witnessed: list[int] = field(default_factory=list)
     """For "same_for_all": where in the `everywhere` of `inner` the witness of each field is, once
     that is checked. A stated one has none."""
@@ -554,6 +574,11 @@ class Statement:
     not asked again by the next. It is a record of the atoms by their places alone, so a copy of
     the statement with the same atoms keeps it, and a caller that numbers the atoms again drops
     it, with `replace(s, atoms=..., values={})`, as it does `lets`."""
+    valued: dict[int, tuple[int, ...]] = field(default_factory=dict)
+    """For the statement inside a stated "same_for_all": each premise that it claims and that holds
+    numbers that a motion defines, by its place, with those numbers and the jets of fields at them,
+    in order, as `premises._ask_shape` finds them once it is checked (ADR 156). Their value is
+    claimed, and the words say so. Nothing else holds such a number in a premise."""
 
 
 @dataclass

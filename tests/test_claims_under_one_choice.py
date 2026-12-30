@@ -809,6 +809,12 @@ ALLOWED_PROVER_INNER = {
     "language/theorems.py:theorem",
     # What is given of the lists, of one claim: the writer and `_claimed` call it on each.
     "prover/core/placement.py:_numbers_givens",
+    # The premises of the lists of one claim (ADR 157), none where `inner` is None; and the check
+    # that each claim takes the same, which reads the `inner` of each claim's own part.
+    "prover/core/placement.py:_premises_of_the_lists",
+    "language/choices.py:_ask_same_premises_of_the_lists",
+    # The examples of the fields of the lists of one claim: `same_for_all` calls it on each.
+    "language/choices.py:_ask_lists_of_fields",
     # The atoms that a statement says: several claims are walked first, each in turn.
     "prover/witness/book.py:_say",
     # The writer of one claim, which the writer of several calls on each.
@@ -831,6 +837,10 @@ ALLOWED_INNER = {
     "same_for_all.py:_ask_defined_numbers",
     "same_for_all.py:_ask_formula",
     "same_for_all.py:_ask_hypotheses_keep_a_value",
+    # The premises of the lists of one claim (ADR 157), asked by `_ask_numbers`, and under one
+    # choice compared claim by claim, each view's own `inner`.
+    "same_for_all.py:_ask_lists_of_fields",
+    "same_for_all.py:premises",
     "same_for_all.py:_ask_moves",
     "same_for_all.py:_ask_numbers",
     "same_for_all.py:_ask_one_choice",
@@ -849,6 +859,7 @@ ALLOWED_INNER = {
     "words.py:_in_words",
     "words.py:_numbers_givens",
     "words.py:_premises_split",
+    "words.py:_premises_of_the_lists",
     "words.py:_same_for_all_words",
     # The budget's own `inner`, which is not a statement.
     "work.py:__init__",

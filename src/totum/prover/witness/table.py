@@ -17,8 +17,8 @@ from totum.certificates import Atom, Jet
 from totum.certificates.atom_reader import (
     _ATOMS_TOO_DEEP,
     _DEEPEST_ATOMS,
-    _HIGHEST_ORDER,
     _TOO_HIGH_ORDER,
+    _declarable,
     _depths,
 )
 from totum.certificates.atoms import _COMPLEX_GAMMA, _GAMMA_INTEGRALS, Bound, _atoms_in
@@ -958,7 +958,7 @@ class _Table:
             named = atom.kind in ("unknown", "whole", "box_root", "jet")
             if named and len(atom.name) > _LONGEST_NAME:
                 raise NotWritten(_TOO_LONG)
-            if atom.jet is not None and atom.jet.order > _HIGHEST_ORDER:
+            if atom.jet is not None and not _declarable(atom.jet.order):
                 raise NotWritten(_TOO_HIGH_ORDER)
             for bound in (atom.above, atom.below, *(atom.range or ())):
                 if bound is not None:

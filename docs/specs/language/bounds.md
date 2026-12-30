@@ -78,8 +78,10 @@ takes neither step in its search yet: a claim that needs one is stated, or prove
 
 ## Where it stops
 
-- It is only in a claim of `show` and of `everywhere`: not in `given`, a motion's claims, a way of `goes`, an
-  ending of `tells`, or what `claimed_everywhere` claims of a chosen field. Each is refused by name.
+- It is only in a claim of `show`, of `everywhere`, and of what `claimed_everywhere` claims of a chosen field, which is
+  shown from the witness by each of its partials ([what is chosen](../choices.md#a-bound-claimed-of-a-chosen-field),
+  [ADR 159](../../adr/0159-a-bound-claimed-of-a-chosen-field.md)): not in `given`, a motion's claims, a way of
+  `goes`, or an ending of `tells`. Each is refused by name.
 - It is an upper bound on the size of each partial alone: no lower or strict bound, and no other norm.
 - At every point, no root, division, `exp` or `log` of the points in its formulas.
 - A number that a motion defines is bounded through order 1 at most, or K of a motion of order K. Of order 1 only

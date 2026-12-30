@@ -113,4 +113,14 @@ theorems and keeps the arguments of analytic atoms in their certificates.
 
 [ADR 154](0154-the-least-of-several-formulas.md) writes the least of several formulas over a window as the leasts of groups of one or two, with the less of them in the claim: the prover reads f - P of `over_window` as written, shows a goal written as a square by that square, and puts an example into a root of a square with nothing asked.
 
+[ADR 155](0155-derivatives-in-the-start-said.md), proposed, lets a stated `goes` or `tells` say derivatives in the start of any order with `tangent(..., said=True)`, with no rate or start of a block written or worked out, and lets an open statement say a first derivative of a number that a motion defines with no tangents; no step compares or cites either as shown.
+
+[ADR 156](0156-numbers-a-motion-defines-in-what-is-claimed.md), proposed, lets what a stated `same_for_all` claims of a chosen field hold a number that a motion defines at the field's value, said and not shown, with its value claimed in the words, and lets the prover state a claim of such a number at an argument that holds a field with no checked instance.
+
+[ADR 157](0157-a-field-chosen-after-fields.md), proposed, lets the list of a field that a stated `same_for_all` chooses hold fields of the statement, said and not shown: their lines and what they are taken to be print before the line of what is chosen, whose example and value rest on what is given of the lists alone.
+
+[ADR 159](0159-a-bound-claimed-of-a-chosen-field.md) lets `claimed_everywhere` claim a bound on partial derivatives of a chosen field: stated it is said, and shown it is shown from the witness, by each partial of it in the range at every point of `where`, from what is given of the lists alone.
+
+[ADR 160](0160-fields-of-every-order.md) lets a field be of every order, `order=None`, a smooth field, printed "through every order": every rule asks a field's order only as "at least so much", by one helper, and the index of each jet stays at most 32. A bound of every order (its part A2) is not done yet.
+
 [ADR 162](0162-where-of-what-is-claimed-names-nothing-chosen.md) asks that the `where` of what is claimed at every point name no chosen number or field, only its points and what the lists hold, as a choice could else leave it no point and the claim say nothing.

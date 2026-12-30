@@ -71,7 +71,8 @@ y1=1] + dw * top.s(p, w) [jet v1=1]`.
 6. **The derivatives in an argument.** Their rates are worked out by `_change` as before: the chain rule through the
    number by its first jets ([ADR 126](0126-numbers-a-motion-defines-in-claims.md), `_follow_change`), so the inner
    needs its tangents in each argument that moves. Such a jet, at the same definition, unknown, key and arguments as
-   a number of the base rates, is taken in those rates.
+   a number of the base rates, is taken in those rates. An outer without tangents, whose first derivative is said in
+   an open statement ([ADR 155](0155-derivatives-in-the-start-said.md)), has no such rates, and its inner needs none.
 7. **The key** (`follow_keys._Nested`) names such a number by its definition's key, as one shape, its unknown, its
    `by` and its arguments' shapes. So two outers alike but for the inner's rates have two keys. Each key is made once,
    right after its definition is checked, so that a later one can name it.

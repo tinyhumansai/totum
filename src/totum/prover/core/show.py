@@ -20,6 +20,7 @@ from totum.certificates.rules_cases import _REFUTES_PREMISES
 from totum.checking.evidence import keep_shown, note_answer, stating
 from totum.errors import ChemError
 from totum.prover.core.arithmetic import _written_out
+from totum.prover.core.bounds import _ask_template_tangents, _Bounded
 from totum.prover.core.cases import _a_case, _Case, _in_bounds, _is_met
 from totum.prover.core.claims import Claim, _chose, _is_totum, _not_shown, _placed_in, may_be_caught
 from totum.prover.core.domains import _is_defined
@@ -37,6 +38,7 @@ from totum.prover.core.unknowns import (
     _is_unknown,
     _mentions,
     _names_in,
+    _parts_of,
 )
 from totum.prover.motion import ABOUT_NUMBERS, Shown
 from totum.prover.polynomials import ONE, Monomial, constant
@@ -91,6 +93,7 @@ def show(
     if not isinstance(claim, Claim):
         raise ChemError(f"show takes a comparison of unknowns, such as x > 0, not {claim!r}")
     why = stating()
+    _ask_templates_of_show(claim, shown=not why)
     if why:
         if using:
             raise ChemError("a stated claim uses nothing, as it is not shown; leave out `using`")
@@ -112,6 +115,18 @@ def show(
         said = f"'{claim}' was shown{_placed_in(asked_in)} inside a `try`, which may pick a formula"
         _chose(_Choice(claim, said))
     return True
+
+
+def _ask_templates_of_show(claim: Claim, *, shown: bool) -> None:
+    """Refuse a bound's template that holds what a claim of `show` does not take, kept as the
+    bound was made (`bounds._what_it_holds`): first, in a statement that is shown, a first
+    derivative with no tangents in it, which the checker refuses as it reads the motion."""
+    for name in _all_names_in(*_parts_of(claim.of)):
+        bounded = name.bound
+        if isinstance(bounded, _Bounded) and bounded.pending is not None:
+            if shown:
+                _ask_template_tangents(bounded)
+            raise ChemError(bounded.pending)
 
 
 def _proof_of(

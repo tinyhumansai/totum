@@ -416,7 +416,9 @@ _PROVER_READERS = {
     "motions/goes.py": 1,
     "motions/goes_events.py": 4,
     "motions/joins.py": 6,
-    "language/choices.py": 7,
+    # One more since ADR 157: `_ask_lists_of_fields` reads `same_for_all`'s `chosen`, the lists of
+    # its numbers, and no event.
+    "language/choices.py": 8,
 }
 """How many times each module of the prover, of `motions/` and of `language/` names the events of
 what it shows or the unknowns that an event chooses for (the code review's n-1). The prover's

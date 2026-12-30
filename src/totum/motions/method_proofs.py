@@ -7,12 +7,13 @@ way through it. What has to be trusted is the prover, `joined`, and the rule in 
 """
 
 import sys
-from collections.abc import Iterable, Iterator, Mapping, Sequence
+from collections.abc import Iterable, Iterator, Mapping, Sequence, Set
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from types import CodeType
 
 from totum.certificates.endings import _SURE_IN_A_WAY
+from totum.certificates.rules_methods import _SAID_MATCHED
 from totum.checking.evidence import assume, keep_shown, stating, use_theorem
 from totum.errors import ChemError
 from totum.motions.joins import (
@@ -74,7 +75,12 @@ from totum.prover import (
 )
 from totum.prover.core.placement import Help, _builds_on_none
 from totum.prover.core.premises import _taken_here
-from totum.prover.motions.tangents import _as_checked, _in_the_start
+from totum.prover.motions.tangents import (
+    _as_checked,
+    _in_the_start,
+    _said_blocks,
+    _said_directions,
+)
 
 
 @dataclass
@@ -323,6 +329,9 @@ class _Going:
         shown = next((one for one in found if one.rule == "tells"), None)
         if shown is None:
             raise ChemError(f"theorem '{name}' does not say that a method tells anything")
+        # As `certificates/` asks by `_moves_alike` (ADR 155): its blocks have no rate.
+        if shown.in_start is not None and shown.in_start.said:
+            raise ChemError(_SAID_MATCHED)
         if not _is_one_motion(shown, self.changing, self.begun):
             raise ChemError(
                 f"theorem '{name}' is about another motion, or another start. `goes_by` takes one "
@@ -676,11 +685,13 @@ def tells(
     """
     caller = sys._getframe(1).f_code
     open_why = stating()
-    changing = _rates(rates)
+    changing = _rates(rates, said=bool(open_why))
     if not changing:
         raise ChemError("nothing moves; say how each unknown changes, such as [(place, speed)]")
     given_start = _as_claims(start, "start")
-    begins_along, tangent = _in_the_start(rates, given_start)
+    begins_along, tangent = _in_the_start(rates, given_start, bool(open_why))
+    # Said derivatives in the start have no rate and are not fixed (ADR 155).
+    said = _said_blocks(tangent)
     begun = [*begins_along, *given_start]
     ways = [one for one in _listed(endings, "endings", "endings") if isinstance(one, Ending)]
     if not ways or len(ways) != len(list(endings)):
@@ -717,10 +728,10 @@ def tells(
     numbers = {n for one in ways for part in one.parts for n in part.for_each}
     named = {n for one in ways for n in one.some}
     _ask_for_one_part_each(changing, first, numbers, named)
-    not_exact = {*changing, *first, *numbers, *named}
+    not_exact = {*changing, *first, *numbers, *named, *said}
     _choices_hold("tells", not_exact)
     fixed = [claim for claim in _now.given if not _mentions(claim.of, not_exact)]
-    exact = _exact_numbers(changing, begun, ways, fixed, not_exact)
+    exact = _exact_numbers(changing, begun, ways, fixed, not_exact, said, _said_directions(tangent))
     _ask_for_one_start(changing, begun, not_exact)
     what = "all claims of `start`"
     _ask_for_a_start(begun, _as_claims(example, "example"), not_exact, what, checked_later=False)
@@ -870,12 +881,17 @@ def _exact_numbers(
     ways: Sequence[Ending],
     fixed: Sequence[Claim],
     not_exact: set[int],
+    said: Set[int] = frozenset(),
+    told: Sequence[Unknown] = (),
 ) -> set[int]:
     """The exact numbers of the start: every unknown that is spoken of and has no other part.
 
-    A whole unknown is one too: a whole number is a fraction, and it never changes.
+    A whole unknown is one too: a whole number is a fraction, and it never changes. The
+    derivatives in the start that are said (`said`, ADR 155) have no rate and are no number of an
+    ending. `told` holds other formulas that the statement speaks of: the directions of a said
+    tangent, which no block start names.
     """
-    spoken = [*changing.values(), *(claim.of for claim in (*begun, *fixed))]
+    spoken = [*changing.values(), *(claim.of for claim in (*begun, *fixed)), *told]
     spoken += [c.of for one in ways for part in one.parts for c in part.claims()]
     found = {one.number for one in _unknowns_in(spoken)} - not_exact
     for number in sorted(found):
@@ -886,7 +902,7 @@ def _exact_numbers(
         for part in one.parts:
             for claim in part.claims():
                 for name in _unknowns_in([claim.of]):
-                    free = name.number in not_exact and name.number not in changing
+                    free = name.number in not_exact and name.number not in (*changing, *said)
                     if free and name.number not in (*part.for_each, *one.some):
                         raise ChemError(
                             f"the ending '{one.name}' speaks of {name.text}, so put it in "

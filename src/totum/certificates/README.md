@@ -124,6 +124,7 @@ A rule is one kind of statement. Its function is `_check_<rule>`, and `driver.py
 | `events_in_goes.py` | 183 | the one event of a `goes`, and the links of its ways (ADR 143) |
 | `same_for_all.py` | 781 | `same_for_all`, which checks the statement inside it by that one's rule, from the table |
 | `fields_chosen.py` | 296 | a field in `same_for_all`: its witness, the premise that says it, and what is claimed of it |
+| `claimed_values.py` | 128 | numbers that a motion defines in what a stated `same_for_all` claims of a chosen field: their shape, the fields read through their motions, and the words of a refusal (ADR 156) |
 | `encloses.py` | 237 | `encloses` |
 | `emerges.py` | 402 | `emerges` |
 | `laws.py` | 345 | Laws derived from other laws |

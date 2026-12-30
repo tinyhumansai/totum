@@ -13,20 +13,23 @@ Trusts: the standard library, and the other modules of this folder. Nothing of t
 
 from collections.abc import Sequence
 from dataclasses import replace
+from typing import NamedTuple
 
-from .atoms import Atom
+from .atoms import Atom, _at_least
 from .core import Claim, Json, Polynomial, _ask
+from .follows import _VALUE_KINDS
 from .formulas import (
     _Budget,
     _change,
     _has_a_value,
+    _parts_for_a_value,
     _reachable,
     _unknowns,
     _vanishes,
 )
 from .polynomials import _add, _atom, _by_power, _number, _polynomial, _weight
 from .statements import InStart, Move, Statement
-from .work import _keeping, _Kept, _pass_work, _spend, _within
+from .work import _TERM, _keeping, _Kept, _pass_work, _spend, _within
 
 _MOST_ORDER = 12
 """The largest order of a block: the sum of its multi-index."""
@@ -59,6 +62,41 @@ _MOTION_ITSELF = (
     "of the motion itself"
 )
 
+_SAID_ONLY_OPEN = (
+    "derivatives in the start that are said, and not worked out, are only in a stated goes or "
+    "tells, so far"
+)
+_SAID_HAS_NONE = (
+    "a derivative in the start that is said has no rate, no start and is not fixed: the line "
+    "after the start says what it is"
+)
+_SAID_IN_WAYS = (
+    "a derivative in the start that is said is only in the goal, always or so of what a way or "
+    "an ending says, so far"
+)
+_SAID_BOUND = "a derivative in the start that is said is a plain unknown with no bound"
+_SAID_NOT_SMOOTH = (
+    "a derivative in the start that is said needs rates made of sums, products, roots, one "
+    "over, waves, e, logs, atan, erf, whole numbers and fields, and no Gamma, so far"
+)
+_SAID_MOVED_START = (
+    "the start of a tracked unknown, when a number is moved and the derivatives are said, is made "
+    "of what never changes, with sums, products, roots, one over, waves, e, logs, atan, erf and "
+    "whole numbers"
+)
+_SAID_DIRECTION = (
+    "a direction of derivatives in the start that are said has a value at every start: each part "
+    "of it is in what is given or at first, has a value whatever is true, or is one over what is "
+    "given as not 0, or a root or a log of what is given as above 0"
+)
+"""Why a said form is refused whose direction may have no value at a start that the statement
+speaks of (ADR 155): the words define the blocks along it, and nothing else gives it one."""
+_SAID_KINDS = (*_SMOOTH_OR_WHOLE, "atan", "erf_integral")
+"""What the rates of a motion whose derivatives in the start are said are made of, beside fields
+(ADR 155): each kind's derivatives of every order ask only for what its first derivative asks for
+(ADR 149's closure), and whole numbers and pi have none. Gamma is left out: the derivative of
+Gamma' is not one of these, so the walk of one order would not close."""
+
 
 def _read_tangent(data: Json, atoms: Sequence[Atom]) -> InStart:
     """Read the older field of ADR 116, `[[x, vx, d], ...]`, as one direction and the block (1)."""
@@ -88,8 +126,13 @@ def _read_in_start(data: Json, atoms: Sequence[Atom]) -> InStart:
     and for each tracked unknown, in the same order in every block and direction, its derivative.
     """
     _ask(
-        isinstance(data, dict) and set(data) == {"moves", "blocks"},
+        isinstance(data, dict) and set(data) - {"said"} == {"moves", "blocks"},
         "derivatives in the start are its moves and its blocks",
+    )
+    # One form for each (ADR 155): blocks that are said write `"said": true`, others leave it out.
+    _ask(
+        data.get("said", True) is True,
+        "derivatives in the start that are said write said as true, and others leave it out",
     )
     moves_data, blocks_data = data["moves"], data["blocks"]
     _ask(
@@ -160,7 +203,7 @@ def _read_in_start(data: Json, atoms: Sequence[Atom]) -> InStart:
             "a direction has a formula for each tracked unknown, in the order of the blocks",
         )
         moves.append(Move(direction=tuple(_polynomial(d, len(atoms)) for _, d in along)))
-    return InStart(tracked, tuple(moves), tuple(blocks))
+    return InStart(tracked, tuple(moves), tuple(blocks), said="said" in data)
 
 
 def _start_of(
@@ -238,6 +281,12 @@ def _smooth_whole_or_field(atoms: Sequence[Atom], *formulas: Polynomial) -> bool
         atoms[atom].kind in (*_SMOOTH_OR_WHOLE, *_ANALYTIC_SMOOTH, _FIELD)
         for atom in _reachable(atoms, *formulas)
     )
+
+
+def _said_kinds(atoms: Sequence[Atom], *formulas: Polynomial) -> bool:
+    """Whether every atom of these rates, at any depth, is of `_SAID_KINDS` or a field at some
+    arguments (ADR 155)."""
+    return all(atoms[atom].kind in (*_SAID_KINDS, _FIELD) for atom in _reachable(atoms, *formulas))
 
 
 def _ask_nothing_tied(atoms: Sequence[Atom], params: set[int], claims: Sequence[Claim]) -> None:
@@ -371,8 +420,22 @@ def _check_in_start(s: Statement) -> InStart:
         return _checked_in_start(s, kept)
 
 
-def _checked_in_start(s: Statement, kept: _Kept) -> InStart:
-    """`_check_in_start`, with what it keeps counted in `kept`."""
+class _Shape(NamedTuple):
+    """What steps 1 to 5 of `_check_in_start` find, but the starts: the moved numbers, the unknowns
+    of the blocks, those of the motion itself and their rates, what never changes and is no limit,
+    and each block by its multi-index."""
+
+    params: set[int]
+    ts: set[int]
+    base: set[int]
+    rates: dict[int, Polynomial]
+    still: set[int]
+    table: dict[tuple[int, ...], tuple[int, ...]]
+
+
+def _ask_shape(s: Statement, said: bool) -> _Shape:
+    """Steps 1 to 5 of `_check_in_start` but the starts, which a said form asks as its own: with
+    `said` (ADR 155), the blocks have no rate and are not fixed, and the rates hold no Gamma."""
     found = s.in_start
     assert found is not None
     atoms: Sequence[Atom] = s.atoms
@@ -380,7 +443,13 @@ def _checked_in_start(s: Statement, kept: _Kept) -> InStart:
     derivatives = found.derivatives()
     named = [*tracked, *derivatives]
     _ask(len(set(named)) == len(named), "a derivative in the start names an unknown twice")
-    _ask(set(named) <= s.rates.keys(), "a derivative in the start is of an unknown that moves")
+    if said:
+        _ask(
+            set(tracked) <= s.rates.keys(), "a derivative in the start is of an unknown that moves"
+        )
+        _ask(not set(derivatives) & (s.rates.keys() | s.fixed), _SAID_HAS_NONE)
+    else:
+        _ask(set(named) <= s.rates.keys(), "a derivative in the start is of an unknown that moves")
     indices = [index for index, _ in blocks]
     table = dict(blocks)
     _ask(len(table) == len(blocks), "two blocks of derivatives in the start have one multi-index")
@@ -432,7 +501,10 @@ def _checked_in_start(s: Statement, kept: _Kept) -> InStart:
         "an unknown in the rates has no rate and is not fixed, so there is no derivative in the "
         "start",
     )
-    _ask(_smooth_whole_or_field(atoms, *s.rates.values()), _NOT_SMOOTH)
+    if said:
+        _ask(_said_kinds(atoms, *s.rates.values()), _SAID_NOT_SMOOTH)
+    else:
+        _ask(_smooth_whole_or_field(atoms, *s.rates.values()), _NOT_SMOOTH)
     others = base - set(tracked)
     unmoved = _unknowns(atoms, *(rates[atom] for atom in others))
     _ask(
@@ -450,6 +522,19 @@ def _checked_in_start(s: Statement, kept: _Kept) -> InStart:
                 not _unknowns(atoms, d) & params,
                 "a direction holds no moved number: move the number on its own",
             )
+    return _Shape(params, ts, base, rates, still, table)
+
+
+def _checked_in_start(s: Statement, kept: _Kept) -> InStart:
+    """`_check_in_start`, with what it keeps counted in `kept`."""
+    found = s.in_start
+    assert found is not None
+    atoms: Sequence[Atom] = s.atoms
+    tracked, moves, blocks = found.tracked, found.moves, found.blocks
+    derivatives = found.derivatives()
+    indices = [index for index, _ in blocks]
+    size = len(moves)
+    params, ts, base, rates, still, table = _ask_shape(s, said=False)
     order = found.order()
     # The index of the budget is made of every atom, by its kind and what it is made of.
     _spend(sum(_pass_work(one.of) + sum(map(_pass_work, one.members)) for one in atoms))
@@ -599,6 +684,215 @@ def _checked_in_start(s: Statement, kept: _Kept) -> InStart:
         )
         return replace(found, moved_start=tuple(begins[x] for x in tracked))
     return found
+
+
+def _check_said_in_start(s: Statement) -> InStart:
+    """Ask what makes the derivatives in the start exist when they are said, and not worked out
+    (ADR 155), and give back the derivatives in the start with the start that is moved, if any.
+
+    The statement is an open "goes" or "tells" (the reader asks it), so nothing is shown of it,
+    and no rule takes it for shown. With T, B, X, O, P and K as in `_check_in_start`, it asks:
+
+    1. **Shape.** Steps 1 to 5 of `_check_in_start` but the starts (`_ask_shape`), with no rate for
+       any block, no block fixed, and no Gamma in the rates (`_SAID_KINDS`). Each block is a plain
+       unknown with no bound.
+    2. **Where a block is.** Only in the goal, always or so of what a way of "goes", or an ending
+       of "tells", says (`_ask_said_placed`): in no claim at first, so it has no start but its
+       meaning, and in nothing else that a check of the motion would read.
+    3. **The moved start.** With P, each x of X has one claim `x - S == 0` at first, S made of
+       what never changes and `_SAID_KINDS`; a claim at first that holds P is one of those; and a
+       claim taken for true that names P names nothing else (`_ask_nothing_tied`).
+    4. **C^K where the motion goes.** Each atom that the first derivative of each atom of the
+       rates of B asks for, along B and P, is in those rates or has a value whatever is true. Each
+       derivative F^(i) of a field there, at any depth, of declared order r, has |i| + K + 1 <= r
+       where its arguments hold an unknown of X or of P, and |i| + K <= r where they hold only
+       unknowns of O: ADR 138's two rules (`_ask_said_fields`).
+    5. **The start is C^K in P.** Each atom that the first derivative of S along P asks for is in
+       the claims at first or has a value whatever is true.
+    6. **Each direction has a value at every start** (`_ask_said_directions`), as the start of its
+       block gives a worked form.
+
+    **Why that is enough.** Each kind of `_SAID_KINDS` is C^infinity wherever it has a value, but
+    a root at 0, and each atom that its derivatives of any order ask for is one that its first
+    asks for: one over a root, one over p, the other wave, e itself, one over 1 + p^2 (ADR 149's
+    closure, which a test walks for these kinds). A whole number and pi have no rate. So by 4 the
+    rates of B are C^infinity, off the fields, on the open set U where every atom of them has a
+    value; a field's derivative F^(i) with |i| + K <= r is C^K at smooth arguments (ADR 105, 138).
+    So the rates are C^K in the state and P on U, and S is C^K in P by 5. A motion of B stays in
+    U, each d_i is one number by 6, and the flow from xi(h) = S(p + h_P) + sum h_i d_i is C^K in h
+    near 0 at each moment of the motion (Hartman, Ordinary Differential Equations, chapter V,
+    section 4). So each block, which
+    the words define as that derivative, has a value at each moment that the motion has, and it is
+    one number. Nothing of this needs the rates of the blocks: in `_check_in_start` they are only
+    how a proof reasons about them, and a said statement has no proof. ADR 138's +1 where the start
+    moves asks one order more than the meaning needs, which is sound, and keeps one rule for both.
+
+    **Work** (ADR 129). The shape is spent for each block and each move of each block before it is
+    walked; the walk of 4 is of one order, spent per atom as `_change` spends; no term depends on
+    K, so order 12 costs what order 2 does. A program without `"said"` never comes here.
+    """
+    found = s.in_start
+    assert found is not None
+    tracked, moves, blocks = found.tracked, found.moves, found.blocks
+    _spend(_TERM * len(blocks) * (1 + len(moves)))
+    params, ts, base, rates, still, _ = _ask_shape(s, said=True)
+    atoms: Sequence[Atom] = s.atoms
+    _ask(
+        all(
+            atoms[w].above is None and atoms[w].below is None and atoms[w].range is None
+            for w in sorted(ts)
+        ),
+        _SAID_BOUND,
+    )
+    _ask_said_placed(s, ts)
+    order = found.order()
+    there = _reachable(atoms, *rates.values())
+    _ask_said_fields(atoms, there, set(tracked) | params, base | params, order)
+    # The index of the budget is made of every atom, by its kind and what it is made of.
+    _spend(sum(_pass_work(one.of) + sum(map(_pass_work, one.members)) for one in atoms))
+    budget = _Budget(_MOST_WORK, _TOO_LARGE, atoms)
+    assert budget.atoms is not None
+    atoms = budget.atoms
+    naming = _naming(atoms, s.start)
+    begins: dict[int, Polynomial] = {}
+    if params:
+        begins = _moved_start(s, naming, budget)
+        used: set[int] = set()
+        for x, at in begins.items():
+            _ask(
+                _unknowns(atoms, at) <= still
+                and all(atoms[atom].kind in _SAID_KINDS for atom in _reachable(atoms, at)),
+                _SAID_MOVED_START,
+            )
+            used |= set(naming.get(x, []))
+        holding = {n for number in params for n in naming.get(number, [])}
+        _ask(
+            holding <= used,
+            "a claim at first that holds a moved number is the start of a tracked unknown",
+        )
+        taken = [
+            *s.given,
+            *s.throughout,
+            *(
+                claim
+                for one in s.assumed
+                for part in one.says
+                for claim in (*part.goal, *part.always)
+            ),
+            *(claim for premise in s.everywhere for claim in (*premise.where, *premise.claims)),
+        ]
+        _ask_nothing_tied(atoms, params, taken)
+    needed: set[int] = set()
+    _levels(atoms, there, sorted(base | params), 1, needed, budget)
+    known = s.values
+    _ask(
+        all(atom in there or _has_a_value(atoms, atom, known, budget) for atom in needed),
+        _MOTION_ITSELF,
+    )
+    _ask_said_directions(s, atoms, moves, budget)
+    if not params:
+        return found
+    needed_start: set[int] = set()
+    _levels(atoms, _reachable(atoms, *begins.values()), sorted(params), 1, needed_start, budget)
+    at_first = _reachable(atoms, *(of for _, of in s.start))
+    _ask(
+        all(atom in at_first or _has_a_value(atoms, atom, known, budget) for atom in needed_start),
+        "the start may have no derivative in a moved number: what that needs is not in the "
+        "claims at first",
+    )
+    return replace(found, moved_start=tuple(begins[x] for x in tracked))
+
+
+def _ask_said_directions(
+    s: Statement, atoms: Sequence[Atom], moves: Sequence[Move], budget: _Budget
+) -> None:
+    """Each direction of a said form has a value at every start that the statement speaks of.
+
+    The flow from xi(h) = S + sum h_i d_i of `_check_said_in_start` needs each d_i to be one
+    number, and in a worked form the start of its block, `w - d == 0`, is a claim at first, so a
+    start at which d has none is no start of the statement. A said form writes no such start, so
+    this asks it: each atom of each direction is in what is given or in a claim at first, which
+    are taken for true and so have a value; or it has one wherever what it is made of does
+    (`_parts_for_a_value`), which is asked of those parts in turn; or it is one over, a root or a
+    log of a formula that a given claim, word for word, says is not 0 or above 0, as
+    `follows._VALUE_KINDS` reads the start of a definition. A direction is made of what never
+    changes (`_ask_shape`), so each of these holds at every moment if it holds at the start.
+
+    **Work** (ADR 129): each atom that the directions reach, and each given compared with one,
+    is spent before it is looked at. A direction of numbers alone reaches none, and spends
+    nothing."""
+    reached = sorted(_reachable(atoms, *(d for move in moves for d in move.direction or ())))
+    if not reached:
+        return
+    _spend(_TERM * len(reached))
+    taken = _reachable(atoms, *(of for _, of in (*s.given, *s.start)))
+    for atom in reached:
+        if atom in taken:
+            continue
+        one = atoms[atom]
+        kinds = _VALUE_KINDS.get(one.kind, ())
+        if kinds:
+            _spend(_TERM * len(s.given))
+            if any(kind in kinds and not _add(of, one.of, -1) for kind, of in s.given):
+                continue
+        _ask(_parts_for_a_value(atoms, atom, budget) is not False, _SAID_DIRECTION)
+
+
+def _ask_said_placed(s: Statement, ts: set[int]) -> None:
+    """A block of a said form is only in the goal, always or so of what a way or an ending says
+    (ADR 155): in no claim at first, as its meaning is its start, and in nothing else that a check
+    of the motion reads, so that no rule meets it as a number that is free, fixed, or chosen."""
+    atoms = s.atoms
+    _ask(not _unknowns(atoms, *(of for _, of in s.start)) & ts, _SAID_HAS_NONE)
+    elsewhere = [of for _, of in (*s.given, *s.throughout)]
+    elsewhere += [_atom(n) for premise in s.everywhere for n in premise.at]
+    elsewhere += [of for p in s.everywhere for _, of in (*p.where, *p.claims)]
+    elsewhere += list(s.examples.values())
+    numbers: set[int] = set()
+    parts = [(one, True) for one in s.endings]
+    parts += [(one, False) for one in (*s.assumed, *s.past)]
+    for one, way in parts:
+        numbers |= one.some
+        for part in one.says:
+            numbers |= part.each
+            if not way:
+                elsewhere += [of for _, of in (*part.goal, *part.always, *part.so)]
+            elsewhere += [of for _, of in part.when]
+            elsewhere += [*(part.by or ()), *([part.first[1]] if part.first is not None else [])]
+            for moment in part.moments:
+                elsewhere += [of for _, of in (*moment.goal, *moment.up_to)]
+                elsewhere += [moment.first[1]] if moment.first is not None else []
+    _ask(not numbers & ts and not _unknowns(atoms, *elsewhere) & ts, _SAID_IN_WAYS)
+
+
+def _ask_said_fields(
+    atoms: Sequence[Atom], there: set[int], moved: set[int], moving: set[int], order: int
+) -> None:
+    """ADR 138's order rule for each derivative of a field in the rates of a motion whose
+    derivatives in the start are said, at any depth, as written (ADR 155): with i its index and r
+    its field's order, |i| + K + 1 <= r where its arguments hold a tracked unknown or a moved
+    number (`moved`), and |i| + K <= r where they hold only other unknowns that move. In the
+    prover's words, which refuse it first."""
+    jets = sorted(atom for atom in there if atoms[atom].kind == _FIELD)
+    _spend(_TERM * len(jets))
+    for atom in jets:
+        one = atoms[atom]
+        jet = one.jet
+        assert jet is not None
+        held = _unknowns(atoms, *one.members)
+        own = sum(jet.index)
+        if held & moved:
+            _ask(
+                _at_least(jet.order, own + order + 1),
+                f"derivatives of order {order} in the start need field {one.name} of order "
+                f"{own + order + 1}, one more than its derivatives in their rates: declare it so",
+            )
+        elif held & moving:
+            _ask(
+                _at_least(jet.order, own + order),
+                f"field {one.name} is at what the start does not move; derivatives of order "
+                f"{order} in the start still need it of order {own + order}: declare it so",
+            )
 
 
 def _starting_at(

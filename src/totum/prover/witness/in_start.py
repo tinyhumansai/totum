@@ -13,7 +13,7 @@ from totum.certificates.core import Refused
 from totum.certificates.endings import _read_assumed, _read_endings
 from totum.certificates.polynomials import _polynomial
 from totum.certificates.statements import Premise, Statement
-from totum.certificates.tangents import _check_in_start, _read_in_start
+from totum.certificates.tangents import _check_in_start, _check_said_in_start, _read_in_start
 from totum.errors import ChemError
 from totum.prover.core.state import _names
 from totum.prover.motion import Shown
@@ -78,7 +78,11 @@ def _ask_in_start(shown: Shown) -> Shown:
             ],
         )
         statement.in_start = _read_in_start(data["in_start"], atoms)
-        _check_in_start(statement)
+        # Said (ADR 155), the statement is open, as `_in_the_start` asked.
+        if statement.in_start.said:
+            _check_said_in_start(statement)
+        else:
+            _check_in_start(statement)
     except Refused as refused:
         raise ChemError(str(refused)) from None
     return shown

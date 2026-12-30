@@ -254,6 +254,40 @@ def _numbers_givens(shown: Shown) -> tuple[list[Claim], list[Claim], list[Claim]
     return about, claimed, rest
 
 
+def _fields_named_by(formulas: Iterable[Unknown]) -> dict[int, object]:
+    """The fields that some formulas name, as a jet of each, by `id`, also in a bound's template
+    (ADR 147), as `certificates/` sees inside it."""
+    from totum.prover.core.bounds import _Bounded
+
+    names = _all_names_in(*(part for one in formulas for part in _parts_of(one)))
+    names += [
+        one
+        for name in names
+        if isinstance(name.bound, _Bounded)
+        for formula in name.bound.formulas
+        for one in _all_names_in(*_parts_of(formula))
+    ]
+    return {id(name.jet.field): name.jet.field for name in names if name.jet is not None}
+
+
+def _premises_of_the_lists(shown: Shown) -> list[int]:
+    """For a stated `same_for_all` whose lists hold fields (ADR 157): the places in the statement
+    inside of the premises of the lists, as `certificates.words._premises_of_the_lists` finds
+    them: taken for true, and naming a field that a list holds."""
+    inner = shown.inner
+    if not shown.fields_listed or inner is None:
+        return []
+    listed = {id(one) for _, fields in shown.fields_listed for one in fields}
+    witnessed = [premise for _, premise in shown.field_choice]
+    return [
+        index
+        for index, premise in enumerate(inner.everywhere)
+        if not premise.claimed
+        and not any(premise is one for one in witnessed)
+        and _fields_named_by(premise.formulas()).keys() & listed
+    ]
+
+
 def _used(what: Usable | Placed, caller: CodeType) -> list[Claim]:
     """What a theorem about numbers says of the ones here, if all that it was given is so here."""
     placed = what if isinstance(what, Placed) else Placed(what)

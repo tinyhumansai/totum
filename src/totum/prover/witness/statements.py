@@ -22,7 +22,8 @@ from totum.prover.core.domains import (
     _zero_point,
 )
 from totum.prover.core.fields import _differentiate
-from totum.prover.core.placement import _numbers_givens
+from totum.prover.core.placement import _numbers_givens, _premises_of_the_lists
+from totum.prover.core.premises import _example_proofs, _examples_of
 from totum.prover.core.search import _shown
 from totum.prover.core.state import _Name, _names
 from totum.prover.core.substitution import _one_put_in, _put_in
@@ -271,23 +272,49 @@ def _one_claim(
         table.premises = inner.everywhere
     record = book.record(table, inner, tuple(claim for _, claim in shown.choice))
     about, _, _ = _numbers_givens(shown)
+    of_lists = _premises_of_the_lists(shown)
     if "everywhere_defined" in record:
         # What is claimed of what is chosen has a value from what is given of the lists alone,
-        # as its proofs are made from that alone (ADR 123).
+        # as its proofs are made from that alone (ADR 123). So has a premise of the lists, which
+        # is said before what is chosen (ADR 157).
         record["everywhere_defined"] = [
-            _defined(book, table, premise, about) if premise.claimed else steps
-            for premise, steps in zip(inner.everywhere, record["everywhere_defined"], strict=True)
+            _defined(book, table, premise, about) if premise.claimed or index in of_lists else steps
+            for index, (premise, steps) in enumerate(
+                zip(inner.everywhere, record["everywhere_defined"], strict=True)
+            )
         ]
+    if of_lists:
+        # And its example meets it from what is given of the lists alone (ADR 157).
+        premises = [inner.everywhere[index] for index in of_lists]
+        examples = _examples_of([p for p in inner.everywhere if not p.claimed])
+        for index, (where, proofs) in zip(
+            of_lists, _example_proofs(premises, about, examples), strict=True
+        ):
+            whole = _one_of([*about, *where])
+            record["examples_shown"][index] = [
+                {"partials": [_Writer(book, table, whole).end(one) for one in proof]}
+                if isinstance(proof, list)
+                else _Writer(book, table, whole).end(proof)
+                for proof in proofs
+            ]
     numbers = {table.name(_names[number]) for number, _ in shown.chosen}
     record["witness"] = [pair for pair in record["witness"] if pair[0] not in numbers]
     chosen = [
         [table.name(_names[number]), [table.name(_names[member]) for member in members]]
         for number, members in shown.chosen
     ]
+    held = dict((id(one), others) for one, others in shown.fields_listed)
+    for others in held.values():
+        if any(other not in table._fields for other in others):
+            raise NotWritten("a field in a list is not a field here")
     fields = [
         [
             table._fields[one],
-            [table.name(_names[member]) for member in members],
+            [
+                *(table.name(_names[member]) for member in members),
+                # The fields of its list, by name (ADR 157).
+                *(table._fields[other] for other in held.get(id(one), ())),
+            ],
             # A field said to be a polynomial (ADR 139).
             *(["polynomial"] if id(one) in shown.polynomial_fields else []),
         ]
@@ -323,7 +350,15 @@ def _one_claim(
             ],
             "field_claimed": [
                 [
-                    _Writer(book, table, _one_of([*about, *where])).end(proof, formulas)
+                    # A bound has a proof for each partial of the witness in its range (ADR 159).
+                    {
+                        "partials": [
+                            _Writer(book, table, _one_of([*about, *where])).end(one, formulas)
+                            for one in proof
+                        ]
+                    }
+                    if isinstance(proof, tuple)
+                    else _Writer(book, table, _one_of([*about, *where])).end(proof, formulas)
                     for proof in proofs
                 ]
                 for where, proofs in shown.field_proofs

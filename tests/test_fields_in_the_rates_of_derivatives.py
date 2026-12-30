@@ -607,6 +607,8 @@ def test_the_budget_s_index_finds_each_jet_as_the_pass_does(program: str, name: 
         if one.jet is None:
             continue
         elsewhere = replace(one, members=tuple({**m, (): Fraction(7)} for m in one.members))
+        # The program's fields have a finite order; `order` may be None since ADR 160.
+        assert one.jet.order is not None
         for index in indices(len(one.jet.index), one.jet.order):
             here = _next_jet(budget.atoms, one, index, budget)
             assert here == _next_jet(atoms, one, index)

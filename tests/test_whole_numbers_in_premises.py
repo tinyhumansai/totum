@@ -370,7 +370,7 @@ def test_refuses_a_point_under_e_to_a_power_in_a_premise(monkeypatch: pytest.Mon
     forged = _at_two_points()
     assert why(forged) == "two_points: a premise with a power of a point is not taken yet"
     # Each proof of the file is right: without the check, the false claim is printed.
-    monkeypatch.setattr(premises, "_ask_shape", lambda s, premise, steady: None)
+    monkeypatch.setattr(premises, "_ask_shape", lambda s, premise, steady, claimed=None: None)
     assert said(forged)["two_points"][-1] == "so, from then on: z >= 0"
 
 

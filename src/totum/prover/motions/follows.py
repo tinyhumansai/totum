@@ -182,6 +182,10 @@ class Follow:
         With `by` a list of arguments, one for each time it is differentiated, as `by=[a1, a1]`,
         it is a derivative of order 2 or more, of a motion of that order at least (ADR 149). The
         list is held as a count for each argument, so `[a1, h1]` and `[h1, a1]` are one number.
+
+        A first derivative is taken with or without the motion's derivatives in that argument,
+        `along`: an open statement may say it with none (ADR 155), and a proof that gives it a
+        value asks for them (`Claim._proof_here`), as only they let `jet` give it one.
         """
         name = _number_of(unknown, "the number of a motion is of one of its unknowns, and it")
         if name.number not in self.rates:
@@ -197,11 +201,6 @@ class Follow:
         index = self.arguments.index(axis)
         if name not in self.base():
             raise ChemError(_OF_ITSELF)
-        if not any(i == index for _, i, _ in self.tangents):
-            raise ChemError(
-                f"a derivative in {axis.text} needs the derivatives of the motion in it: give them "
-                f"in `along`, as along=[({axis.text}, [(x, dx), ...])]"
-            )
         return Number(self, place, index)
 
     def _counts(self, name: _Name, by: Sequence[object]) -> tuple[int, ...]:
@@ -1092,14 +1091,19 @@ def _jets(
     what `ends` gives before them."""
     ended = shown_there[0]
     found: list[Claim] = []
-    # First derivatives alone: one of a higher order has no fact, so far (ADR 149).
+    # First derivatives alone: one of a higher order has no fact, so far (ADR 149). And only in an
+    # argument with tangents: one said with none (ADR 155) has no fact from them, and a proof that
+    # needs its value is refused (`Claim._proof_here`).
+    with_tangents = {i for _, i, _ in d.tangents}
     for i in {name.follow.by for name in d.entries(at) if name.follow is not None}:
-        if isinstance(i, int):
+        if isinstance(i, int) and i in with_tangents:
             _moment(d, at, i)  # The derivative of the moment comes first, and the others use it.
     names = [
         name
         for name in d.entries(at)
-        if name.follow is not None and isinstance(name.follow.by, int)
+        if name.follow is not None
+        and isinstance(name.follow.by, int)
+        and name.follow.by in with_tangents
     ]
     clock = list(d.rates).index(d.clock.number)
     names.sort(key=lambda name: name.follow.unknown != clock)  # type: ignore[union-attr]

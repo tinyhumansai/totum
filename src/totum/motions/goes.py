@@ -10,11 +10,12 @@ assumptions. `certificates/rules_goes.py` has the rule.
 """
 
 import sys
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping, Sequence, Set
 from dataclasses import dataclass, field
 from types import CodeType
 
 from totum.certificates.endings import _SURE_IN_A_WAY
+from totum.certificates.rules_methods import _SAID_MATCHED
 from totum.checking.evidence import assume, keep_shown, stating, use_theorem
 from totum.errors import ChemError
 from totum.motions.goes_events import _event_of_goes, _same_events
@@ -62,7 +63,12 @@ from totum.prover.core.premises import _taken_here
 from totum.prover.core.unknowns import _wholes_in
 from totum.prover.motion import InStartShown, Jump
 from totum.prover.motions.follows import meeting
-from totum.prover.motions.tangents import _as_checked, _in_the_start
+from totum.prover.motions.tangents import (
+    _as_checked,
+    _in_the_start,
+    _said_blocks,
+    _said_directions,
+)
 
 # --- How the motions are split. ---
 
@@ -425,11 +431,13 @@ def goes(
     """
     caller = sys._getframe(1).f_code
     open_why = stating()
-    changing = _rates(rates)
+    changing = _rates(rates, said=bool(open_why))
     if not changing:
         raise ChemError("nothing moves; say how each unknown changes, such as [(place, speed)]")
     given_start = _as_claims(start, "start")
-    begins_along, tangent = _in_the_start(rates, given_start)
+    begins_along, tangent = _in_the_start(rates, given_start, bool(open_why))
+    # Said derivatives in the start have no rate and are not fixed (ADR 155).
+    said = _said_blocks(tangent)
     begun = [*begins_along, *given_start]
     nature = _as_claims(throughout, "throughout")
     found = _listed(ways, "ways", "endings")
@@ -456,18 +464,20 @@ def goes(
     # A number of the past is its own, as one of an assumption is (ADR 141).
     own = _assumed_numbers([*assumed, *past], changing, numbers | named)
     _ask_unbounded([*numbers, *named, *own])
-    not_exact = {*changing, *numbers, *named, *own}
+    not_exact = {*changing, *numbers, *named, *own, *said}
     _choices_hold("goes", not_exact, nature)
     fixed = [claim for claim in _now.given if not _mentions(claim.of, not_exact)]
     # What the event's level, steps and guards name is spoken of too (ADR 143): an unknown that
-    # only they name has no rate, so it is fixed, as the second checker asks of the event.
+    # only they name has no rate, so it is fixed, as the second checker asks of the event. So
+    # are the directions of a said tangent, which no block start names (ADR 155).
     told = (
         []
         if jump is None
         else [*jump.formulas(), *([jump.level] if jump.level is not None else [])]
     )
+    told += _said_directions(tangent)
     still = _fixed_numbers(
-        changing, [*begun, *nature], [*endings, *assumed, *past], fixed, not_exact, told
+        changing, [*begun, *nature], [*endings, *assumed, *past], fixed, not_exact, told, said
     )
     what = "all claims of `start` and `throughout`"
     with meeting(meets, caller):
@@ -685,9 +695,12 @@ def _fixed_numbers(
     fixed: Sequence[Claim],
     not_fixed: set[int],
     told: Sequence[Unknown] = (),
+    said: Set[int] = frozenset(),
 ) -> set[int]:
     """What never changes: every unknown that is spoken of and has no other part. `told` holds
-    other formulas that the statement speaks of: those of its event."""
+    other formulas that the statement speaks of: those of its event and the directions of a said
+    tangent, and `said` the derivatives in the start that are said (ADR 155), which have no rate
+    and are no number of a way."""
     spoken = [*changing.values(), *(claim.of for claim in (*claims, *fixed)), *told]
     spoken += [c.of for one in endings for part in one.parts for c in part.claims()]
     found = {one.number for one in _unknowns_in(spoken)} - not_fixed
@@ -702,7 +715,7 @@ def _fixed_numbers(
         for part in one.parts:
             for claim in part.claims():
                 for name in _unknowns_in([claim.of]):
-                    free = name.number in not_fixed and name.number not in changing
+                    free = name.number in not_fixed and name.number not in (*changing, *said)
                     if free and name.number not in (*part.for_each, *one.some):
                         raise ChemError(
                             f"{what} speaks of {name.text}, so put it in its `for_each` or `some`"
@@ -724,6 +737,9 @@ def _side(
     )
     if shown is None:
         raise ChemError(f"theorem '{name}' does not say how a motion goes; a side uses `goes`")
+    # As `certificates/` asks by `_moves_alike` (ADR 155): its blocks have no rate.
+    if shown.in_start is not None and shown.in_start.said:
+        raise ChemError(_SAID_MATCHED)
     rates = shown.rates or {}
     same = (
         rates.keys() == here.rates.keys()

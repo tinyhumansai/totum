@@ -117,6 +117,11 @@ d x(t*)/d u1  = w_x + f_x * d t*/d u1
 For the ball the two terms cancel: every flight lands at 0, so `flight.y(u, h) [jet u1=1] == 0` is shown.
 With `at_time`, the moment moves only if tau is made of u1.
 
+Inside `stated`, a first derivative is said, and needs no `along`: the number is C^1 wherever it has a value without
+the tangents, which only let `jet` give it a value. It prints the same `[jet u1=1]` line, with no line of tangents,
+and a name over u1 is refused as for one with tangents. Shown, it still needs them ([ADR
+155](../../adr/0155-derivatives-in-the-start-said.md)).
+
 ## Derivatives of a higher order
 
 `follow(..., order=K)`, K from 2 to 12, lets a claim speak of the derivatives of the numbers through order K:
@@ -134,7 +139,7 @@ such a number, needs no checked instance. Under a premise at every point an exam
 meet what is given; such a claim is not worked out there ([ADR
 153](../../adr/0153-the-prover-writes-higher-orders-of-defined-numbers.md)). They need no
 tangents, are in no rate, in nothing given, and have no change where their arguments move; the step `jet` gives first
-derivatives alone, which still need their tangents. A motion of order 2 or more is made of sums, products, roots, one
+derivatives alone, which still need their tangents in a shown statement. A motion of order 2 or more is made of sums, products, roots, one
 over, waves, e, logs, atan and erf, and of what it holds of others: a derivative F^(i) of a field of order r with
 |i| + K <= r ("in a motion that defines numbers through order 4, field F is needed through order 5 here: declare it
 so"), one only in a tangent's rate or start with |i| + K - 1 <= r, and a number of another motion of order K or more

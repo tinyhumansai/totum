@@ -24,6 +24,7 @@ from .atoms import (
     Bound,
     Follow,
     Jet,
+    _at_least,
     _atoms_in,
 )
 from .box_roots import _check_krawczyk_certificate
@@ -54,14 +55,28 @@ from .wave_integrals import (
 from .work import _TERM, _add_numbers, _multiply_numbers, _spend
 
 _HIGHEST_ORDER = 32
-"""The highest order of a field that a jet is of, and so of each derivative of it.
+"""The highest order of a field that a jet is of, and the highest index of a jet of any field.
 
-The checker differentiates an example field as often as the index of each jet asks, and the order
-is a count of derivatives that its loops run through. The highest order in the proofs of the library
-and the examples is 3 (ADR 127)."""
+The checker differentiates an example or a witness as often as the index of each jet asks: its
+loops run through the index, which the file writes, and never through the order, which each rule
+asks only as "at least so much" (`atoms._at_least`). So a field of every order (ADR 160) is held by
+the cap on the index alone. The highest order in the proofs of the library and the examples is 3
+(ADR 127)."""
 
 
 _TOO_HIGH_ORDER = f"a field has order at most {_HIGHEST_ORDER}"
+
+
+def _declarable(order: int | None) -> bool:
+    """Whether a field may be declared of this order: at most `_HIGHEST_ORDER`, or of every order
+    (None, ADR 160), which the cap on each index holds instead. With `atoms._at_least`, the one
+    other comparison of a field's order."""
+    return order is None or order <= _HIGHEST_ORDER
+
+
+_EVERY_ORDER_INDEX = (
+    f"a jet of a field of every order has an index of at most {_HIGHEST_ORDER}, so far"
+)
 
 
 _DEEPEST_ATOMS = 4096
@@ -131,15 +146,22 @@ def _read_jet(data: Json, atoms: Sequence[Atom]) -> Atom:
         name not in _FUNCTION_WORDS,
         "the name of a field reads as a word of a formula; rename the field",
     )
-    _ask(type(order) is int and order >= 0, "a field needs a nonnegative integer order")
-    _ask(order <= _HIGHEST_ORDER, _TOO_HIGH_ORDER)
+    # None, written null, is a field of every order (ADR 160).
+    _ask(
+        order is None or (type(order) is int and order >= 0),
+        "a field needs a nonnegative integer order",
+    )
+    assert order is None or isinstance(order, int)
+    _ask(_declarable(order), _TOO_HIGH_ORDER)
     _ask(
         all(isinstance(row, list) for row in (slots, arguments, index))
         and len(slots) == len(arguments) == len(index) > 0,
         "a jet has one argument and index count for each coordinate",
     )
+    counts = all(type(n) is int and n >= 0 for n in index)
+    _ask(not counts or order is not None or sum(index) <= _HIGHEST_ORDER, _EVERY_ORDER_INDEX)
     _ask(
-        all(type(n) is int and n >= 0 for n in index) and sum(index) <= order,
+        counts and _at_least(order, sum(index)),
         "a jet index exceeds the field's declared order or has an invalid count",
     )
     coordinates: list[tuple[int, tuple[int, ...]]] = []

@@ -185,6 +185,11 @@ def _rate_values(step: Any, table: _Table) -> list[int]:
     return found
 
 
+_NEEDS_TANGENTS = "a derivative in an argument needs the derivatives of the motion in it: give them"
+"""The second checker's words (`follows._check_definitions`) for a first derivative with no
+tangents in its argument where a fact of it would be written (ADR 155)."""
+
+
 def _jet_as_made(name: _Name, table: _Table) -> Polynomial:
     """The fact of a derivative, as the checker makes it (`follow_steps._jet`)."""
     applied = name.follow
@@ -199,6 +204,9 @@ def _jet_as_made(name: _Name, table: _Table) -> Polynomial:
     assert applied.unknown is not None
     x = written.unknowns[applied.unknown]
     tangents = {y: w for y, j, w in written.tangents if j == i}
+    if not tangents:
+        # Said with no tangents (ADR 155): no step gives it a value, so no fact of it is written.
+        raise ChemError(_NEEDS_TANGENTS)
     jet = _alone(table.name(name))
     if x == written.clock:
         base = {y: written.rate(y) for y in written.base()}

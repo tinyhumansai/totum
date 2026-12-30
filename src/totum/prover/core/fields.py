@@ -13,8 +13,13 @@ from dataclasses import dataclass
 from fractions import Fraction
 from typing import Literal, overload
 
-from totum.certificates.atom_reader import _HIGHEST_ORDER, _TOO_HIGH_ORDER
-from totum.certificates.atoms import _FUNCTION_WORDS
+from totum.certificates.atom_reader import (
+    _EVERY_ORDER_INDEX,
+    _HIGHEST_ORDER,
+    _TOO_HIGH_ORDER,
+    _declarable,
+)
+from totum.certificates.atoms import _FUNCTION_WORDS, _at_least
 from totum.errors import ChemError
 from totum.numbers.dimensions import Dimension
 from totum.numbers.unit_parsing import parse_unit
@@ -273,9 +278,12 @@ def first_order(formula: object, by: object, *, factored: bool = False) -> Unkno
 
 
 class Field:
-    """A scalar field with ordered coordinate slots and a declared smoothness order."""
+    """A scalar field with ordered coordinate slots and a declared smoothness order: None for a
+    field of every order, whose jets have an index of at most 32 (ADR 160)."""
 
-    def __init__(self, name: str, dimension: Dimension, coordinates: tuple[_Name, ...], order: int):
+    def __init__(
+        self, name: str, dimension: Dimension, coordinates: tuple[_Name, ...], order: int | None
+    ):
         """Keep the declaration and its shared jet entries."""
         self._name = name
         self._dimension = dimension
@@ -300,7 +308,9 @@ class Field:
 
     def _entry(self, arguments: tuple[Unknown, ...], index: tuple[int, ...]) -> Unknown:
         """Intern an entry by its argument formulas and canonical mixed-partial index."""
-        if sum(index) > self._order:
+        if self._order is None and sum(index) > _HIGHEST_ORDER:
+            raise ChemError(_EVERY_ORDER_INDEX)
+        if not _at_least(self._order, sum(index)):
             raise ChemError(
                 f"field {self._name} has declared order {self._order}; need order {sum(index)}"
             )
@@ -372,17 +382,20 @@ class _Jet:
         return total
 
 
-def field(name: str, unit: str = "1", *, of: Sequence[Unknown], order: int) -> Field:
-    """Declare a real scalar field with continuous partial derivatives through `order`."""
+def field(name: str, unit: str = "1", *, of: Sequence[Unknown], order: int | None) -> Field:
+    """Declare a real scalar field with continuous partial derivatives through `order`, at most 32,
+    or of every order, a smooth field, with `order=None` (ADR 160)."""
     _plain_name_or_refuse(name, "give the field a name")
     if name in _FUNCTION_WORDS:
         raise ChemError(
             f"rename the field {name!r}: a proof prints F(x) as the name and its arguments, so "
             "the name of a function or an operation would make a field read as that word"
         )
-    if type(order) is not int or order < 0:
-        raise ChemError("give the field a nonnegative integer order")
-    if order > _HIGHEST_ORDER:
+    if order is not None and (type(order) is not int or order < 0):
+        raise ChemError(
+            "give the field a nonnegative integer order, or None for a field of every order"
+        )
+    if not _declarable(order):
         raise ChemError(_TOO_HIGH_ORDER)
     if not isinstance(unit, str):
         raise ChemError("give the field a unit as text")

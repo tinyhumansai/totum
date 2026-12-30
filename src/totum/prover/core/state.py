@@ -198,6 +198,9 @@ class _Now(threading.local):
         self.chosen_fields: dict[int, tuple[Field, Unknown | None, frozenset[int]]] = {}
         """While `same_for_all` runs what it says, each field that it chooses, by `id`, with its
         witness (None in `stated`) and the unknowns of its list (ADR 121)."""
+        self.listed_fields: dict[int, frozenset[int]] = {}
+        """While a stated `same_for_all` runs what it says, each chosen field whose list holds
+        fields, by `id`, with the ids of those fields (ADR 157)."""
         self.chosen_lists: dict[int, frozenset[int]] = {}
         """While `same_for_all` runs what it says, each of its numbers with the unknowns of its
         list, also in `stated` (ADR 121)."""

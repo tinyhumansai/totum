@@ -325,11 +325,18 @@ every other rule. A question about a motion has its own limits, in
   so is a region on which the witness alone has a value. It may have whole powers of exact numbers above zero made of
   whole numbers of its list, as `2 ** -N`, and not `c ** N`, `2 ** (N / 2)` or `q ** N`
   ([ADR 123](../../adr/0123-whole-numbers-in-premises.md)); one said to be a polynomial has none of them
-  ([ADR 139](../../adr/0139-a-chosen-field-said-to-be-a-polynomial.md)). A list holds no number or field. It is chosen
+  ([ADR 139](../../adr/0139-a-chosen-field-said-to-be-a-polynomial.md)). A list holds no number, and a field only
+  inside `stated`, and not a chosen one or in a polynomial's list
+  ([ADR 157](../../adr/0157-a-field-chosen-after-fields.md)): what is taken for true of that field names nothing
+  outside the lists, and nothing shows such a choice yet. It is chosen
   only for a motion of `lasts`, `happens`, `hits`, `eventually`, `joined`, `tells`, or `goes`. What is
   claimed of it names nothing outside the lists and its points, with a chosen number as a plain factor, and its
   `where` names no chosen number or field ([ADR 162](../../adr/0162-where-of-what-is-claimed-names-nothing-chosen.md));
-  a premise that names it and something else is refused. A field that exists by an argument, as a fixed point or an invariant curve, cannot be said.
+  a premise that names it and something else is refused. A field that exists by an argument, as a fixed point or an
+  invariant curve, can be stated, with a number that a motion defines at its value, and not shown
+  ([ADR 156](../../adr/0156-numbers-a-motion-defines-in-what-is-claimed.md)): such a number reads no field through
+  its motion but one in the list of a chosen field that the premise names, and has no root, one over, wave or log
+  around or inside it.
 
 ## What a proof file may hold
 
@@ -338,9 +345,10 @@ the prover refuses first what it would write past one, in the checker's words
 ([ADR 127](../../adr/0127-caps-as-a-proof-file-is-read.md),
 [the sizes of a file](../certificates/format.md#the-sizes-that-a-file-may-have)). A name has at most
 1,000 characters: of an unknown, a field, a whole number, a family, a motion of `follow`, a theorem
-or a law. A field has an order of at most 32. A proof is not written for a formula with a power above
-1,000 or a number with more than 4,300 digits in a part, for atoms nested deeper than 4,096, nor for
-a Hamiltonian of more than 32 rows.
+or a law. A field has an order of at most 32, or every order (`order=None`), and a jet an index of
+at most 32. A proof is not written for a formula with a power above 1,000 or a number with more
+than 4,300 digits in a part, for atoms nested deeper than 4,096, nor for a Hamiltonian of more
+than 32 rows.
 How long a statement's words may be, and its numbers, is in [ADR 129](../../adr/0129-bounded-work-for-every-check.md#printing).
 
 ## Names in the printed words

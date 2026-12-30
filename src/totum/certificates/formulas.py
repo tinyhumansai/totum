@@ -34,6 +34,7 @@ from .atoms import (
     _KINDS_READ,
     _UNKNOWN_KIND,
     Atom,
+    _at_least,
     _atoms_in,
     _jet_dependencies,
 )
@@ -739,7 +740,10 @@ def _jet_steps(run: _Changes, one: Atom, budget: _Budget | None) -> _Steps:
         if not slope or _vanishes(atoms, slope, budget):
             continue
         index = tuple(count + (i == slot) for i, count in enumerate(jet.index))
-        _ask(sum(index) <= jet.order, "a partial derivative exceeds the field's declared order")
+        _ask(
+            _at_least(jet.order, sum(index)),
+            "a partial derivative exceeds the field's declared order",
+        )
         higher = _next_jet(atoms, one, index, budget)
         _ask(higher is not None, "a field derivative needs the next jet at the same arguments")
         assert higher is not None

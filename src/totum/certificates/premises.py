@@ -18,6 +18,7 @@ from dataclasses import dataclass
 from .atoms import _KINDS_READ, _UNKNOWN_KIND, Atom, _atoms_in
 from .bounded_partials import _example_goals
 from .bounds_shape import _holds_a_bound
+from .claimed_values import _ask_valued_shape, _valued
 from .core import _KINDS, _PREMISES_IN, _PREMISES_REFUSED, Claim, Json, Polynomial, _ask, _only
 from .formulas import _change, _reachable, _unknowns_and_wholes
 from .points import _premise_formulas
@@ -73,6 +74,9 @@ def _check_premises(
     taken: Sequence[Claim] | None = None,
     about: Callable[[Json, Sequence[Claim]], Run] | None = None,
     witnessed: Container[str] = (),
+    *,
+    stated: bool = False,
+    of_the_lists: Container[int] = (),
 ) -> None:
     """What holds at every point means something, is about what never changes, and can be met.
 
@@ -102,6 +106,16 @@ def _check_premises(
     numbers (ADR 122), so that a stated goal and its proof pass one check.
     `witnessed` are the fields whose example is the witness of a chosen field, which
     `_check_field_choice` asked to be of its shape.
+
+    With `stated`, the statement is the one inside a stated `same_for_all`: then what `open_ones`
+    claims may hold numbers that a motion defines, whose value is claimed (ADR 156,
+    `claimed_values`). Each such premise's place is noted in `s.valued`, with those atoms, which
+    `_check_defined` does not ask a value of, and which the words say have one.
+
+    `of_the_lists` are the places of the premises of the lists of a stated `same_for_all` whose
+    lists hold fields (ADR 157): they print before the line of what is chosen, so `about` runs
+    their example proofs and the proofs of their value, from what is given of the lists alone and
+    their `where`, and not from `taken`.
     """
     _ask(s.rule in _PREMISES_IN, _PREMISES_REFUSED)
     atoms = s.atoms
@@ -159,7 +173,7 @@ def _check_premises(
         n for one in [*s.endings, *s.assumed] for part in one.says for n in (*one.some, *part.each)
     }
     points: set[int] = set()
-    for premise in s.everywhere:
+    for place, premise in enumerate(s.everywhere):
         _ask(bool(premise.claims), "a premise says nothing")
         _ask(len(set(premise.at)) == len(premise.at), "a premise has one point twice")
         for point in premise.at:
@@ -182,14 +196,16 @@ def _check_premises(
                 "a point of a premise is in no other part of the statement",
             )
         points |= set(premise.at)
-        _ask_shape(s, premise, steady)
+        _ask_shape(s, premise, steady, place if stated and place in open_ones else None)
     _ask(
         all(atoms[n].jet is None for n in _reachable(atoms, *(of for _, of in s.given))),
         "with a premise at every point, what is given is about no field: say it in a premise",
     )
     given = s.given if taken is None else taken
-    _check_defined(s, data, before, open_ones, about, given)
-    _check_examples(s, data, before, points, open_ones, given, witnessed, steady.numbers)
+    _check_defined(s, data, before, open_ones, about, given, of_the_lists)
+    _check_examples(
+        s, data, before, points, open_ones, given, witnessed, steady.numbers, of_the_lists, about
+    )
 
 
 _AT_A_COORDINATE = (
@@ -308,7 +324,7 @@ _CONSTANT = ("unknown", "whole", "exp", "log")
 """What e to a power, or a log, in a premise may be made of, all the way down (ADR 123)."""
 
 
-def _ask_shape(s: Statement, premise: Premise, steady: _Steady) -> None:
+def _ask_shape(s: Statement, premise: Premise, steady: _Steady, claimed: int | None = None) -> None:
     """1 and 3 of `_check_premises`, for one premise.
 
     `where` is a polynomial in unknowns, whole numbers and jets. A claim may also have e to a
@@ -320,6 +336,10 @@ def _ask_shape(s: Statement, premise: Premise, steady: _Steady) -> None:
     `F(x1) - F(x2) <= e`. So what it reaches is asked to be in `fixed`, with the points of the
     premise counted, and a jet under it is refused: no formula is put in for one there. For a
     claim about numbers, `steady` stands for `fixed` (`_steady`).
+
+    `claimed` is the place of a premise that a stated `same_for_all` claims, or `None`. Its claims
+    may also hold numbers that a motion defines, in the shape that `_ask_valued_shape` asks, whose
+    value is claimed (ADR 156): they and the jets at them are noted in `s.valued`.
     """
     atoms = s.atoms
     inside = _reachable(atoms, *_premise_formulas(premise))
@@ -346,12 +366,23 @@ def _ask_shape(s: Statement, premise: Premise, steady: _Steady) -> None:
         fixed = {m for m in under if atoms[m].kind in ("unknown", "whole")}
         _ask(not fixed & set(premise.at), "a premise with a power of a point is not taken yet")
         _ask_steady(fixed, steady)
+    # In what a stated `same_for_all` claims, numbers that a motion defines (ADR 156). Only there
+    # is this looked for, so a premise without them spends what it spent before.
+    numbers, jets = _valued(atoms, inside) if claimed is not None else ([], [])
+    if numbers:
+        assert claimed is not None
+        _ask_valued_shape(atoms, inside, [*numbers, *jets])
+        s.valued[claimed] = tuple(sorted({*numbers, *jets}))
+    held = set(numbers)
     # A bound on partial derivatives of polynomials in jets is taken too: its members are read
     # here as any formula of the premise, and its template by `bounded_partials`, with its slots
     # in the place of the points (ADR 147, review R2-6).
     _ask(
         all(
-            atoms[n].kind in _CONSTANT or atoms[n].jet is not None or atoms[n].kind == "partials"
+            atoms[n].kind in _CONSTANT
+            or atoms[n].jet is not None
+            or atoms[n].kind == "partials"
+            or n in held
             for n in inside
         ),
         "a premise at every point is a polynomial in unknowns, whole numbers and fields, with e "
@@ -371,6 +402,7 @@ def _check_defined(
     open_ones: Container[int],
     about: Callable[[Json, Sequence[Claim]], Run] | None,
     taken: Sequence[Claim],
+    of_the_lists: Container[int] = (),
 ) -> None:
     """2 of `_check_premises`: each premise has a value wherever it is said to hold.
 
@@ -382,7 +414,10 @@ def _check_defined(
     it, from what is given of the lists alone (ADR 121). It ends with every atom of each claim
     among those that have a value. So "at every point of `where`, the claim" means what it says,
     for every field: `F(y)^2 <= exp(2 N log(p))` with nothing given of p would else hold of no
-    field at p <= 0, and say nothing there.
+    field at p <= 0, and say nothing there. In a premise that a stated `same_for_all` claims, the
+    numbers that a motion defines and the jets at them, which `s.valued` notes, are left out, and
+    nothing else: their value is claimed, and the words say so (ADR 156). A comparison with a
+    number that has no value is not so, so a field at which one has none meets no such claim.
     """
     proofs = data.get("everywhere_defined")
     _ask(
@@ -391,7 +426,8 @@ def _check_defined(
     )
     for place, (premise, steps) in enumerate(zip(s.everywhere, proofs, strict=True)):
         _ask(isinstance(steps, list), "a proof is a list of steps")
-        if place in open_ones:
+        if place in open_ones or place in of_the_lists:
+            # A premise of the lists too (ADR 157): from what is given of the lists alone.
             assert about is not None
             run = about(steps, premise.where)
         else:
@@ -401,8 +437,9 @@ def _check_defined(
             s.bounds |= run.bounds
         _ask("moving" not in {step[0] for step in steps}, "nothing moves here")
         run._waves_follow()
+        claimed = set(s.valued.get(place, ()))
         _ask(
-            {atom for _, of in premise.claims for atom in _atoms_in(of)} <= run.exist,
+            {atom for _, of in premise.claims for atom in _atoms_in(of)} - claimed <= run.exist,
             "a premise at every point may have no value where it holds: show that each of its "
             "parts has one, from what is given and where it holds",
         )
@@ -417,9 +454,12 @@ def _check_examples(
     taken: Sequence[Claim],
     witnessed: Container[str] = (),
     steady: set[int] | None = None,
+    of_the_lists: Container[int] = (),
+    about: Callable[[Json, Sequence[Claim]], Run] | None = None,
 ) -> None:
     """4 of `_check_premises`: the example meets each premise, by a proof of each claim, from
-    `taken` of what is given and the premise's `where`.
+    `taken` of what is given and the premise's `where`. Of a premise of the lists (ADR 157),
+    `about` runs it, from what is given of the lists alone and the premise's `where`.
 
     `witnessed` are the fields whose example is the witness of a chosen field (ADR 121). `steady`
     is what an example may be a polynomial in beside the coordinates (`_steady`, worked out here
@@ -486,6 +526,12 @@ def _check_examples(
                     met = [(kind, _put_atoms(of, values, keep=True), steps)]
                 for goal_kind, goal, one in met:
                     _ask(isinstance(one, list), "a proof is a list of steps")
+                    if place in of_the_lists:
+                        assert about is not None
+                        run = about(one, where)
+                        _ask("moving" not in {step[0] for step in one}, "nothing moves here")
+                        _shows(run, goal_kind, goal)
+                        continue
                     run = Run(s.atoms, before)
                     run.go(one)
                     _ask("moving" not in {step[0] for step in one}, "nothing moves here")

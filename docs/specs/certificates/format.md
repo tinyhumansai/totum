@@ -93,7 +93,7 @@ writes for the library, and each is refused in words of its own:
 | --- | --- | --- |
 | digits in each part of a number | 4,300 | 96 |
 | a power in a formula, and `k` of `["^", i, k]` | 1,000 | 80, and 9 |
-| the order of a field, which each count of a jet is within | 32 | 3 |
+| the order of a field, which each count of a jet is within, or null for every order (ADR 160), and so the index of a jet | 32 | 3 |
 | atoms in a chain, each made of the one before | 4,096 | 5 |
 | levels of lists and objects in one statement, the statement the first | 200 | 18 |
 | characters in a name: of an atom, a field, a motion that defines numbers, a theorem, a law | 1,000 | 88 |
@@ -353,12 +353,19 @@ each field, in order: the witness as a polynomial in the field's coordinates and
 `inner` is its witness. `field_claimed` has, for each premise of `inner` that names a chosen field or number, in
 order, a proof of each of its claims with the witnesses and formulas put in, which may take for true only what is
 given of the lists, their bounds, and the `where` of that premise with the same put in. That `where`, shown or open,
-names no chosen number or field ([ADR 162](../../adr/0162-where-of-what-is-claimed-names-nothing-chosen.md)). An open
-one has neither.
+names no chosen number or field ([ADR 162](../../adr/0162-where-of-what-is-claimed-names-nothing-chosen.md)). A
+claim that is a bound on partial derivatives has `{"partials": [proof, ...]}`, as an example's in `examples_shown`
+([ADR 159](../../adr/0159-a-bound-claimed-of-a-chosen-field.md)): for each formula of the template, in order, and each
+partial in the range up to the witness's degree, in order, a proof of `B - D >= 0` and then of `B + D >= 0`, D that
+partial of the witness at the members; then one proof of `B >= 0` if the range goes past the degree of some formula.
+Orders 0 to 2 of a quadratic witness in one coordinate take six proofs, and orders 0 to 3 seven. An open one has
+neither.
 A claimed premise has no proofs in `examples_shown`, shown or open; its proof in `everywhere_defined` may take for true
 only what is given of the lists, their bounds, and its `where`. A list of `chosen_fields` holds plain unknowns and
 whole numbers, and a witness may have `exp` atoms whose power is a sum of terms `M log(b)`, b an exact number above 0
-and M with whole coefficients in whole numbers of the list (ADR 123).
+and M with whole coefficients in whole numbers of the list (ADR 123). In an open one a list may also hold names of
+fields of the statement, as strings, such as `["Z", [2, 3, "D"]]`: Z is made of the field D too
+([ADR 157](../../adr/0157-a-field-chosen-after-fields.md)).
 
 ## Whole numbers
 

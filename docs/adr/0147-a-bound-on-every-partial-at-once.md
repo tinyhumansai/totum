@@ -170,8 +170,9 @@ template (`prover/core/bounds.py`) differentiates formally, and the second check
 
 ## What is not done
 
-- P in a way of `goes`, an ending of `tells`, `given`, or claimed of what `same_for_all` chooses; a strict or a
-  lower bound; norms other than the largest partial; "every order".
+- P in a way of `goes`, an ending of `tells`, `given`, or claimed of what `same_for_all` chooses (since done, by
+  [ADR 159](0159-a-bound-claimed-of-a-chosen-field.md)); a strict or a lower bound; norms other than the largest
+  partial; "every order".
 - The prover takes the steps `partial` and `all_partials` in no search: a written proof checks, and a stated goal
   is open. A premise with P is not used at points by the search either. The prover writes no template with e or a
   log of a slot, and a bound at an example is checked by its partials only up to 10,000 of them.

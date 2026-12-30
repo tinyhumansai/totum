@@ -85,7 +85,8 @@ and no step gives it a value:
 - such a derivative is in no rate ("a derivative of a number that a motion defines is in no rate, so far"), in
   nothing given, nor where ADR 126 keeps any number that a motion defines;
 - it asks for no tangents, as no step reads them. A first derivative still needs its own, at every order, so `jet`
-  never meets one without them (review F4).
+  never meets one without them (review F4). Amended by [ADR 155](0155-derivatives-in-the-start-said.md): in an
+  open statement a first derivative needs none either; `jet` reads no open statement.
 
 **A bound** (ADR 147). A template may hold a number of a motion of order K itself, with b <= K: "each of its partial
 derivatives in w through order 3 has a value" is then a claim of the classical partials. A derivative of a number, of

@@ -27,7 +27,7 @@ from math import comb
 from typing import TYPE_CHECKING
 
 from .atom_reader import _parts
-from .atoms import Atom, Bound, _atoms_in
+from .atoms import Atom, Bound, _at_least, _atoms_in
 from .bounds_shape import _BOUND, _bound_split, _holds_a_bound
 from .core import _FIELDS_IN_MOTION, Json, Polynomial, _ask
 from .formulas import _change, _reachable, _unknowns
@@ -236,7 +236,7 @@ def _ask_template(
         if one.jet is not None:
             needed = sum(one.jet.index) + bound.most
             _ask(
-                needed <= one.jet.order,
+                _at_least(one.jet.order, needed),
                 f"a bound on partial derivatives of order {bound.most} of field {one.name} "
                 f"needs it of order {needed}: declare it so",
             )

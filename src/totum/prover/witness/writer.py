@@ -13,6 +13,7 @@ from fractions import Fraction
 from typing import TYPE_CHECKING, Any
 
 from totum.certificates.atoms import _COMPLEX_GAMMA, _atoms_in, _jet_dependencies
+from totum.certificates.claimed_values import _valued
 from totum.certificates.formulas import _change, _reachable, _window_parts
 from totum.certificates.placed import _total_integral
 from totum.certificates.points import _RUNS_HERE
@@ -1209,9 +1210,15 @@ def _proofs(shown: Shown) -> list[Proof]:
 def _defined(book: Book, table: _Table, premise: Premise, given: Sequence[Claim]) -> list[Step]:
     """That each atom of each claim of a premise has a value, from what is given and its `where`
     alone, with its points as any numbers and its jets as they are (ADR 123). For a premise that
-    is a polynomial in unknowns, whole numbers and jets there is nothing to show."""
+    is a polynomial in unknowns, whole numbers and jets there is nothing to show. Of one that a
+    stated `same_for_all` claims, the numbers that a motion defines and the jets at them are left
+    out, as the checker leaves them out: their value is claimed (ADR 156)."""
     whole = [*given, *premise.where]
     writer = _Writer(book, table, _one_of(whole))
-    atoms = {atom for claim in premise.claims for atom in _atoms_in(table.formula(claim.of))}
+    formulas = [table.formula(claim.of) for claim in premise.claims]
+    atoms = {atom for of in formulas for atom in _atoms_in(of)}
+    if premise.claimed and any(one.follow is not None for one in table.atoms):
+        numbers, jets = _valued(table.atoms, _reachable(table.atoms, *formulas))
+        atoms -= {*numbers, *jets}
     writer.let_exist(atoms, whole)
     return writer.steps

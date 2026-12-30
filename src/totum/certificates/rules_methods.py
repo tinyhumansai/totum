@@ -631,9 +631,19 @@ def _claim_keys(keys: _Keys, claims: Iterable[Claim]) -> list[Key]:
     return [(kind, keys.formula(of)) for kind, of in claims]
 
 
+_SAID_MATCHED = "a motion whose derivatives in the start are said is matched with no other, so far"
+
+
 def _moves_alike(s: Statement, keys: _Keys) -> tuple[dict[str, Shape], set[Key], Key]:
     """How a motion goes and where it begins, by the names of its unknowns, and its events (ADR
-    143): the level, each case's steps and the guards. `keys` are those of its atoms."""
+    143): the level, each case's steps and the guards. `keys` are those of its atoms.
+
+    A motion whose derivatives in the start are said (ADR 155) is matched with none: its blocks
+    have no rate, so a motion in which they are fixed numbers would have the same rates, start and
+    events, and a step that went by it would read the open claim of a derivative as one of a
+    number. Asked here, so that each step that compares two motions so refuses it.
+    """
+    _ask(s.in_start is None or not s.in_start.said, _SAID_MATCHED)
     rates = {s.atoms[atom].name: keys.formula(rate) for atom, rate in s.rates.items()}
     return rates, set(_claim_keys(keys, s.start)), _events_key(s, keys)
 

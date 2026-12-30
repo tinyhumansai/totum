@@ -63,7 +63,8 @@ The other parts of a claimed premise cannot empty it the same way:
 - The points are unknowns that may be any number, in no other part of the statement (ADR 113), so none is a chosen
   number, which is in its own given.
 - `where` is a polynomial in unknowns, whole numbers and jets (ADR 113), so it holds no bound and no template. A
-  bound on partial derivatives is not claimed of what is chosen ([ADR 147](0147-a-bound-on-every-partial-at-once.md)).
+  bound on partial derivatives of a chosen field may be claimed ([ADR 159](0159-a-bound-claimed-of-a-chosen-field.md)),
+  but in what is claimed only: one moved into `where` is refused (the test J-F13 pins it).
 
 ## What was decided against
 

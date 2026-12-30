@@ -18,6 +18,7 @@ from fractions import Fraction
 from math import comb
 from typing import TYPE_CHECKING
 
+from totum.certificates.atoms import _at_least
 from totum.certificates.bounded_partials import (
     _ITS_SLOTS,
     _ITSELF,
@@ -30,7 +31,7 @@ from totum.certificates.bounded_partials import (
     _tangent_past,
 )
 from totum.errors import ChemError
-from totum.prover.core.claims import Claim
+from totum.prover.core.claims import Claim, _ask_its_tangents
 from totum.prover.core.fields import _differentiate
 from totum.prover.core.state import _PLAIN, _Name, _names
 from totum.prover.core.substitution import _Formal, _replaced
@@ -62,6 +63,11 @@ class _Bounded:
     most: int
     formulas: tuple[Unknown, ...]
     members: tuple[Polynomial, ...]
+    pending: str | None = None
+    """Of a template that is not a polynomial in its slots and jets at polynomials of them: the
+    first refusal of what it holds, past its kinds, which is asked where the bound is used. At
+    every point the checker refuses such a template whole first (`_AT_EVERY_POINT`), and in a
+    claim of `show` it asks this; so `show` raises it, and a premise its own words."""
 
 
 _bounds: dict[tuple[object, ...], _Name] = {}
@@ -77,8 +83,9 @@ def partials_at_most(
     `formula` is a formula, or a list of them, all in one unit. `of` are distinct unknowns without
     a unit. With a = 0 the formula itself is among them. It is one claim, `bound - P >= 0`, that
     `show` may make and `everywhere` may take for true, with an example that meets each partial
-    derivative in the range (ADR 147). At every point, the formula is a polynomial in its unknowns
-    and in fields at them. Nothing proves such a claim yet but a written proof.
+    derivative in the range (ADR 147), and that `claimed_everywhere` may claim of a chosen field,
+    shown by each partial of its witness (ADR 159). At every point, the formula is a polynomial in
+    its unknowns and in fields at them. Nothing else proves such a claim yet but a written proof.
     """
     formulas = list(formula) if isinstance(formula, (list, tuple)) else [formula]
     if not formulas:
@@ -93,7 +100,6 @@ def partials_at_most(
         if one is not None
     ]
     _ask_kinds(tops)
-    _ask_plain_definitions(tops)
     unit = tops[0].dimension
     if any(one.dimension != unit for one in tops):
         raise ChemError("the formulas of a bound on partial derivatives have one unit")
@@ -118,8 +124,6 @@ def partials_at_most(
         axes.append(name)
     if not axes:
         raise ChemError("say in which unknowns, as of=[y]")
-    _ask_orders_of_definitions(tops, axes, orders[1])
-    _ask_orders_of_fields(tops, axes, orders[1])
     most = _formula(bound)
     if most is None or most.dimension != unit:
         raise ChemError("the bound of partial derivatives is a formula in their unit")
@@ -131,6 +135,7 @@ def partials_at_most(
     for name in axes:
         if name not in unknowns:
             unknowns.append(name)
+    pending = _what_it_holds(tops, axes, orders[1], {name.number for name in unknowns})
     places = tuple(unknowns.index(name) for name in axes)
     key = (
         tuple((frozenset(one.top.items()), frozenset(one.below.items())) for one in tops),
@@ -140,6 +145,10 @@ def partials_at_most(
         tuple(name.number for name in unknowns),
         # Two formulas alike but for their unit are two bounds: the template keeps the unit.
         unit,
+        # And two alike but for what they were made of, as a root that cancelled (`needs`), whose
+        # refusal waits for where the bound is used: one made first would lend its refusal to the
+        # other, or take none from it. Alike in that too, they are one bound, as before W8.
+        pending,
     )
     found = _bounds.get(key)
     if found is None:
@@ -159,10 +168,61 @@ def partials_at_most(
         )
         text = f"partials({', '.join(name.text for name in unknowns)})"
         found = _named(text, unit)
-        found.bound = _Bounded(slots, places, orders[0], orders[1], template, members)
+        found.bound = _Bounded(slots, places, orders[0], orders[1], template, members, pending)
         _bounds[key] = found
     whole = Unknown({((found.number, 1),): Fraction(1)}, {}, unit)
     return Claim(most - whole, ">=")
+
+
+def _what_it_holds(
+    tops: Sequence[Unknown], axes: Sequence[_Name], most: int, slots: set[int]
+) -> str | None:
+    """Ask what a template holds past its kinds, as `certificates/bounded_partials._ask_template`
+    does: no motion that holds a field or another's numbers (`_HELD`), and the orders of the
+    motions' numbers and the fields in it. A template that is a polynomial in its slots and in
+    jets at polynomials of them is refused here; one that is not is refused where the bound is
+    used, as the checker asks it there first: whole at every point (`_AT_EVERY_POINT`), and this
+    in a claim of `show`. So its refusal is kept, and given back."""
+    try:
+        _ask_plain_definitions(tops)
+        _ask_orders_of_definitions(tops, axes, most)
+        _ask_orders_of_fields(tops, axes, most)
+    except ChemError as refusal:
+        if _is_total(tops, slots):
+            raise
+        return str(refusal)
+    return None
+
+
+def _is_total(formulas: Sequence[Unknown], slots: set[int]) -> bool:
+    """Whether formulas are polynomials in `slots` and in jets of fields at polynomials of them,
+    as `certificates.atom_reader` works out `Bound.total`."""
+
+    def plain(formula: Unknown) -> bool:
+        names = _all_names_in(*_parts_of(formula))
+        return not formula.below and all(name.number in slots for name in names)
+
+    return all(
+        not formula.below
+        and all(
+            name.number in slots or (name.jet is not None and all(map(plain, name.jet.arguments)))
+            for name in _all_names_in(formula.top)
+        )
+        for formula in formulas
+    )
+
+
+def _total(bound: _Bounded) -> bool:
+    """Whether a bound's template is of class P (`Bound.total`)."""
+    return _is_total(bound.formulas, {slot.number for slot in bound.slots})
+
+
+def _ask_template_tangents(bound: _Bounded) -> None:
+    """In a statement that is shown, refuse a first derivative with no tangents of a motion's
+    number in a template, as the checker refuses it as it reads the motion, before the bound."""
+    for name in _all_names_in(*(part for one in bound.formulas for part in _parts_of(one))):
+        if name.follow is not None:
+            _ask_its_tangents(name)
 
 
 def _ask_kinds(formulas: Sequence[Unknown]) -> None:
@@ -310,7 +370,7 @@ def _ask_orders_of_fields(formulas: Sequence[Unknown], axes: Sequence[_Name], mo
         if not {one.number for one in inside} & differentiated:
             continue
         needed = sum(jet.index) + most
-        if needed > jet.field._order:
+        if not _at_least(jet.field._order, needed):
             raise ChemError(
                 f"a bound on partial derivatives of order {most} of field {jet.field._name} "
                 f"needs it of order {needed}: declare it so"
@@ -376,12 +436,19 @@ def _partials_no_step_gives(claim: Claim) -> bool:
 
 
 def _instances_of(
-    claim: Claim, with_examples: object, examples: object, known: object
+    claim: Claim,
+    with_examples: object,
+    examples: object,
+    known: object,
+    most_goals: int | None = None,
 ) -> list[Claim]:
     """What an example has to meet of a claim `B - P >= 0` at every point, in the order in which
     the second checker lists it (`bounded_partials._example_goals`): for each formula, each
     multi-index up to its degree in the slots, `B - D >= 0` and `B + D >= 0`, D at the members;
-    and `B >= 0` once more if some multi-index in range is past some degree."""
+    and `B >= 0` once more if some multi-index in range is past some degree.
+
+    With `most_goals`, the examples are the witnesses of chosen fields, and a claim with more
+    goals than that is refused before any is listed (ADR 159)."""
     assert callable(with_examples)
     split = _split(claim)
     if split is None:
@@ -397,6 +464,7 @@ def _instances_of(
     axes = [bounded.slots[place] for place in bounded.of]
     found: list[Claim] = []
     past = False
+    put_in: list[tuple[Unknown, int]] = []
     for formula in bounded.formulas:
         example = with_examples(formula, examples, known)
         if example.below:
@@ -408,6 +476,10 @@ def _instances_of(
             ),
             default=0,
         )
+        put_in.append((example, degree))
+    if most_goals is not None:
+        _ask_few_goals(len(axes), bounded.least, bounded.most, put_in, most_goals)
+    for example, degree in put_in:
         top_order = min(bounded.most, degree)
         past = past or bounded.most > degree
         if top_order < bounded.least:
@@ -424,6 +496,27 @@ def _instances_of(
     if past:
         found.append(Claim(most, ">="))
     return found
+
+
+def _ask_few_goals(
+    n: int, least: int, most: int, put_in: Sequence[tuple[Unknown, int]], cap: int
+) -> None:
+    """Refuse a bound claimed of a chosen field whose witness has more goals than `cap` to show,
+    counted as `_instances_of` lists them, before any is (ADR 159)."""
+    count = 0
+    past = False
+    for _, degree in put_in:
+        top = min(most, degree)
+        past = past or most > degree
+        if top >= least:
+            count += 2 * (comb(n + top, n) - (comb(n + least - 1, n) if least else 0))
+    count += 1 if past else 0
+    if count > cap:
+        raise ChemError(
+            f"a bound that is claimed of a chosen field has {count:,} goals to show of the partial "
+            f"derivatives of its witness, more than {cap:,} here: lower its orders or its "
+            "witness's degree"
+        )
 
 
 def _each_partial(claim: Claim) -> list[Claim]:

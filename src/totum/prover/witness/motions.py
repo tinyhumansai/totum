@@ -10,7 +10,8 @@ from collections.abc import Mapping
 from fractions import Fraction
 from typing import TYPE_CHECKING, Any
 
-from totum.certificates.atoms import _COMPLEX_GAMMA, _atoms_in
+from totum.certificates.atom_reader import _HIGHEST_ORDER
+from totum.certificates.atoms import _COMPLEX_GAMMA, _at_least, _atoms_in
 from totum.certificates.formulas import _change, _has_a_value, _reachable, _window_parts
 from totum.certificates.polynomials import _times
 from totum.motions.joins import _deadline_of, _method_initial_claims
@@ -66,7 +67,9 @@ def _in_start(table: _Table, shown: Shown, rates: dict[int, Polynomial]) -> dict
     derivatives = {number[w] for _, ws in found.blocks for w in ws}
     moved = [table.name(_names[p]) for _, p in found.moves if p is not None]
     moving = [n for n in rates if n not in derivatives]
-    order = max(sum(index) for index, _ in found.blocks)
+    # Said (ADR 155), the checker walks one order, as the derivatives of every higher one ask for
+    # nothing more but the orders of the fields, which it asks of each.
+    order = 1 if found.said else max(sum(index) for index, _ in found.blocks)
     _levels_in(table, [rates[n] for n in moving], [*moving, *moved], order)
     if moved:
         tracked = {number[x] for x in found.tracked}
@@ -94,7 +97,10 @@ def _in_start(table: _Table, shown: Shown, rates: dict[int, Polynomial]) -> dict
         [list(index), [[number[x], number[w]] for x, w in zip(found.tracked, ws, strict=True)]]
         for index, ws in found.blocks
     ]
-    return {"moves": moves, "blocks": blocks}
+    written: dict[str, Any] = {"moves": moves, "blocks": blocks}
+    if found.said:
+        written["said"] = True
+    return written
 
 
 def _levels_in(table: _Table, formulas: list[Polynomial], along: list[int], order: int) -> None:
@@ -154,7 +160,8 @@ def _next_jets(table: _Table, atom: int, rates: dict[int, Polynomial]) -> None:
         if not _reachable(table.atoms, argument) & rates.keys():
             continue
         index = tuple(count + (i == slot) for i, count in enumerate(jet.index))
-        if sum(index) <= jet.field._order:
+        # Of a field of every order, up to the index that the second checker reads (ADR 160).
+        if _at_least(jet.field._order, sum(index)) and sum(index) <= _HIGHEST_ORDER:
             higher = _alone_in(jet.field._entry(jet.arguments, index))
             assert higher is not None
             table.name(higher)

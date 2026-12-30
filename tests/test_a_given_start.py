@@ -176,14 +176,19 @@ def test_a_start_at_a_fields_value_is_met_only_by_an_example_that_names_it(word:
 
 
 def test_a_start_with_a_bound_on_partials_and_an_example_is_refused_in_words() -> None:
-    """The same for any name whose number is read from the case and that an example cannot name:
-    here a bound on partial derivatives (ADR 147) in the start. Without the example the start is
-    found, and the file cannot be written yet, as a bound is only in a claim of `show` or of what
-    holds at every point."""
+    """A bound on partial derivatives (ADR 147) in the start, with an example or without: it is
+    refused by name, in the checker's words, before the example is read, as a bound is only in a
+    claim of `show` or of what holds at every point (review R1 of wave 8: the prover used to find
+    the start and leave the file unwritten, or say that the example cannot name the bound)."""
     start = "[partials_at_most(x, of=[k], orders=(0, 0), bound=1), c == 0]"
     way = '[ending("small", says(always=[x**2 <= k**2]))]'
     word = f"goes([(x, -x), (c, 1)], {start}, {way}{{example}})"
-    example = ", example=[x == 0, c == 0, k == 1]"
-    found = problem(f'with stated("small"):\n    return {word.format(example=example)}', FIELD)
-    assert found == "the example gives no number for partials(x, k), and an example cannot name it"
-    assert ran(f'with stated("small"):\n    return {word.format(example="")}', FIELD).ok
+    words = (
+        "a bound on partial derivatives is only in a claim of show, or in a claim of what holds at "
+        "every point, so far"
+    )
+    for example in (", example=[x == 0, c == 0, k == 1]", ""):
+        assert (
+            problem(f'with stated("small"):\n    return {word.format(example=example)}', FIELD)
+            == words
+        )

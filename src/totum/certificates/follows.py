@@ -16,7 +16,7 @@ from collections.abc import Sequence
 from dataclasses import replace
 from typing import TYPE_CHECKING
 
-from .atoms import _FUNCTION_WORDS, Atom, _atoms_in
+from .atoms import _FUNCTION_WORDS, Atom, _at_least, _atoms_in
 from .core import Json, Polynomial, _ask, _only
 from .follow_keys import _OWN, _key, _places, _written
 from .formulas import (
@@ -419,7 +419,7 @@ def _ask_smooth(atoms: Sequence[Atom], d: Definition, held: frozenset[int]) -> N
                     atoms, *(d.rate(x) for x in motion), d.until, *(d.begins(x) for x in motion)
                 )
             needed = sum(jet.index) + d.order - (0 if atom in base else 1)
-            _ask(needed <= jet.order, _field_past(d.order, one.name, needed))
+            _ask(_at_least(jet.order, needed), _field_past(d.order, one.name, needed))
             if atom not in held:
                 own = {*d.unknowns, *d.arguments}
                 _ask(not {axis for axis, _ in jet.coordinates} & own, _COORDINATE)
@@ -463,7 +463,9 @@ def _check_definitions(s: Statement, *, keyed: bool = False) -> None:
        numbers are C^K where they have a value, and its tangents' numbers C^(K - 1).
        A derivative of one of its numbers of order 2 or more is of a number of the motion itself,
        of an order at most the motion's (`_read_definitions`), and asks for no tangents: no step
-       gives it a value, so far. A first derivative needs its tangents, at any order.
+       gives it a value, so far. A first derivative needs its tangents, at any order, in a
+       statement that is shown; in an open one it is said, and asks for none either (ADR 155),
+       and its argument is kept in `Definition.said_along` for the words.
 
     With `keyed`, the keys of the numbers are not worked out again: a claim under one choice
     after the first shares the definitions of the first, whose keys were worked out with it.
@@ -543,6 +545,7 @@ def _check_definitions(s: Statement, *, keyed: bool = False) -> None:
         "what is given speaks of no number that a motion defines: say it in the claim",
     )
     _ask_where_they_are(s)
+    said: dict[int, set[int]] = {}
     for atom in atoms:
         follow = atom.follow
         if follow is None or follow.by is None:
@@ -556,10 +559,21 @@ def _check_definitions(s: Statement, *, keyed: bool = False) -> None:
             # asks for no tangents. Its order was asked as it was read.
             continue
         _spend(_TERM * len(definition.tangents))
+        if any(i == follow.by for _, i, _ in definition.tangents):
+            continue
+        # In an open statement a first derivative is said, and asks for no tangents either (ADR
+        # 155): the number is C^1 where it has a value without them, and only the step `jet`,
+        # which no open statement runs, reads them.
         _ask(
-            any(i == follow.by for _, i, _ in definition.tangents),
+            bool(s.open),
             "a derivative in an argument needs the derivatives of the motion in it: give them",
         )
+        said.setdefault(follow.definition, set()).add(follow.by)
+    # The words move each such argument after the definition's lines, as they do one with tangents
+    # (ADR 136): so a name over it is refused. Kept beside `holds`, as no part of the key.
+    for index, places in sorted(said.items()):
+        definition = s.follows[index]
+        s.follows[index] = replace(definition, said_along=definition.said_along | places)
 
 
 _EXTREME_ONLY = (
@@ -878,7 +892,7 @@ def _fields_held(atoms: Sequence[Atom], d: Definition, held: set[int]) -> set[in
     for atom in found:
         jet = atoms[atom].jet
         assert jet is not None
-        _ask(sum(jet.index) + 1 <= jet.order, _ORDER)
+        _ask(_at_least(jet.order, sum(jet.index) + 1), _ORDER)
         _ask(not {axis for axis, _ in jet.coordinates} & own, _COORDINATE)
     return found
 

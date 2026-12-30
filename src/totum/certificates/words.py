@@ -12,7 +12,7 @@ Trusts: the standard library, and the other modules of this folder. Nothing of t
 from collections.abc import Callable, Container, Iterable, Sequence, Set
 from dataclasses import replace
 
-from .atoms import Atom
+from .atoms import Atom, _through
 from .core import Claim, Polynomial, Refused, _ask
 from .frees import _atoms_in_all, _fields_named, _free, _Frees
 from .lets import _MOST_WORDS, _WORDS_TOO_LONG, _bound_name, _mixed_name, _moved_name
@@ -76,6 +76,10 @@ def _in_start_in_words(s: Statement, naming: _Names | None = None) -> str:
     found = s.in_start
     assert found is not None
     atoms = s.atoms
+    if found.said:
+        # Its blocks are joined below, each with its moves: spent first, for a said form, which no
+        # step 7 has spent for (ADR 155).
+        _spend(_TERM * len(found.blocks) * (1 + len(found.moves)))
     letter = _unused_letter(s, naming)
     many = len(found.moves) > 1
     hs = [f"{letter}{i + 1}" if many else letter for i in range(len(found.moves))]
@@ -125,6 +129,19 @@ def _derivative_rates_in_words(s: Statement) -> str:
     found = s.in_start
     assert found is not None
     ws = [s.atoms[w].name for w in found.derivatives()]
+    if found.said:
+        # Said, and not worked out (ADR 155): no rates of them are in the file, and the line says
+        # what they are, without saying that the checker works them out. Its join is spent.
+        _spend(_TERM * len(ws))
+        if len(ws) == 1:
+            return (
+                f"{ws[0]} changes at the rate that makes it the derivative that the line after the "
+                "start says"
+            )
+        return (
+            f"{', '.join(ws)} change at the rates that make them the derivatives that the line "
+            "after the start says"
+        )
     if len(ws) == 1:
         return (
             f"{ws[0]} changes at the rate that makes it the derivative that the line after the "
@@ -564,12 +581,88 @@ def _premises_split(s: Statement, frees: _Frees | None = None) -> tuple[list[int
     return claimed, rest
 
 
-def _premise_in_words(atoms: Sequence[Atom], premise: Premise, naming: _Names | None = None) -> str:
-    """At every point, where it holds: what holds there."""
+def _listed_fields(s: Statement) -> list[str]:
+    """For "same_for_all": the fields that the lists of its fields hold (ADR 157), each once, by
+    name."""
+    return sorted({one for listed in s.fields_listed.values() for one in listed})
+
+
+def _premises_of_the_lists(s: Statement, frees: _Frees | None = None) -> list[int]:
+    """For a stated "same_for_all" whose lists hold fields (ADR 157): the premises of the lists,
+    by place, in order. Each is taken for true and names a field that a list holds: it is printed
+    before the line of what is chosen, as what that field is taken to be, and its example and value
+    are shown from what is given of the lists alone. `_ask_numbers` asks that it names nothing but
+    the fields of the lists, what the lists hold and its own points. With no field in a list there
+    is none, and nothing is walked."""
+    if not s.fields_listed:
+        return []
+    inner = s.inner
+    assert inner is not None
+    frees = frees if frees is not None else _Frees(inner.atoms)
+    listed = set(_listed_fields(s))
+    _, rest = _premises_split(s, frees)
+    found = []
+    for index in rest:
+        premise = inner.everywhere[index]
+        formulas = [of for _, of in (*premise.where, *premise.claims)]
+        _spend(_TERM * len(formulas))
+        if _fields_named(inner.atoms, *formulas, fields=frees.fields) & listed:
+            found.append(index)
+    return found
+
+
+def _defined_everywhere(s: Statement, name: str) -> str:
+    """ ", defined at every point" where a field's line says so, else nothing.
+
+    In a motion it is at every point that the motion goes through, and so it says so. So it is
+    where a motion that defines numbers reads it (ADR 146), and where a claim about numbers takes a
+    premise at every point, which is about one function (ADR 150)."""
+    if s.rates or _held_by(s, name) or (s.rule == "numbers" and bool(s.everywhere)):
+        return ", defined at every point"
+    return ""
+
+
+def _listed_field_lines(s: Statement, inner: Statement) -> list[str]:
+    """The line of each field that a list holds (ADR 157), by name, as `_words` says a field's:
+    above the line of what is chosen, which is made of it."""
+    atoms = inner.atoms
+    _spend(_TERM * len(atoms))
+    declared = {one.name: one.jet for one in atoms if one.jet is not None}
+    lines = []
+    for name in _listed_fields(s):
+        jet = declared[name]
+        assert jet is not None
+        coordinates = ", ".join(atoms[axis].name for axis, _ in jet.coordinates)
+        # As `_words` says it, by the statement inside: a field is chosen only for a motion, so
+        # under one choice the first claim's rates are those of every claim.
+        lines.append(
+            f"field {_shown_name(name)} of ({coordinates}) {_through(jet.order)}"
+            f"{_defined_everywhere(inner, name)}"
+        )
+    return lines
+
+
+def _premise_in_words(
+    atoms: Sequence[Atom],
+    premise: Premise,
+    naming: _Names | None = None,
+    valued: Sequence[int] = (),
+) -> str:
+    """At every point, where it holds: what holds there.
+
+    `valued` are the atoms whose value a premise claimed in a stated "same_for_all" claims, as the
+    check noted them (`Statement.valued`, ADR 156): the numbers that a motion defines among them
+    are said to have a value there, each once, in order, before the claims.
+    """
     at = ", ".join(atoms[point].name for point in premise.at)
     at = at if len(premise.at) == 1 else f"({at})"
     where = f" with {_claims_in_words(atoms, premise.where, naming)}" if premise.where else ""
-    return f"at every point {at}{where}: {_claims_in_words(atoms, premise.claims, naming)}"
+    said = _claims_in_words(atoms, premise.claims, naming)
+    numbers = [n for n in valued if atoms[n].follow is not None]
+    if numbers:
+        have = " and ".join(_formula_in_words(atoms, _atom(n), naming) for n in numbers)
+        said = f"{have} {'has' if len(numbers) == 1 else 'have'} a value, and {said}"
+    return f"at every point {at}{where}: {said}"
 
 
 def _same_for_all_words(
@@ -599,6 +692,8 @@ def _same_for_all_words(
     # what it is made of. Where no list holds one, the line stays where it was, inside.
     first = any(atoms[atom].kind == "whole" for atom in listed)
     lines = _wholes_in_words(atoms) if first else []
+    # A field that a list holds is what is chosen is made of: its line comes first (ADR 157).
+    lines += _listed_field_lines(s, inner) if s.fields_listed else []
     # A motion that defines numbers is closed, and reads no number that is chosen: it prints once,
     # first, and not again with the rest (ADR 126), with the names of its own alone (ADR 136).
     lines += _definitions_in_words(inner, naming, hosts=False)
@@ -618,6 +713,9 @@ def _same_for_all_words(
     bounds = [claim for atom in listed for claim in _witness_bound_claims(atoms[atom], _atom(atom))]
     if lists or bounds:
         lines.append(f"given: {claims([*lists, *bounds])}")
+    # What the fields of the lists are taken to be, before what is made of them (ADR 157).
+    of_lists = _premises_of_the_lists(s, frees)
+    lines += [_premise_in_words(atoms, inner.everywhere[index], naming) for index in of_lists]
     numbers = list(s.chosen)
     chosen = _chosen_in_words(s, inner)
     said = [
@@ -630,11 +728,16 @@ def _same_for_all_words(
     ]
     held, others = _premises_split(s, frees)
     parts = [claims(said)] if said else []
-    parts += [_premise_in_words(atoms, inner.everywhere[index], naming) for index in held]
+    parts += [
+        _premise_in_words(atoms, inner.everywhere[index], naming, inner.valued.get(index, ()))
+        for index in held
+    ]
     which = "".join(f"{part}, and " for part in parts)
     lines.append(f"{chosen}, with which {which}all that follows is so")
-    rest_of = replace(inner, given=rest, everywhere=[inner.everywhere[n] for n in others])
-    fields = set(s.fields_chosen)
+    rest_of = replace(
+        inner, given=rest, everywhere=[inner.everywhere[n] for n in others if n not in of_lists]
+    )
+    fields = {*s.fields_chosen, *_listed_fields(s)}
     return lines + _words(rest_of, {*listed, *numbers}, first, fields, naming, frees, True)
 
 
@@ -663,7 +766,7 @@ def _chosen_in_words(s: Statement, inner: Statement) -> str:
         f"a number {atoms[number].name}, {one}" for number, one in zip(numbers, made, strict=True)
     ]
     each += [
-        _field_in_words(inner, name, members, s.polynomials)
+        _field_in_words(inner, name, members, s.polynomials, s.fields_listed.get(name, ()))
         for name, members in s.fields_chosen.items()
     ]
     return ("there is " if len(each) == 1 else "there are ") + ", and ".join(each)
@@ -699,6 +802,9 @@ def _claims_under_one_choice_words(
     lists, _, _ = _numbers_givens(first, frees)
     listed = sorted(_all_listed(first))
     lines = _wholes_in_words(atoms)
+    # The fields that a list holds, and what they are taken to be, are said once, above what is
+    # made of them (ADR 157): the checker asks each claim to take the same of them.
+    lines += _listed_field_lines(first, inner) if s.fields_listed else []
     lines += _definitions_in_words(inner, naming, hosts=False)
     if listed and inner.rates:
         if inner.rule == "tells" or inner.exact:
@@ -715,20 +821,26 @@ def _claims_under_one_choice_words(
     bounds = [claim for atom in listed for claim in _witness_bound_claims(atoms[atom], _atom(atom))]
     if lists or bounds:
         lines.append(f"given: {claims([*lists, *bounds])}")
+    of_lists = [_premises_of_the_lists(view, frees) for view in views]
+    lines += [_premise_in_words(atoms, inner.everywhere[index], naming) for index in of_lists[0]]
     numbers = list(s.chosen)
     bounded = [
         claim for number in numbers for claim in _witness_bound_claims(atoms[number], _atom(number))
     ]
     parts = [claims(bounded)] if bounded else []
     rests = []
-    for view in views:
+    for view, taken in zip(views, of_lists, strict=True):
         part = view.inner
         assert part is not None
         _, claimed, rest = _numbers_givens(view, frees)
         held, others = _premises_split(view, frees)
         parts += [claims([one]) for one in claimed]
-        parts += [_premise_in_words(atoms, part.everywhere[index], naming) for index in held]
-        rests.append(replace(part, given=rest, everywhere=[part.everywhere[n] for n in others]))
+        parts += [
+            _premise_in_words(atoms, part.everywhere[index], naming, part.valued.get(index, ()))
+            for index in held
+        ]
+        kept = [part.everywhere[n] for n in others if n not in taken]
+        rests.append(replace(part, given=rest, everywhere=kept))
     # What two claims claim alike is printed once: by its words, which are what is claimed.
     once = list(dict.fromkeys(parts))
     _spend(_TERM * len(parts))
@@ -737,8 +849,9 @@ def _claims_under_one_choice_words(
         f"{_chosen_in_words(s, inner)}, with which {which}each of these {len(views)} claims is so"
     )
     declared = {one.name: one.jet for one in atoms if one.jet is not None}
+    above = set(_listed_fields(s))
     for name, jet in declared.items():
-        if name in s.fields_chosen:
+        if name in s.fields_chosen or name in above:
             continue
         coordinates = ", ".join(atoms[axis].name for axis, _ in jet.coordinates)
         # As one claim says it (`_words`): also where a shared definition reads it (ADR 146), and
@@ -756,7 +869,7 @@ def _claims_under_one_choice_words(
             else ""
         )
         lines.append(
-            f"field {_shown_name(name)} of ({coordinates}) through order {jet.order}{everywhere}"
+            f"field {_shown_name(name)} of ({coordinates}) {_through(jet.order)}{everywhere}"
         )
     for number, claim in enumerate(rests, start=1):
         lines.append(f"claim {number} of {len(views)}:")
@@ -765,16 +878,26 @@ def _claims_under_one_choice_words(
 
 
 def _field_in_words(
-    inner: Statement, name: str, members: Sequence[int], polynomials: Set[str] = frozenset()
+    inner: Statement,
+    name: str,
+    members: Sequence[int],
+    polynomials: Set[str] = frozenset(),
+    fields: Sequence[str] = (),
 ) -> str:
     """A field that "same_for_all" says there is: its coordinates, its order, and its list. One
     said to be a polynomial is said so, with its coordinates and list, and no order (ADR 139): a
-    polynomial has a value and every derivative at every point."""
+    polynomial has a value and every derivative at every point. The fields of its list (ADR 157)
+    come first, by name, each as "the field D"."""
     atoms = inner.atoms
     _spend(_TERM * len(atoms))
     jet = next(one.jet for one in atoms if one.jet is not None and one.name == name)
     coordinates = ", ".join(atoms[axis].name for axis, _ in jet.coordinates)
-    listed = ", ".join(atoms[member].name for member in sorted(members))
+    listed = ", ".join(
+        [
+            *(f"the field {_shown_name(one)}" for one in sorted(fields)),
+            *(atoms[member].name for member in sorted(members)),
+        ]
+    )
     if name in polynomials:
         # ADR 139: the list is in brackets as the coordinates are, so that the ", and " which
         # joins the items of "there are" is never inside one of them.
@@ -782,11 +905,11 @@ def _field_in_words(
         return f"a polynomial {_shown_name(name)} of {of}, with fractions for its coefficients"
     made = (
         f"made of {listed} alone besides ({coordinates})"
-        if members
+        if listed
         else f"made of ({coordinates}) alone"
     )
     return (
-        f"a field {_shown_name(name)} of ({coordinates}) through order {jet.order}, {made}, "
+        f"a field {_shown_name(name)} of ({coordinates}) {_through(jet.order)}, {made}, "
         "defined at every point"
     )
 
@@ -983,13 +1106,17 @@ class _Owners:
         self.moved: list[set[int]] = []
         for place, one in enumerate(definitions):
             own = {*one.unknowns, *one.arguments}
-            _spend(_TERM * (len(own) + len(one.tangents)))
+            _spend(_TERM * (len(own) + len(one.tangents) + len(one.said_along)))
             for x in own:
                 self.of.setdefault(x, place)
             self.own.append(own)
-            # A first derivative of a number of the motion is only in an argument with tangents
-            # (`follows._check_definitions`), whose line moves that argument.
-            self.moved.append({one.arguments[i] for _, i, _ in one.tangents})
+            # A first derivative of a number of the motion is in an argument with tangents, whose
+            # line moves that argument, or is said in an open statement, whose jet line moves it
+            # all the same (`follows._check_definitions`, ADR 155).
+            self.moved.append(
+                {one.arguments[i] for _, i, _ in one.tangents}
+                | {one.arguments[i] for i in sorted(one.said_along)}
+            )
         if all(one.order == 1 for one in definitions):
             return
         # A derivative of order 2 or more (ADR 149) needs no tangents: its jet line moves each
@@ -1124,16 +1251,9 @@ def _words(
         if name in fields:
             continue
         coordinates = ", ".join(s.atoms[axis].name for axis, _ in jet.coordinates)
-        # In a motion it is at every point that the motion goes through, and so it says so.
-        # So it is where a motion that defines numbers reads it (ADR 146), and where a claim about
-        # numbers takes a premise at every point, which is about one function (ADR 150).
-        everywhere = (
-            ", defined at every point"
-            if s.rates or _held_by(s, name) or (s.rule == "numbers" and bool(s.everywhere))
-            else ""
-        )
+        everywhere = _defined_everywhere(s, name)
         lines.append(
-            f"field {_shown_name(name)} of ({coordinates}) through order {jet.order}{everywhere}"
+            f"field {_shown_name(name)} of ({coordinates}) {_through(jet.order)}{everywhere}"
         )
     if not definitions_said:
         lines += _definitions_in_words(s, naming)
