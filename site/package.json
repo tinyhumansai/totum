@@ -39,7 +39,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10",
-    "@fontsource/schibsted-grotesk": "^5.3.1",
+    "@fontsource/schibsted-grotesk": "^6.0.1",
     "@types/node": "^26",
     "@types/react": "^19",
     "@types/react-dom": "^19",
